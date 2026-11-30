@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { createReadStream, statSync } from 'node:fs'
-import { join, normalize, resolve } from 'node:path'
+import { createReadStream, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { join, normalize, relative, resolve, sep } from 'node:path'
 
 /**
  * 书籍文件静态服务中间件（仅开发服务器）。
@@ -69,10 +69,56 @@ function bookFilesPlugin() {
   }
 }
 
+/**
+ * 构建后把 dist 里 HTML 的相对资源引用（src/href/poster/data）改写成带 base 前缀的绝对路径。
+ * 这些 HTML 直接来自 public/（展馆页、小游戏页），原本靠相对路径定位同目录资源；
+ * 站点既可能部署在 /web/ 子路径，也可能部署在带版本号的资源前缀下，
+ * 用 base 前缀可以保证两种部署方式下资源 URL 都正确。
+ */
+function rewriteHtmlResourceUrls() {
+  let base = '/'
+  return {
+    name: 'rewrite-html-resource-urls',
+    apply: 'build',
+    configResolved(config) {
+      base = config.base
+    },
+    closeBundle() {
+      const outDir = resolve('dist')
+      const tags = /<(script|link|img|source|video|audio|iframe|embed|object|input)\b[^>]*>/gi
+      const attrs = /\b(src|href|poster|data)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi
+      const visit = (dir) => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          const file = join(dir, entry.name)
+          if (entry.isDirectory()) {
+            visit(file)
+            continue
+          }
+          if (!/\.html?$/i.test(entry.name)) continue
+          const dirUrl = relative(outDir, dir).split(sep).join('/')
+          const prefix = base + (dirUrl ? `${dirUrl}/` : '')
+          const html = readFileSync(file, 'utf8')
+          const next = html.replace(tags, (tag) =>
+            tag.replace(attrs, (matched, name, doubleQuoted, singleQuoted) => {
+              const value = doubleQuoted ?? singleQuoted
+              // 保留空值、锚点、协议/绝对路径和 data: 等写法
+              if (!value || value.startsWith('/') || /^[a-z][\w+.-]*:/i.test(value)) return matched
+              const quote = doubleQuoted === undefined ? "'" : '"'
+              return `${name}=${quote}${prefix}${value.replace(/^\.\//, '')}${quote}`
+            })
+          )
+          if (next !== html) writeFileSync(file, next)
+        }
+      }
+      visit(outDir)
+    }
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   return {
-    plugins: [vue(), bookFilesPlugin()],
+    plugins: [vue(), bookFilesPlugin(), rewriteHtmlResourceUrls()],
     base: env.VITE_BASE || '/web/',
     server: {
       port: 5173,

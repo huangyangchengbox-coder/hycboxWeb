@@ -1,7 +1,19 @@
 <template>
   <div class="library">
+    <!-- 诗词古文：沉浸式卷轴阅读区 -->
+    <PoetryGallery
+      v-if="categoryId === 'poetry' && poetryView === 'scroll'"
+      @close="categoryId = 'all'"
+      @open-archive="openPoetry('archive')"
+    />
+    <PoetryArchive
+      v-else-if="categoryId === 'poetry'"
+      @close="categoryId = 'all'"
+      @open-scroll="openPoetry('scroll')"
+    />
+
     <!-- 左侧书架 -->
-    <aside v-if="!current" class="shelf">
+    <aside v-else-if="!current" class="shelf">
       <div class="brand">
         <span class="icon">📚</span>
         <div>
@@ -28,6 +40,12 @@
             :style="categoryId === cat.id ? { borderColor: cat.color, color: cat.color } : {}"
             @click="categoryId = cat.id"
           >{{ cat.icon }} {{ cat.name }}</button>
+          <button
+            type="button"
+            class="chip"
+            :class="{ on: categoryId === 'poetry' }"
+            @click="openPoetry('scroll')"
+          >🖋 诗词古文</button>
         </div>
         <div class="formats">
           <button type="button" class="chip sm" :class="{ on: formatId === 'all' }" @click="formatId = 'all'">全部格式</button>
@@ -110,6 +128,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { BOOK_CATEGORIES, BOOK_SHELF } from '../books/manifest.js'
+import PoetryGallery from './PoetryGallery.vue'
+import PoetryArchive from './PoetryArchive.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -118,6 +138,12 @@ const books = BOOK_SHELF
 const categories = BOOK_CATEGORIES
 const keyword = ref('')
 const categoryId = ref('all')
+const poetryView = ref('scroll')
+
+function openPoetry(view) {
+  poetryView.value = view
+  categoryId.value = 'poetry'
+}
 const formatId = ref('all')
 const current = ref(null)
 const error = ref('')

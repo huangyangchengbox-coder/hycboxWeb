@@ -193,8 +193,8 @@ const routes = [
 ]
 
 const router = createRouter({
-  // 与 vite base 一致：正式站 /web/
-  history: createWebHistory(import.meta.env.BASE_URL),
+  // 页面路由跟着站点路径走（正式站 /web/）；VITE_ROUTER_BASE 用于资源前缀与页面路径不同的部署。
+  history: createWebHistory(import.meta.env.VITE_ROUTER_BASE || import.meta.env.BASE_URL),
   routes
 })
 
