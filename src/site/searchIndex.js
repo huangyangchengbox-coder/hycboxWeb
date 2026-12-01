@@ -104,9 +104,7 @@ async function build() {
     { id: 'publish', name: '发布管理', path: '/publish', desc: '应用发布与上架' },
     { id: 'hub-entries', name: '首页入口', path: '/hub-entries', desc: '首页入口配置' },
     { id: 'ai-image', name: 'Agnes AI 图片', path: '/ai-image', desc: 'AI 图片生成' },
-    { id: 'ai-video', name: 'Agnes AI 视频', path: '/ai-video', desc: 'AI 视频生成' },
-    { id: 'ai-cloudflare', name: 'Cloudflare Workers AI', path: '/ai-cloudflare', desc: '云端大模型对话' },
-    { id: 'ai-nvidia-nim', name: 'NVIDIA NIM AI', path: '/ai-nvidia-nim', desc: 'NVIDIA NIM 大模型对话' }
+    { id: 'ai-video', name: 'Agnes AI 视频', path: '/ai-video', desc: 'AI 视频生成' }
   ]) {
     out.push(item(`admin-${p.id}`, p.name, 'page', p.path, '', p.desc))
   }

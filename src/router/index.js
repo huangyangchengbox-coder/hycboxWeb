@@ -176,16 +176,6 @@ const routes = [
         component: () => import('../views/AiVideoView.vue')
       },
       {
-        path: 'ai-cloudflare',
-        name: 'ai-cloudflare',
-        component: () => import('../views/AiCloudflareView.vue')
-      },
-      {
-        path: 'ai-nvidia-nim',
-        name: 'ai-nvidia-nim',
-        component: () => import('../views/AiNvidiaNimView.vue')
-      },
-      {
         path: 'hub-entries',
         name: 'hub-entries',
         component: () => import('../views/HubEntriesView.vue')

@@ -1,5 +1,6 @@
 <template>
   <div class="login-page">
+    <router-link to="/home" class="login-home">⌂ 回到主页</router-link>
     <div class="login-shell">
       <div class="card login-card">
         <h1>hycBox</h1>
@@ -163,11 +164,30 @@ onUnmounted(() => {
 
 <style scoped>
 .login-page {
+  position: relative;
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1rem;
+}
+
+.login-home {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.login-home:hover {
+  color: var(--accent-dark);
+  background: #ecfdf5;
 }
 
 .login-shell {

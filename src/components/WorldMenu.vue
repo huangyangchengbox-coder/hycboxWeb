@@ -5,6 +5,10 @@
 -->
 <template>
   <nav class="page-chrome" :class="{ flow }">
+    <router-link v-if="!onHome" class="pc-back pc-home" to="/home" title="回到地球首页">
+      <span class="pc-arrow">⌂</span>
+      主页
+    </router-link>
     <router-link class="pc-back" :to="backTo" :title="onHome ? '从宇宙进入知识穿越' : '返回知识大陆'">
       <span class="pc-arrow">{{ onHome ? '→' : '←' }}</span>
       {{ onHome ? '知识穿越' : '知识大陆' }}

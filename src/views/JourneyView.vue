@@ -5,6 +5,9 @@
 
     <!-- 极简控制条：不挂全站导航，保持沉浸 -->
     <div class="jr-controls">
+      <router-link class="jr-ctrl" to="/home" title="回到地球首页">
+        <span class="jr-ctrl-icon">⌂</span><span class="jr-ctrl-text">主页</span>
+      </router-link>
       <button type="button" class="jr-ctrl" title="搜索（⌘K）" @click="openSearch">
         <span class="jr-ctrl-icon">⌕</span><span class="jr-ctrl-text">搜索</span>
       </button>
@@ -680,6 +683,7 @@ watch(
   backdrop-filter: blur(10px);
   color: #9fb4cd;
   font-size: 12px;
+  text-decoration: none;
   cursor: pointer;
   transition: all 0.18s;
 }

@@ -1,6 +1,9 @@
 <template>
   <div class="layout" :class="{ immersive: isImmersive }">
     <header v-if="!isImmersive" class="header">
+      <router-link to="/home" class="home-link" title="回到地球首页">
+        <span aria-hidden="true">⌂</span> 主页
+      </router-link>
       <div class="brand">
         <span class="logo">hyc</span>
         <span>hycBox</span>
@@ -44,12 +47,6 @@
               <router-link to="/ai-video" class="dropdown-item" active-class="active" @click="openMenu = ''">
                 Agnes AI · 视频
               </router-link>
-              <router-link to="/ai-cloudflare" class="dropdown-item" active-class="active" @click="openMenu = ''">
-                Cloudflare Workers AI
-              </router-link>
-              <router-link to="/ai-nvidia-nim" class="dropdown-item" active-class="active" @click="openMenu = ''">
-                NVIDIA NIM AI
-              </router-link>
             </div>
           </div>
 
@@ -59,9 +56,6 @@
         </template>
         <router-link v-else to="/login" class="nav-link nav-login">登录</router-link>
       </nav>
-      <button type="button" class="header-search" title="搜索全站 (⌘K)" @click="openSearch">
-        <span aria-hidden="true">⌕</span> 搜索 <kbd>⌘K</kbd>
-      </button>
       <div v-if="isLoggedIn" class="user">
         <span class="name">{{ displayName }}</span>
         <button class="btn btn-secondary btn-sm" @click="onLogout">退出</button>
@@ -86,12 +80,7 @@ const displayName = computed(() => getAdminInfo().displayName || getAdminInfo().
 const isWide = computed(() => route.name === 'cockpit' || route.name === 'nation-cockpit')
 const isImmersive = computed(() => route.meta.immersive === true || route.name === 'home')
 const isCockpitActive = computed(() => route.name === 'cockpit' || route.name === 'nation-cockpit')
-const isAiActive = computed(() =>
-  route.name === 'ai-image'
-  || route.name === 'ai-video'
-  || route.name === 'ai-cloudflare'
-  || route.name === 'ai-nvidia-nim'
-)
+const isAiActive = computed(() => route.name === 'ai-image' || route.name === 'ai-video')
 
 function closeIf(key) {
   if (openMenu.value === key) openMenu.value = ''
@@ -100,10 +89,6 @@ function closeIf(key) {
 function onLogout() {
   logout()
   router.push('/login')
-}
-
-function openSearch() {
-  window.dispatchEvent(new Event('hyc:open-search'))
 }
 </script>
 
@@ -156,32 +141,24 @@ function openSearch() {
   align-items: center;
 }
 
-.header-search {
+.home-link {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
   padding: 0.4rem 0.8rem;
   border-radius: 8px;
-  border: 1px solid #d1fae5;
-  background: #f0fdf4;
-  color: #047857;
-  font: inherit;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  color: var(--muted);
   font-size: 0.85rem;
-  cursor: pointer;
+  text-decoration: none;
   white-space: nowrap;
 }
 
-.header-search:hover {
-  background: #dcfce7;
-}
-
-.header-search kbd {
-  font: inherit;
-  font-size: 0.7rem;
-  padding: 0.05rem 0.3rem;
-  border: 1px solid #a7f3d0;
-  border-radius: 4px;
-  opacity: 0.75;
+.home-link:hover {
+  color: var(--accent-dark);
+  background: #ecfdf5;
+  border-color: #a7f3d0;
 }
 
 .nav-link {

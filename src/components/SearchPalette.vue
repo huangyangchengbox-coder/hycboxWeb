@@ -83,10 +83,14 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { CATEGORIES, search, indexSize } from '../site/searchIndex.js'
 
 const router = useRouter()
+const route = useRoute()
+
+/** 管理后台（含登录页）不提供搜索：只有 immersive 的前台页面才响应。 */
+const searchable = () => route.meta.immersive === true
 
 const open = ref(false)
 const query = ref('')
@@ -102,6 +106,7 @@ let seq = 0
 let debounce = null
 
 function openPalette() {
+  if (!searchable()) return
   open.value = true
   query.value = ''
   category.value = 'all'
