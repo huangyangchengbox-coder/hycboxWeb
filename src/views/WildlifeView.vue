@@ -235,6 +235,26 @@
           </template>
         </template>
       </template>
+      <template v-else-if="section === 'taxonomy'">
+        <div class="en">TAXONOMY</div>
+        <h2>分类速查</h2>
+        <p>生物分类用「界门纲目科属种」七个等级，从宽到窄。这是整理的速查，不是完整分类学教程。</p>
+        <h2>七个等级</h2>
+        <div class="rank-list">
+          <div v-for="item in taxonomyRanks" :key="item.id" class="rank-row">
+            <span class="rank-name">{{ item.rank }}<em>{{ item.en }}</em></span>
+            <span class="rank-example">{{ item.example }}</span>
+            <span class="rank-note">{{ item.note }}</span>
+          </div>
+        </div>
+        <h2>六大类特征</h2>
+        <button v-for="item in taxonomyClasses" :key="item.id" type="button" class="chain">
+          <strong>{{ item.name }}</strong>
+          <span>{{ item.key }}</span>
+          <em>{{ item.feat }}</em>
+        </button>
+        <p class="note">「种」是分类的基本单位；同种个体能自然交配产生可育后代。传统分类与现代分子系统学会有出入，这里采用通俗口径。</p>
+      </template>
     </aside>
     <aside v-else-if="panel" class="dossier">
       <template v-if="panel.type === 'animal'">
@@ -324,9 +344,10 @@
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import WorldMenu from '../components/WorldMenu.vue'
 import { CATEGORIES, DIETS, HABITATS, allAnimals } from '../wildlife/habitats.js'
-import { FOOD_LINKS, LIFE_STAGES, MIGRATIONS, QUIZ, SECTIONS, SOUNDS, SPECIALS, THREATS } from '../wildlife/features.js'
+import { FOOD_LINKS, LIFE_STAGES, MIGRATIONS, QUIZ, SECTIONS, SOUNDS, SPECIALS, TAXONOMY_CLASSES, TAXONOMY_RANKS, THREATS } from '../wildlife/features.js'
 import { AID_RIGHT, AID_WRONG, FANG_TYPES, MOVES, SNAKE_TABS, SNAKES, VENOM_KINDS, snakeById } from '../wildlife/snakes.js'
 import { REALMS, provincesForSpecies, speciesInRealm } from '../wildlife/snakeMapData.js'
 import { WildlifeScene } from '../wildlife/WildlifeScene.js'
@@ -336,6 +357,7 @@ const animals = allAnimals()
 const categories = CATEGORIES
 const diets = DIETS
 const sections = SECTIONS
+const route = useRoute()
 const foodLinks = FOOD_LINKS
 const lifeStages = LIFE_STAGES
 const migrations = MIGRATIONS
@@ -382,7 +404,9 @@ const grass = ref(70)
 const labNote = ref('草长出来，鹿吃草，狼吃鹿。数量到 0 就表示这条链断了。')
 const portraits = new Map()
 const habitatIds = new Set(HABITATS.map((item) => item.id))
-const moduleIds = ['food', 'sounds', 'lifecycle', 'conservation', 'quiz', 'lab', 'migration', 'snakes']
+const moduleIds = ['food', 'sounds', 'lifecycle', 'conservation', 'quiz', 'lab', 'migration', 'snakes', 'taxonomy']
+const taxonomyRanks = TAXONOMY_RANKS
+const taxonomyClasses = TAXONOMY_CLASSES
 
 const moduleSection = computed(() => moduleIds.includes(section.value))
 const showGallery = computed(() => !moduleSection.value && section.value !== 'prehistoric' && section.value !== 'insect')
@@ -639,6 +663,8 @@ function toggleMotion() {
 }
 
 onMounted(() => {
+  const qSection = typeof route.query.section === 'string' ? route.query.section : ''
+  if (qSection && sections.some((s) => s.id === qSection)) section.value = qSection
   scene = new WildlifeScene(canvasRef.value, {
     onSelect: (meta) => {
       if (moduleIds.includes(section.value) && meta?.type === 'habitat') return
@@ -886,6 +912,48 @@ onUnmounted(() => {
 .chain em {
   font-style: normal;
   color: rgba(231, 242, 234, 0.68);
+}
+
+.rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0.5rem 0 0.9rem;
+}
+
+.rank-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 12.5px;
+}
+
+.rank-name {
+  flex: none;
+  width: 3.4rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.rank-name em {
+  display: block;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 400;
+  color: rgba(212, 180, 131, 0.7);
+}
+
+.rank-example {
+  flex: none;
+  color: #d8f34a;
+}
+
+.rank-note {
+  color: rgba(231, 242, 234, 0.62);
 }
 
 .dossier label {

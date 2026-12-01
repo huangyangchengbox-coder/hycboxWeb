@@ -4,6 +4,7 @@ export const MODES = [
   { id: 'linear', en: 'LINEAR ALG', name: '线性代数', hint: '矩阵是空间的变形机器' },
   { id: 'fourier', en: 'FOURIER', name: '傅里叶圆舞', hint: '方波是一串圆转出来的' },
   { id: 'prob', en: 'PROBABILITY', name: '概率实验', hint: '钉板、撒点、正态钟形' },
+  { id: 'guide', en: 'GUIDE', name: '速查手册', hint: '微分方程 · 数论 · 复分析' },
   { id: 'quiz', en: 'QUIZ', name: '思维挑战', hint: '六题，直觉常常出错' }
 ]
 

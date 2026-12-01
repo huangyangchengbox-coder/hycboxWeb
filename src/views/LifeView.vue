@@ -12,6 +12,8 @@
         <button type="button" :class="{ on: view === 'timeline' }" @click="setView('timeline')">演化长河</button>
         <button type="button" :class="{ on: view === 'mechanism' }" @click="setView('mechanism')">演化机制</button>
         <button type="button" :class="{ on: view === 'extinction' }" @click="setView('extinction')">大灭绝</button>
+        <button type="button" :class="{ on: view === 'heredity' }" @click="setView('heredity')">遗传</button>
+        <button type="button" :class="{ on: view === 'ecology' }" @click="setView('ecology')">生态</button>
       </div>
 
       <div class="ticks">
@@ -86,6 +88,42 @@
         </ul>
       </template>
 
+      <template v-else-if="view === 'heredity'">
+        <div class="kicker">HEREDITY</div>
+        <h2>遗传定律</h2>
+        <p>演化靠遗传把变异传给下一代。孟德尔的几条定律，是理解"性状怎么传"的入口。</p>
+        <details v-for="item in heredity" :key="item.id" class="mech" :open="openMech === item.id" @toggle="onToggleMech(item.id, $event)">
+          <summary>
+            <span class="mech-icon">{{ item.icon }}</span>
+            <span class="mech-title">{{ item.title }}</span>
+            <span class="mech-en">{{ item.en }}</span>
+          </summary>
+          <p>{{ item.text }}</p>
+          <ul class="facts">
+            <li v-for="point in item.points" :key="point">{{ point }}</li>
+          </ul>
+          <p class="misread">{{ item.misread }}</p>
+        </details>
+      </template>
+
+      <template v-else-if="view === 'ecology'">
+        <div class="kicker">ECOLOGY</div>
+        <h2>生态链与能量流动</h2>
+        <p>生命不是孤立的个体，而是嵌在能量流动与物质循环的网络里。</p>
+        <details v-for="item in ecology" :key="item.id" class="mech" :open="openMech === item.id" @toggle="onToggleMech(item.id, $event)">
+          <summary>
+            <span class="mech-icon">{{ item.icon }}</span>
+            <span class="mech-title">{{ item.title }}</span>
+            <span class="mech-en">{{ item.en }}</span>
+          </summary>
+          <p>{{ item.text }}</p>
+          <ul class="facts">
+            <li v-for="point in item.points" :key="point">{{ point }}</li>
+          </ul>
+          <p class="misread">{{ item.misread }}</p>
+        </details>
+      </template>
+
       <template v-else>
         <div class="kicker">MOLECULES TO CELLS</div>
         <h2>微观奇境</h2>
@@ -111,7 +149,7 @@
 import { onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import WorldMenu from '../components/WorldMenu.vue'
-import { EXTINCTIONS, MECHANISMS, MILESTONES, MYTHS } from '../life/catalog.js'
+import { ECOLOGY, EXTINCTIONS, HEREDITY, MECHANISMS, MILESTONES, MYTHS } from '../life/catalog.js'
 import { LifeScene } from '../life/LifeScene.js'
 
 const route = useRoute()
@@ -121,6 +159,8 @@ const milestones = MILESTONES
 const mechanisms = MECHANISMS
 const extinctions = EXTINCTIONS
 const myths = MYTHS
+const heredity = HEREDITY
+const ecology = ECOLOGY
 
 const canvasRef = ref(null)
 const view = ref('timeline')
@@ -156,7 +196,7 @@ watch(autoplay, (on) => {
   }, 2600)
 })
 
-const VIEWS = ['timeline', 'mechanism', 'extinction']
+const VIEWS = ['timeline', 'mechanism', 'extinction', 'heredity', 'ecology']
 
 // 同一个页面内切换 ?view= 时要跟着换页签，否则从菜单点过来不会变。
 // 必须放在 setup 顶层，onMounted 里创建的 watch 不会随组件卸载自动清理。

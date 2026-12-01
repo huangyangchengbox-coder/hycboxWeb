@@ -4,6 +4,7 @@ export const MODES = [
   { id: 'shape', en: 'VSEPR', name: '分子形状', hint: '孤对电子会把键角压小' },
   { id: 'react', en: 'REACTIONS', name: '反应剧场', hint: '断键、重排、原子还在' },
   { id: 'crystal', en: 'CRYSTALS', name: '晶体结构', hint: '同样是碳，可以一硬一软' },
+  { id: 'guide', en: 'GUIDE', name: '速查手册', hint: '酸碱盐 · 氧化还原 · 有机化学' },
   { id: 'quiz', en: 'QUIZ', name: '化学挑战', hint: '十题，答错可以重来' }
 ]
 

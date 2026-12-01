@@ -13,7 +13,8 @@ export const SECTIONS = [
   { id: 'prehistoric', en: 'PREHISTORIC', name: '史前世界' },
   { id: 'insect', en: 'INSECTS', name: '昆虫视界' },
   { id: 'lab', en: 'ECO LAB', name: '生态实验室' },
-  { id: 'snakes', en: 'SNAKES', name: '蛇族图鉴' }
+  { id: 'snakes', en: 'SNAKES', name: '蛇族图鉴' },
+  { id: 'taxonomy', en: 'TAXONOMY', name: '分类速查' }
 ]
 
 export const MIGRATIONS = [
@@ -119,3 +120,23 @@ export const SPECIALS = {
     ]
   }
 }
+
+/** 分类学速查：界门纲目科属种七个等级，以及六大类的特征对比。 */
+export const TAXONOMY_RANKS = [
+  { id: 'kingdom', rank: '界', en: 'Kingdom', example: '动物界', note: '最宽的层次，动植物、真菌各成其界' },
+  { id: 'phylum', rank: '门', en: 'Phylum', example: '脊索动物门', note: '按身体构型的大类，如脊索、节肢' },
+  { id: 'class', rank: '纲', en: 'Class', example: '哺乳纲', note: '哺乳、鸟、爬行、两栖、鱼都在这一层' },
+  { id: 'order', rank: '目', en: 'Order', example: '食肉目', note: '同一目的动物生活方式相近' },
+  { id: 'family', rank: '科', en: 'Family', example: '猫科', note: '猫、狮子、老虎都属猫科' },
+  { id: 'genus', rank: '属', en: 'Genus', example: '豹属', note: '亲缘很近的一小群物种' },
+  { id: 'species', rank: '种', en: 'Species', example: '虎', note: '能自然交配产生可育后代的基本单位' }
+]
+
+export const TAXONOMY_CLASSES = [
+  { id: 'mammal', name: '哺乳类', key: '哺乳纲', feat: '体表有毛，胎生，用乳汁喂养幼崽' },
+  { id: 'bird', name: '鸟类', key: '鸟纲', feat: '有羽毛，恒温，大多能飞' },
+  { id: 'reptile', name: '爬行类', key: '爬行纲', feat: '鳞片覆盖，卵生，变温' },
+  { id: 'amphibian', name: '两栖类', key: '两栖纲', feat: '幼体水生、成体可陆生，皮肤湿润' },
+  { id: 'fish', name: '鱼类', key: '鱼纲（传统分法）', feat: '用鳃呼吸，大多有鳞和鳍' },
+  { id: 'invertebrate', name: '无脊椎', key: '多个门', feat: '没有脊椎骨，占动物物种的绝大多数' }
+]

@@ -1,6 +1,6 @@
 <template>
   <div class="lab" style="--lab-accent:#7dffe8">
-    <canvas ref="canvasRef" class="lab-canvas"></canvas>
+    <canvas v-show="modeId !== 'guide'" ref="canvasRef" class="lab-canvas"></canvas>
     <div v-show="modeId === 'fourier' || modeId === 'prob'" class="plot-layer">
       <canvas ref="plotRef"></canvas>
     </div>
@@ -36,7 +36,37 @@
     </nav>
 
     <aside class="lab-panel">
-      <template v-if="modeId === 'quiz'">
+      <template v-if="modeId === 'guide'">
+        <div class="lab-kicker">GUIDE</div>
+        <h2>数学速查手册</h2>
+        <div class="chips">
+          <button v-for="item in guideTopics" :key="item" type="button" class="chip" :class="{ on: guideTopic === item }" @click="guideTopic = item">{{ item }}</button>
+        </div>
+        <div class="guide-list">
+          <details v-for="item in guideFiltered" :key="item.id" class="guide-card" :open="guideOpen === item.id" @toggle="onGuideToggle(item.id, $event)">
+            <summary>
+              <span class="guide-topic">{{ item.topic }}</span>
+              <b>{{ item.title }}</b>
+              <em>{{ item.en }}</em>
+            </summary>
+            <div class="guide-body">
+              <p class="guide-one">{{ item.one }}</p>
+              <p v-if="item.formula" class="guide-formula">{{ item.formula }}</p>
+              <ul class="guide-points">
+                <li v-for="p in item.points" :key="p">{{ p }}</li>
+              </ul>
+              <dl v-if="item.facts" class="guide-facts">
+                <template v-for="row in item.facts" :key="row[0]">
+                  <dt>{{ row[0] }}</dt><dd>{{ row[1] }}</dd>
+                </template>
+              </dl>
+              <p class="note">{{ item.misread }}</p>
+            </div>
+          </details>
+        </div>
+      </template>
+
+      <template v-else-if="modeId === 'quiz'">
         <div class="lab-kicker">QUIZ</div>
         <h2>思维挑战</h2>
         <template v-if="!quizDone">
@@ -171,6 +201,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import WorldMenu from '../components/WorldMenu.vue'
 import { JULIA_PRESETS, MATH_QUIZ, MODES } from '../mathviz/catalog.js'
+import { MATH_GUIDE } from '../mathviz/guide.js'
 import { compileExpr } from '../mathviz/expr.js'
 import FormulaPlay from '../mathviz/FormulaPlay.vue'
 import { formulaFrame } from '../mathviz/formulaShow.js'
@@ -183,6 +214,17 @@ import '../styles/lab.css'
 const modes = MODES
 const quiz = MATH_QUIZ
 const juliaPresets = JULIA_PRESETS
+const guide = MATH_GUIDE
+
+const guideTopic = ref('全部')
+const guideOpen = ref('')
+const guideTopics = ['全部', ...new Set(MATH_GUIDE.map((g) => g.topic))]
+const guideFiltered = computed(() =>
+  guideTopic.value === '全部' ? guide : guide.filter((g) => g.topic === guideTopic.value)
+)
+function onGuideToggle(id, e) {
+  if (e.target.open) guideOpen.value = id
+}
 const palettes = ['海岸', '熔岩', '极光']
 const matrixPresets = MATRIX_PRESETS
 const waves = [
@@ -610,6 +652,112 @@ onUnmounted(() => {
   left: 196px;
   right: 348px;
   bottom: 14px;
+}
+
+.guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.guide-card {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  overflow: hidden;
+}
+
+.guide-card summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.7rem;
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+}
+
+.guide-card summary::-webkit-details-marker {
+  display: none;
+}
+
+.guide-card summary b {
+  color: #fff;
+  font-weight: 600;
+}
+
+.guide-card summary em {
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: rgba(125, 255, 232, 0.6);
+  margin-left: auto;
+}
+
+.guide-topic {
+  flex: none;
+  font-size: 10px;
+  padding: 0.1rem 0.45rem;
+  border-radius: 5px;
+  background: rgba(125, 255, 232, 0.16);
+  color: #aefce8;
+}
+
+.guide-body {
+  padding: 0 0.7rem 0.7rem;
+}
+
+.guide-one {
+  font-size: 12.5px;
+  color: rgba(244, 251, 255, 0.85);
+  line-height: 1.5;
+}
+
+.guide-formula {
+  margin: 0.35rem 0;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 14px;
+  color: #aefce8;
+  padding: 0.3rem 0.6rem;
+  border-radius: 8px;
+  background: rgba(8, 12, 20, 0.6);
+  border: 1px solid rgba(125, 255, 232, 0.3);
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.guide-points {
+  margin: 0.35rem 0;
+  padding-left: 1.1rem;
+  font-size: 12.5px;
+  color: rgba(244, 251, 255, 0.8);
+  line-height: 1.7;
+}
+
+.guide-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 0.7rem;
+  margin: 0.4rem 0;
+  font-size: 12.5px;
+}
+
+.guide-facts dt {
+  color: rgba(125, 255, 232, 0.8);
+}
+
+.guide-facts dd {
+  margin: 0;
+  color: rgba(244, 251, 255, 0.82);
+}
+
+.guide-card .note {
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px dashed rgba(255, 255, 255, 0.14);
+  font-size: 11.5px;
+  color: rgba(255, 226, 138, 0.85);
 }
 
 @media (max-width: 860px) {

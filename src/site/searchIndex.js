@@ -69,6 +69,12 @@ async function build() {
     import('../books/manifest.js')
   ])
 
+  const [chemGuide, mathGuide, wildlifeFeatures] = await Promise.all([
+    import('../chem/guide.js'),
+    import('../mathviz/guide.js'),
+    import('../wildlife/features.js')
+  ])
+
   const out = []
 
   // 导航模块 + 页面（深链子项）
@@ -103,11 +109,17 @@ async function build() {
     out.push(item(`cosmos-obj-${o.id}`, o.name, 'knowledge', `/cosmos?mode=${o.mode}&obj=${o.id}`, o.nameEn || o.kind || '', o.summary || '', [o.kind]))
   }
 
-  // 化学 6 个模式
+  // 化学 7 个模式 + 速查手册
   out.push(...modesToItems(chem.MODES, '/chem', 'chem'))
+  for (const g of chemGuide.CHEM_GUIDE || []) {
+    out.push(item(`chem-guide-${g.id}`, g.title, 'knowledge', '/chem?mode=guide', g.topic || '', g.one || '', [g.formula]))
+  }
 
-  // 数学可视化 6 个模式
+  // 数学可视化 7 个模式 + 速查手册
   out.push(...modesToItems(mathviz.MODES, '/math', 'math'))
+  for (const g of mathGuide.MATH_GUIDE || []) {
+    out.push(item(`math-guide-${g.id}`, g.title, 'knowledge', '/math?mode=guide', g.topic || '', g.one || '', [g.formula]))
+  }
 
   // 微观 10 个模式
   out.push(...modesToItems(micro.MODES, '/micro', 'micro'))
@@ -145,6 +157,19 @@ async function build() {
   }
   for (const m of life.EXTINCTIONS || []) {
     out.push(item(`life-ext-${m.id}`, m.name, 'knowledge', '/life?view=extinction', '', m.note || m.cause || ''))
+  }
+  for (const m of life.HEREDITY || []) {
+    out.push(item(`life-heredity-${m.id}`, m.title, 'knowledge', '/life?view=heredity', m.en || '', m.text || ''))
+  }
+  for (const m of life.ECOLOGY || []) {
+    out.push(item(`life-ecology-${m.id}`, m.title, 'knowledge', '/life?view=ecology', m.en || '', m.text || ''))
+  }
+  // 动物分类速查
+  for (const t of wildlifeFeatures.TAXONOMY_RANKS || []) {
+    out.push(item(`taxo-rank-${t.id}`, `${t.rank}（${t.en}）`, 'knowledge', '/wildlife?section=taxonomy', t.example || '', t.note || ''))
+  }
+  for (const t of wildlifeFeatures.TAXONOMY_CLASSES || []) {
+    out.push(item(`taxo-class-${t.id}`, t.name, 'knowledge', '/wildlife?section=taxonomy', t.key || '', t.feat || ''))
   }
 
   // 运动数学 5 套主题（深链用 theme）
