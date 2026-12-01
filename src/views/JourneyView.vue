@@ -252,6 +252,17 @@ const transitioning = ref(false)
 let scene = null
 let alive = true
 
+/** 记住用户最近停留的大陆，模块页的「回知识大陆」会落回这里。 */
+const LAST_CONT_KEY = 'journey:lastContinent'
+function rememberContinent(id) {
+  if (!id) return
+  try {
+    sessionStorage.setItem(LAST_CONT_KEY, id)
+  } catch {
+    // 隐私模式下 sessionStorage 可能不可用，不影响主流程
+  }
+}
+
 const stageIndex = computed(() => {
   const map = { space: 0, earth: 1, continent: 2, ecosystem: 3, animal: 4 }
   return map[stage.value] ?? 0
@@ -306,6 +317,7 @@ async function enterContinent(id) {
   await sleep(520)
   await transitionTo(async () => {
     continent.value = cont
+    rememberContinent(cont.id)
     ecosystem.value = null
     animal.value = null
     activeFigure.value = null
@@ -335,6 +347,7 @@ async function enterAnimal(item) {
 
 function openKnowledge(item) {
   if (!item?.route) return
+  rememberContinent(continent.value?.id)
   router.push(item.route)
 }
 
@@ -349,6 +362,7 @@ function goFigure(fig) {
   if (!fig?.route) return
   activeFigure.value = null
   activeBeast.value = null
+  rememberContinent(continent.value?.id)
   router.push(fig.route)
 }
 
@@ -356,6 +370,7 @@ function goFigure(fig) {
 function openModule(path) {
   if (!path) return
   activeBeast.value = null
+  rememberContinent(continent.value?.id)
   router.push(path)
 }
 
@@ -501,6 +516,7 @@ function applyDeepLink() {
   if (!qCont) return
   const cont = continentById(qCont)
   continent.value = cont
+  rememberContinent(cont.id)
   const qEco = typeof route.query.eco === 'string' ? route.query.eco : ''
   if (!qEco) {
     stage.value = 'continent'

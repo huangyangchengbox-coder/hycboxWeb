@@ -1,9 +1,7 @@
 <template>
   <div class="skate" ref="rootRef">
     <canvas ref="canvasRef" class="skate-canvas"></canvas>
-    <WorldMenu>
-      <router-link class="wm-link" to="/tennis">网球世界</router-link>
-    </WorldMenu>
+    <WorldMenu />
 
     <header class="skate-top">
       <div>
