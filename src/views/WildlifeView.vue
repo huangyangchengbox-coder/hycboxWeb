@@ -546,10 +546,10 @@ function openHabitat(id) {
   scene?.showHabitat(id, false)
 }
 
-function openAnimal(item) {
+function openAnimal(item, instant = false) {
   if (zooMode.value) {
     zoneId.value = item.habitatId || ''
-    zooScene?.focusAnimal(item.id)
+    zooScene?.focusAnimal(item.id, instant === true)
     return
   }
   section.value = 'animals'
@@ -698,7 +698,8 @@ onMounted(() => {
   const qAnimal = typeof route.query.animal === 'string' ? route.query.animal : ''
   if (qAnimal) {
     const item = animals.find((animal) => animal.id === qAnimal)
-    if (item) openAnimal(item)
+    // 深链首屏直接落到聚焦视角；用户手动点击仍保留平滑飞行
+    if (item) openAnimal(item, true)
   }
 })
 

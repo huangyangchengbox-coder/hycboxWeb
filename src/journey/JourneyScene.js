@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { MODULE_STELES, featureBeast, figureCraft } from './catalog.js'
 import { createSteleTexture, steleBeamTexture, steleGlowTexture } from './steleTexture.js'
 import { createZooPalette, buildEnclosure } from '../wildlife/zooEnclosure.js'
+import { boxCritter } from '../wildlife/boxCreatures.js'
 
 const BASE = import.meta.env?.BASE_URL || '/'
 const asset = (file) => `${BASE}globe/${file}`
@@ -41,34 +42,6 @@ function flatMat(color, extra = {}) {
     metalness: 0.05,
     ...extra
   })
-}
-
-/** 皮毛条纹贴图：胶囊体的 UV 会把竖条变成环状，正好是老虎的斑纹。 */
-function stripeTexture(base, stripe) {
-  const w = 128
-  const h = 64
-  const c = document.createElement('canvas')
-  c.width = w
-  c.height = h
-  const ctx = c.getContext('2d')
-  ctx.fillStyle = base
-  ctx.fillRect(0, 0, w, h)
-  ctx.strokeStyle = stripe
-  ctx.lineWidth = 8
-  ctx.lineCap = 'round'
-  for (let i = 0; i < 12; i += 1) {
-    const x = (i / 12) * w + 2
-    ctx.globalAlpha = 0.8 + (i % 3) * 0.06
-    ctx.beginPath()
-    ctx.moveTo(x, 0)
-    ctx.bezierCurveTo(x + 7, h * 0.32, x - 7, h * 0.68, x + 4, h)
-    ctx.stroke()
-  }
-  ctx.globalAlpha = 1
-  const tex = new THREE.CanvasTexture(c)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-  return tex
 }
 
 /** 生态 id → 地表类型。 */
@@ -670,13 +643,14 @@ export class JourneyScene {
       enclosure.position.set(0, -0.86, 12)
       group.add(enclosure)
 
-      const model = this.#buildCreature(beast.form, beast.colors)
+      const model = this.#buildCreature(beast)
       model.scale.setScalar(beast.scale || 1.3)
-      model.position.set(0, -0.62, 12)
+      model.position.set(0, -0.82, 12)
       model.rotation.y = -0.62
       group.add(model)
       this.beastGroup = model
-      const headTop = (beast.form === 'hopper' ? 2.15 : 2.35) * (beast.scale || 1.3)
+      // 方块动物已归一化到高 2.0（局部坐标），标签锚点取头顶略上方
+      const headTop = 2.35
       this.#attachPick(model, {
         kind: 'animal',
         id: beast.animal.id,
@@ -775,256 +749,16 @@ export class JourneyScene {
     this.pickRoots.push(root)
   }
 
-  /** 低多边形动物：四足 / 鸟 / 跳跃三类骨架 + 配色。 */
-  #buildCreature(form, colors) {
-    // 有条纹时用白色底，否则材质颜色会把贴图再乘暗一次
-    // 微弱自发光让背离光源的一侧不至于死黑，远看也有体积
-    const bodyMat = colors.stripe
-      ? flatMat(0xffffff, {
-          map: stripeTexture(colors.body, colors.stripe),
-          emissive: new THREE.Color(colors.body),
-          emissiveIntensity: 0.18
-        })
-      : flatMat(colors.body, { emissive: new THREE.Color(colors.body), emissiveIntensity: 0.16 })
-    const bellyMat = flatMat(colors.belly || colors.body, { emissiveIntensity: 0.1 })
-    const darkMat = flatMat(colors.dark || '#1a1410')
-    if (form === 'bird') return this.#buildBird(colors, bodyMat, bellyMat, darkMat)
-    if (form === 'hopper') return this.#buildHopper(bodyMat, bellyMat, darkMat)
-    return this.#buildQuadruped(colors, bodyMat, bellyMat, darkMat)
-  }
-
-  #buildQuadruped(colors, bodyMat, bellyMat, darkMat) {
-    const g = new THREE.Group()
-
-    // 躯干：横向的粗胶囊
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.52, 1.2, 4, 14), bodyMat)
-    torso.rotation.z = Math.PI / 2
-    torso.position.set(0, 1.28, 0)
-    g.add(torso)
-
-    // 腹部浅色
-    const belly = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.92, 4, 12), bellyMat)
-    belly.rotation.z = Math.PI / 2
-    belly.position.set(0, 1.08, 0)
-    belly.scale.set(1, 0.9, 0.72)
-    g.add(belly)
-
-    // 脖子
-    const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.24, 3, 10), bodyMat)
-    neck.position.set(0.74, 1.46, 0)
-    neck.rotation.z = -0.85
-    g.add(neck)
-
-    // 头：用球体，比方块更像动物
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.44, 14, 12), bodyMat)
-    head.position.set(1.06, 1.66, 0)
-    head.scale.set(1.05, 0.95, 0.92)
-    g.add(head)
-
-    // 吻部 + 鼻头
-    const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.32, 10), bellyMat)
-    snout.rotation.z = Math.PI / 2
-    snout.position.set(1.44, 1.56, 0)
-    g.add(snout)
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), darkMat)
-    nose.position.set(1.6, 1.57, 0)
-    g.add(nose)
-
-    // 耳
-    const earGeo = new THREE.ConeGeometry(0.17, 0.32, 5)
-    for (const z of [-0.22, 0.22]) {
-      const ear = new THREE.Mesh(earGeo, bodyMat)
-      ear.position.set(1.0, 2.02, z)
-      ear.rotation.x = z > 0 ? 0.22 : -0.22
-      g.add(ear)
-    }
-
-    // 眼
-    const eyeGeo = new THREE.SphereGeometry(0.062, 8, 6)
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffe08a })
-    for (const z of [-0.24, 0.24]) {
-      const eye = new THREE.Mesh(eyeGeo, eyeMat)
-      eye.position.set(1.33, 1.75, z)
-      g.add(eye)
-    }
-
-    // 狮子：头后一圈厚鬃毛（环面平行于画面，正面看才是一个大圆）
-    if (colors.mane) {
-      const mane = new THREE.Mesh(
-        new THREE.TorusGeometry(0.6, 0.34, 7, 16),
-        flatMat(colors.mane, { roughness: 0.96 })
-      )
-      mane.position.set(0.86, 1.66, 0)
-      g.add(mane)
-    }
-
-    // 四条腿：粗短，撑在身体下缘
-    const legGeo = new THREE.CapsuleGeometry(0.16, 0.62, 3, 8)
-    for (const x of [-0.46, 0.5]) {
-      for (const z of [-0.32, 0.32]) {
-        const leg = new THREE.Mesh(legGeo, bodyMat)
-        leg.position.set(x, 0.47, z)
-        g.add(leg)
-        const paw = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), darkMat)
-        paw.position.set(x, 0.13, z)
-        paw.scale.set(1.25, 0.75, 1.1)
-        g.add(paw)
-      }
-    }
-
-    // 尾 + 尾尖
-    const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 1.0, 3, 8), bodyMat)
-    tail.position.set(-0.86, 1.38, 0)
-    tail.rotation.z = 1.05
-    tail.userData.wag = true
-    g.add(tail)
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), darkMat)
-    tip.position.set(-1.4, 1.66, 0)
-    g.add(tip)
-
-    return g
-  }
-
-  #buildBird(colors, bodyMat, bellyMat, darkMat) {
-    const g = new THREE.Group()
-
-    if (colors.upright) {
-      // 企鹅：直立卵形
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.46, 0.9, 4, 10), bodyMat)
-      body.position.y = 1.02
-      g.add(body)
-
-      const front = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.72, 4, 10), bellyMat)
-      front.position.set(0.1, 0.98, 0)
-      front.scale.set(0.9, 1, 0.74)
-      g.add(front)
-
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), darkMat)
-      head.position.y = 1.78
-      g.add(head)
-
-      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 6), flatMat('#f2a13a'))
-      beak.position.set(0.33, 1.75, 0)
-      beak.rotation.z = -Math.PI / 2
-      g.add(beak)
-
-      const wingGeo = new THREE.CapsuleGeometry(0.1, 0.54, 3, 6)
-      for (const z of [-0.4, 0.4]) {
-        const wing = new THREE.Mesh(wingGeo, darkMat)
-        wing.position.set(-0.06, 1.04, z)
-        wing.rotation.z = 0.22
-        g.add(wing)
-      }
-
-      for (const z of [-0.17, 0.17]) {
-        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.09, 0.17), flatMat('#f2a13a'))
-        foot.position.set(0.1, 0.04, z)
-        g.add(foot)
-      }
-      return g
-    }
-
-    // 鹦鹉：侧身、大喙、长尾
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.6, 4, 10), bodyMat)
-    torso.rotation.z = Math.PI / 2.3
-    torso.position.set(0, 1.28, 0)
-    g.add(torso)
-
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), bodyMat)
-    head.position.set(0.5, 1.78, 0)
-    g.add(head)
-
-    // 黄色胸腹，是金刚鹦鹉最醒目的那块颜色
-    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), bellyMat)
-    chest.position.set(0.16, 1.16, 0.14)
-    chest.scale.set(0.95, 0.85, 0.8)
-    g.add(chest)
-
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.32, 5), flatMat(colors.belly || '#f2c53d'))
-    beak.position.set(0.76, 1.72, 0)
-    beak.rotation.z = -Math.PI / 2.1
-    g.add(beak)
-
-    const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.95, 3, 6), bodyMat)
-    tail.position.set(-0.74, 0.72, 0)
-    tail.rotation.z = 0.95
-    tail.userData.wag = true
-    g.add(tail)
-
-    const wingGeo = new THREE.CapsuleGeometry(0.1, 0.5, 3, 6)
-    for (const z of [-0.32, 0.32]) {
-      const wing = new THREE.Mesh(wingGeo, darkMat)
-      wing.position.set(-0.05, 1.38, z)
-      wing.rotation.z = 0.5
-      g.add(wing)
-    }
-
-    // 腿要真正落到地面，否则整只鸟像趴着
-    for (const z of [-0.14, 0.14]) {
-      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.9, 3, 6), darkMat)
-      leg.position.set(0.08, 0.5, z)
-      g.add(leg)
-    }
-    return g
-  }
-
-  #buildHopper(bodyMat, bellyMat, darkMat) {
-    const g = new THREE.Group()
-
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.5, 4, 10), bodyMat)
-    torso.position.set(0, 1.14, 0)
-    torso.rotation.z = 0.4
-    g.add(torso)
-
-    const belly = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.34, 4, 8), bellyMat)
-    belly.position.set(0.12, 1.06, 0)
-    belly.scale.set(0.9, 1, 0.7)
-    g.add(belly)
-
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.36, 0.34), bodyMat)
-    head.position.set(0.42, 1.66, 0)
-    head.rotation.z = -0.16
-    g.add(head)
-
-    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.22), bellyMat)
-    snout.position.set(0.68, 1.6, 0)
-    g.add(snout)
-
-    const earGeo = new THREE.ConeGeometry(0.075, 0.4, 4)
-    for (const z of [-0.11, 0.11]) {
-      const ear = new THREE.Mesh(earGeo, bodyMat)
-      ear.position.set(0.4, 2.0, z)
-      ear.rotation.z = -0.16
-      g.add(ear)
-    }
-
-    const thighGeo = new THREE.CapsuleGeometry(0.15, 0.36, 3, 6)
-    for (const z of [-0.28, 0.28]) {
-      const thigh = new THREE.Mesh(thighGeo, bodyMat)
-      thigh.position.set(-0.12, 0.58, z)
-      thigh.rotation.z = 0.55
-      g.add(thigh)
-
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.2), darkMat)
-      foot.position.set(0.18, 0.09, z)
-      g.add(foot)
-    }
-
-    for (const z of [-0.16, 0.16]) {
-      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.3, 3, 6), bodyMat)
-      arm.position.set(0.26, 1.28, z)
-      arm.rotation.z = -0.75
-      g.add(arm)
-    }
-
-    // 粗尾撑地
-    const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 1.0, 3, 6), bodyMat)
-    tail.position.set(-0.78, 0.32, 0)
-    tail.rotation.z = 1.4
-    tail.userData.wag = true
-    g.add(tail)
-
-    return g
+  /**
+   * 方块积木动物：和动物世界共用 boxCreatures.js，造型照抄 animal_zoo_argon.html。
+   * 旧的胶囊 / 球体低模骨架已全部弃用。
+   */
+  #buildCreature(beast) {
+    const shape = beast.form === 'bird' ? 'bird' : 'quad'
+    return boxCritter(shape, beast.colors.body, beast.animal.id, {
+      height: 2.0,
+      force: beast.form
+    })
   }
 
   /** 代表人物铜像：基座 + 长袍 + 头，手里拿着他那一行的象征物。 */
@@ -1294,6 +1028,7 @@ export class JourneyScene {
   focusBeast() {
     if (this.stage !== 'continent' || !this.beastGroup) return
     const p = this.beastGroup.position
+    this.beastGroup.userData.trigger?.()
     this.selectedSteleId = null
     this.camGoal.set(p.x + 5.4, 5.2, p.z + 11)
     this.targetGoal.set(p.x, 1.5, p.z)
@@ -1544,8 +1279,10 @@ export class JourneyScene {
       this.campTime += dt
       const ct = this.campTime
       if (this.beastGroup) {
-        this.beastGroup.position.y = 0.34 + Math.sin(ct * 1.1) * 0.045
+        this.beastGroup.position.y = -0.82 + Math.sin(ct * 1.1) * 0.045
         this.beastGroup.rotation.y = -0.62 + Math.sin(ct * 0.42) * 0.16
+        // 方块积木动物自带的步态 / 扇耳 / 摆尾动画
+        this.beastGroup.userData.animate?.(ct, 0)
       }
       for (let i = 0; i < this.floaters.length; i += 1) {
         const f = this.floaters[i]

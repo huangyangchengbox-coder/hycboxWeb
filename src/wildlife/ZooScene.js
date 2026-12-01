@@ -22,8 +22,8 @@ const ZOO_LAYOUT = {
 const CAM = {
   overview: { pos: new THREE.Vector3(0, 50, 68), target: new THREE.Vector3(0, 0, 10) },
   zone: { pos: new THREE.Vector3(0, 8.5, 15), target: new THREE.Vector3(0, 1.1, 0) },
-  // local 的 y 已经是 1.1，target 再减 0.15 才是看向动物身体中心
-  focus: { pos: new THREE.Vector3(1.8, 2.0, 4.4), target: new THREE.Vector3(0, -0.15, 0) }
+  // 斜俯视、略拉远：方块动物整体入镜，不会被顶部标题或底部导览栏裁切
+  focus: { pos: new THREE.Vector3(2.2, 2.6, 5.4), target: new THREE.Vector3(0, 0.3, 0) }
 }
 
 const EASE = (t) => t * t * (3 - 2 * t)
@@ -144,7 +144,7 @@ export class ZooScene {
         mesh.scale.setScalar(0.92)
         const lx = ((index % cols) - (cols - 1) / 2) * 3.8
         const lz = (Math.floor(index / cols) - 0.5) * 4.4
-        mesh.position.set(lx, animal.shape === 'bird' ? 0.35 : 0.16, lz)
+        mesh.position.set(lx, 0.16, lz)
         mesh.rotation.y = 0.35 + (index % 3) * 0.2
         mesh.traverse((o) => { o.userData.fromCreatureCache = true })
         zone.add(mesh)
@@ -222,10 +222,13 @@ export class ZooScene {
     this.onSelect?.({ type: 'habitat', ...item.habitat })
   }
 
-  /** 点击某只动物：只显示它和它所在的园区。 */
-  focusAnimal(id) {
+  /** 点击某只动物：只显示它和它所在的园区。instant 用于深链首屏直接到位。 */
+  focusAnimal(id, instant = false) {
     const entry = this.entries.find((item) => item.id === id)
     if (!entry) return
+    // 参考动物园的「点击任意动物触发专属互动」：咆哮 / 低头 / 喷水 / 挥手
+    // 深链首屏（instant）保持自然站姿，不做互动动作，避免长颈鹿一进来就低头
+    if (!instant) entry.mesh.userData.trigger?.()
     this.mode = 'focus'
     this.focusedId = id
     this.zoneId = entry.habitatId
@@ -237,7 +240,8 @@ export class ZooScene {
     const world = entry.local.clone().add(entry.zone.position)
     this.#fly(
       world.clone().add(CAM.focus.pos),
-      world.clone().add(CAM.focus.target)
+      world.clone().add(CAM.focus.target),
+      instant
     )
     this.onSelect?.({ type: 'animal', ...entry.meta })
   }

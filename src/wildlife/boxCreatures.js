@@ -1,0 +1,1156 @@
+/**
+ * 方块积木（Box / Voxel Low-Poly）动物造型库。
+ *
+ * 造型与互动动画直接照抄自 animal_zoo_argon.html：
+ *   - 材质库 M、createBox 工具原样保留；
+ *   - 东北虎 / 大熊猫 / 长颈鹿 / 非洲狮 / 非洲象 五个 class 的
+ *     积木结构与 update / trigger 动画逐行移植；
+ *   - 页面中其余物种沿用同一套 createBox 积木语言补齐，
+ *     保证动物世界与知识大陆的全站动物风格统一。
+ *
+ * 对外统一出口 boxCritter(shape, color, id) 返回一个 THREE.Group：
+ *   已按固定高度归一化、底部对齐 y=0，并带 userData.animate / trigger。
+ */
+import * as THREE from 'three'
+
+/* ------------------------------------------------------------------ *
+ * 几何 / 材质缓存：全站动物共享，绝不随单个场景 dispose
+ * ------------------------------------------------------------------ */
+const geoCache = new Map()
+function boxGeo(w, h, d) {
+  const key = `${w}|${h}|${d}`
+  let g = geoCache.get(key)
+  if (!g) {
+    g = new THREE.BoxGeometry(w, h, d)
+    g.userData.shared = true
+    geoCache.set(key, g)
+  }
+  return g
+}
+
+const matCache = new Map()
+function mat(color, opts = {}) {
+  const roughness = opts.roughness ?? 0.7
+  const key = `${color}|${roughness}|${opts.opacity ?? 1}|${opts.flat === false ? 0 : 1}`
+  let m = matCache.get(key)
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({
+      color,
+      roughness,
+      metalness: 0,
+      flatShading: opts.flat !== false,
+      transparent: opts.opacity !== undefined,
+      opacity: opts.opacity ?? 1
+    })
+    // WildlifeScene.dispose 会跳过带 sharedCoat 的材质
+    m.userData.sharedCoat = true
+    matCache.set(key, m)
+  }
+  return m
+}
+
+/** 参考页统一材质库（Low-Poly 风格） */
+const M = {
+  orange: mat(0xff8c1a, { roughness: 0.6 }),
+  white: mat(0xfff8f0, { roughness: 0.8 }),
+  black: mat(0x222222, { roughness: 0.9 }),
+  pink: mat(0xff85a2, { roughness: 0.5 }),
+  eyeGold: mat(0xffcc00, { roughness: 0.2 }),
+  eyeWhite: mat(0xffffff, { roughness: 0.2 }),
+  giraffeYellow: mat(0xf4c430, { roughness: 0.7 }),
+  giraffeBrown: mat(0x8b4513, { roughness: 0.8 }),
+  lionGold: mat(0xe6a145, { roughness: 0.7 }),
+  lionMane: mat(0x7a3b12, { roughness: 0.9 }),
+  elephantGrey: mat(0x8e9aaf, { roughness: 0.7 }),
+  water: mat(0x29b6f6, { roughness: 0.2, opacity: 0.85 }),
+  bamboo: mat(0x4caf50, { roughness: 0.6 })
+}
+
+/** 工具函数：快速创建积木（照抄参考页） */
+function createBox(w, h, d, material, x = 0, y = 0, z = 0, shadow = true) {
+  const mesh = new THREE.Mesh(boxGeo(w, h, d), material)
+  mesh.position.set(x, y, z)
+  mesh.castShadow = shadow
+  mesh.receiveShadow = true
+  return mesh
+}
+
+const lerp = THREE.MathUtils.lerp
+
+/* ================================================================== *
+ * 1. 东北虎 —— 完整保留原版精细设计
+ * ================================================================== */
+function makeTiger(o = {}) {
+  const orange = o.body || M.orange
+  const white = o.belly || M.white
+  const black = o.stripe || M.black
+  const root = new THREE.Group()
+  root.position.set(0, 2.2, 0)
+  root.scale.set(0.7, 0.7, 0.7)
+  const baseY = 2.2
+  let acting = false
+  let actionTimer = 0
+
+  const bodyGroup = new THREE.Group()
+  root.add(bodyGroup)
+
+  // 躯干与肚皮
+  const torso = createBox(3.2, 3.0, 6.5, orange)
+  torso.add(createBox(2.8, 0.6, 6.0, white, 0, -1.4, 0))
+  torso.add(createBox(3.0, 2.2, 1.0, white, 0, -0.3, 3.0))
+  ;[-2.2, -1.0, 0.2, 1.4, 2.5].forEach((sz, idx) => {
+    const h = idx % 2 === 0 ? 2.2 : 1.6
+    torso.add(createBox(3.3, h, 0.35, black, 0, (3 - h) / 2 + 0.05, sz))
+  })
+  bodyGroup.add(torso)
+
+  // 头部与王字
+  const head = new THREE.Group()
+  head.position.set(0, 1.2, 3.2)
+  bodyGroup.add(head)
+  head.add(createBox(3.0, 2.8, 2.6, orange, 0, 0.5, 1.0))
+
+  const cheekL = createBox(0.8, 2.0, 2.0, white, 1.4, 0.1, 0.9)
+  const cheekR = createBox(0.8, 2.0, 2.0, white, -1.4, 0.1, 0.9)
+  cheekL.add(createBox(0.85, 0.2, 1.0, black, 0, 0.2, 0.2))
+  cheekR.add(createBox(0.85, 0.2, 1.0, black, 0, 0.2, 0.2))
+  head.add(cheekL, cheekR)
+
+  const wang = new THREE.Group()
+  wang.position.set(0, 1.3, 2.31)
+  wang.add(
+    createBox(1.2, 0.2, 0.1, black, 0, 0.4, 0),
+    createBox(0.9, 0.2, 0.1, black, 0, 0, 0),
+    createBox(1.4, 0.2, 0.1, black, 0, -0.4, 0),
+    createBox(0.25, 1.0, 0.1, black, 0, 0, 0)
+  )
+  head.add(wang)
+
+  head.add(
+    createBox(1.8, 1.0, 1.2, orange, 0, 0.1, 2.6),
+    createBox(1.85, 0.8, 1.22, white, 0, -0.2, 2.65),
+    createBox(0.7, 0.4, 0.4, M.pink, 0, 0.5, 3.25)
+  )
+  const jaw = new THREE.Group()
+  jaw.position.set(0, -0.5, 2.0)
+  jaw.add(
+    createBox(1.4, 0.5, 1.4, white, 0, -0.2, 0.6),
+    createBox(0.15, 0.4, 0.15, M.eyeWhite, 0.5, 0.2, 1.1),
+    createBox(0.15, 0.4, 0.15, M.eyeWhite, -0.5, 0.2, 1.1)
+  )
+  head.add(jaw)
+
+  ;[0.85, -0.85].forEach((ex) => {
+    head.add(
+      createBox(0.5, 0.5, 0.2, M.eyeGold, ex, 0.7, 2.35),
+      createBox(0.25, 0.35, 0.24, M.black, ex, 0.7, 2.37)
+    )
+  })
+  ;[1, -1].forEach((dir) => {
+    const ear = new THREE.Group()
+    ear.position.set(dir * 1.2, 2.0, 0.5)
+    ear.add(
+      createBox(0.8, 0.9, 0.4, orange, 0, 0.3, 0),
+      createBox(0.82, 0.92, 0.2, black, 0, 0.3, -0.15),
+      createBox(0.4, 0.4, 0.22, white, 0, 0.3, -0.16),
+      createBox(0.5, 0.6, 0.42, M.pink, 0, 0.25, 0.02)
+    )
+    ear.rotation.z = -dir * 0.25
+    head.add(ear)
+  })
+
+  const makeLeg = (lx, lz) => {
+    const leg = new THREE.Group()
+    leg.position.set(lx, -1.0, lz)
+    leg.add(
+      createBox(1.1, 1.8, 1.3, orange, 0, -0.6, 0),
+      createBox(1.15, 0.25, 0.8, black, 0, -0.4, 0),
+      createBox(0.9, 1.5, 1.0, orange, 0, -1.8, -0.1),
+      createBox(1.1, 0.6, 1.4, white, 0, -2.3, 0.15)
+    )
+    return leg
+  }
+  const legFL = makeLeg(1.1, 2.2)
+  const legFR = makeLeg(-1.1, 2.2)
+  const legBL = makeLeg(1.1, -2.2)
+  const legBR = makeLeg(-1.1, -2.2)
+  bodyGroup.add(legFL, legFR, legBL, legBR)
+
+  // 多段式虎尾
+  const tail = new THREE.Group()
+  tail.position.set(0, 0.8, -3.2)
+  bodyGroup.add(tail)
+  const tailSegs = []
+  let parent = tail
+  for (let i = 0; i < 6; i += 1) {
+    const seg = new THREE.Group()
+    seg.position.set(0, 0, i === 0 ? 0 : -0.65)
+    seg.add(createBox(0.5 - i * 0.03, 0.5 - i * 0.03, 0.75, i % 2 === 1 ? black : orange, 0, 0, -0.35))
+    parent.add(seg)
+    tailSegs.push(seg)
+    parent = seg
+  }
+
+  return {
+    root,
+    update(t) {
+      const k = t * 5
+      if (!acting) {
+        legFL.rotation.x = Math.sin(k) * 0.45
+        legBR.rotation.x = Math.sin(k) * 0.45
+        legFR.rotation.x = Math.sin(k + Math.PI) * 0.45
+        legBL.rotation.x = Math.sin(k + Math.PI) * 0.45
+        bodyGroup.position.y = Math.abs(Math.cos(k)) * 0.25
+        jaw.rotation.x = lerp(jaw.rotation.x, 0, 0.1)
+        bodyGroup.rotation.x = lerp(bodyGroup.rotation.x, 0, 0.1)
+        root.position.y = baseY
+      } else {
+        actionTimer += 1 / 60
+        root.position.y = baseY + Math.sin(actionTimer * Math.PI / 0.9) * 2.2
+        bodyGroup.rotation.x = -0.4
+        jaw.rotation.x = 0.65 + Math.sin(actionTimer * 45) * 0.1
+        head.rotation.z = Math.cos(actionTimer * 35) * 0.08
+        legFL.rotation.x = -0.8
+        legFR.rotation.x = -0.8
+        if (actionTimer > 0.9) { acting = false; head.rotation.z = 0 }
+      }
+      tailSegs.forEach((seg, i) => {
+        seg.rotation.y = Math.sin(t * 5 - i * 0.5) * 0.2
+        seg.rotation.x = 0.12
+      })
+    },
+    trigger() { acting = true; actionTimer = 0 }
+  }
+}
+
+/* ================================================================== *
+ * 2. 国宝大熊猫 —— 坐姿啃竹子 + 挥手互动
+ * ================================================================== */
+function makePanda(o = {}) {
+  const white = o.body || M.white
+  const black = o.patch || M.black
+  const root = new THREE.Group()
+  root.position.set(0, 1.8, 0)
+  root.rotation.y = Math.PI / 4
+  let acting = false
+  let actionTimer = 0
+
+  const body = new THREE.Group()
+  root.add(body)
+  const torso = createBox(3.4, 3.2, 3.0, white, 0, 0, 0)
+  torso.add(createBox(3.5, 1.1, 3.1, black, 0, 0.9, 0))
+  body.add(torso)
+
+  const head = new THREE.Group()
+  head.position.set(0, 2.3, 0.3)
+  body.add(head)
+  head.add(createBox(2.8, 2.4, 2.4, white))
+  ;[0.65, -0.65].forEach((ex) => {
+    const patch = createBox(0.75, 0.85, 0.2, black, ex, 0.1, 1.15)
+    patch.rotation.z = ex > 0 ? -0.2 : 0.2
+    patch.add(createBox(0.25, 0.25, 0.1, M.eyeWhite, 0, 0.1, 0.08))
+    head.add(patch)
+  })
+  ;[1.1, -1.1].forEach((ex) => {
+    head.add(createBox(0.8, 0.8, 0.5, black, ex, 1.3, -0.1))
+  })
+  head.add(
+    createBox(1.2, 0.8, 0.8, white, 0, -0.4, 1.3),
+    createBox(0.5, 0.35, 0.3, black, 0, -0.2, 1.7)
+  )
+
+  ;[1.1, -1.1].forEach((lx) => {
+    const leg = createBox(1.1, 1.1, 2.0, black, lx, -1.1, 1.4)
+    leg.add(createBox(0.6, 0.6, 0.1, M.pink, 0, 0, 1.02))
+    body.add(leg)
+  })
+
+  const armL = new THREE.Group()
+  armL.position.set(1.8, 0.8, 0.5)
+  armL.add(createBox(0.9, 1.8, 1.0, black, 0, -0.6, 0.4))
+  armL.rotation.x = -0.8
+
+  const armR = new THREE.Group()
+  armR.position.set(-1.8, 0.8, 0.5)
+  const armRBox = createBox(0.9, 1.8, 1.0, black, 0, -0.6, 0.4)
+  const bamboo = createBox(0.25, 2.8, 0.25, M.bamboo, 0.5, -0.8, 0.9)
+  bamboo.rotation.z = -0.5
+  armRBox.add(bamboo)
+  armR.add(armRBox)
+  armR.rotation.x = -1.1
+  armR.rotation.z = -0.3
+  body.add(armL, armR)
+
+  return {
+    root,
+    update(t) {
+      if (!acting) {
+        head.rotation.z = Math.sin(t * 4) * 0.06
+        head.rotation.x = 0.15 + Math.abs(Math.sin(t * 6)) * 0.1
+        armR.rotation.x = -1.1 + Math.sin(t * 6) * 0.08
+        armL.rotation.x = lerp(armL.rotation.x, -0.6, 0.1)
+        armL.rotation.z = lerp(armL.rotation.z, 0, 0.1)
+        body.position.y = 0
+      } else {
+        actionTimer += 1 / 60
+        body.position.y = Math.abs(Math.sin(actionTimer * 12)) * 0.8
+        armL.rotation.x = -2.5
+        armL.rotation.z = -0.4 + Math.sin(actionTimer * 20) * 0.5
+        head.rotation.y = Math.sin(actionTimer * 15) * 0.3
+        if (actionTimer > 1.2) { acting = false; head.rotation.y = 0 }
+      }
+    },
+    trigger() { acting = true; actionTimer = 0 }
+  }
+}
+
+/* ================================================================== *
+ * 3. 长颈鹿 —— 超长脖子 + 斑点 + 低头互动
+ * ================================================================== */
+function makeGiraffe(o = {}) {
+  const yellow = o.body || M.giraffeYellow
+  const brown = o.patch || M.giraffeBrown
+  const root = new THREE.Group()
+  root.position.set(0, 4.2, 0)
+  root.rotation.y = -0.6
+  let acting = false
+  let actionTimer = 0
+
+  const body = createBox(2.4, 2.4, 4.2, yellow)
+  ;[[-1.21, 0.3, 0.8], [1.21, -0.2, -0.8], [-1.21, -0.4, -1.0], [1.21, 0.5, 1.0]].forEach((p) => {
+    body.add(createBox(0.1, 0.8, 0.8, brown, p[0], p[1], p[2]))
+  })
+  root.add(body)
+
+  const makeLeg = (lx, lz) => {
+    const leg = new THREE.Group()
+    leg.position.set(lx, -1.0, lz)
+    leg.add(
+      createBox(0.65, 3.6, 0.65, yellow, 0, -1.5, 0),
+      createBox(0.7, 0.4, 0.7, brown, 0, -3.2, 0)
+    )
+    return leg
+  }
+  const legs = [makeLeg(0.8, 1.5), makeLeg(-0.8, 1.5), makeLeg(0.8, -1.5), makeLeg(-0.8, -1.5)]
+  legs.forEach((l) => body.add(l))
+
+  const neckPivot = new THREE.Group()
+  neckPivot.position.set(0, 0.8, 1.6)
+  neckPivot.rotation.x = 0.35
+  body.add(neckPivot)
+
+  const neck = createBox(1.1, 6.2, 1.2, yellow, 0, 2.8, 0)
+  neck.add(createBox(0.2, 5.8, 0.4, brown, 0, 0, -0.65))
+  neck.add(createBox(1.15, 0.7, 0.6, brown, 0, 1.0, 0))
+  neck.add(createBox(1.15, 0.7, 0.6, brown, 0, -1.0, 0.1))
+  neckPivot.add(neck)
+
+  const head = new THREE.Group()
+  head.position.set(0, 6.0, 0.2)
+  neckPivot.add(head)
+  head.add(
+    createBox(1.3, 1.2, 2.0, yellow, 0, 0, 0.5),
+    createBox(1.0, 0.8, 1.0, brown, 0, -0.1, 1.6),
+    createBox(0.2, 0.7, 0.2, brown, 0.35, 0.8, 0),
+    createBox(0.2, 0.7, 0.2, brown, -0.35, 0.8, 0),
+    createBox(0.2, 0.2, 0.2, M.black, 0.68, 0.2, 0.6),
+    createBox(0.2, 0.2, 0.2, M.black, -0.68, 0.2, 0.6)
+  )
+
+  return {
+    root,
+    update(t) {
+      if (!acting) {
+        neckPivot.rotation.x = lerp(neckPivot.rotation.x, 0.35 + Math.sin(t * 2) * 0.06, 0.08)
+        neckPivot.rotation.z = Math.cos(t * 1.5) * 0.05
+      } else {
+        actionTimer += 1 / 60
+        neckPivot.rotation.x = lerp(neckPivot.rotation.x, 1.45, 0.15)
+        head.rotation.x = -0.6
+        if (actionTimer > 1.3) { acting = false; head.rotation.x = 0 }
+      }
+    },
+    trigger() { acting = true; actionTimer = 0 }
+  }
+}
+
+/* ================================================================== *
+ * 4. 非洲狮 —— 威武鬃毛 + 草原漫步
+ * ================================================================== */
+function makeLion(o = {}) {
+  const gold = o.body || M.lionGold
+  const maneMat = o.mane || M.lionMane
+  const root = new THREE.Group()
+  root.position.set(0, 2.1, 0)
+  root.scale.set(0.75, 0.75, 0.75)
+  let acting = false
+  let actionTimer = 0
+
+  const body = createBox(2.8, 2.6, 5.2, gold)
+  root.add(body)
+
+  const head = new THREE.Group()
+  head.position.set(0, 1.0, 2.6)
+  body.add(head)
+  const mane = createBox(3.8, 3.8, 2.2, maneMat, 0, 0.2, 0.2)
+  const face = createBox(2.2, 2.0, 1.8, gold, 0, 0.1, 1.0)
+  face.add(
+    createBox(1.2, 0.9, 1.0, M.white, 0, -0.3, 1.0),
+    createBox(0.5, 0.35, 0.3, M.black, 0, 0.1, 1.5),
+    createBox(0.3, 0.3, 0.2, M.eyeGold, 0.6, 0.4, 0.95),
+    createBox(0.3, 0.3, 0.2, M.eyeGold, -0.6, 0.4, 0.95)
+  )
+  head.add(mane, face)
+
+  const makeLeg = (lx, lz) => {
+    const l = new THREE.Group()
+    l.position.set(lx, -1.0, lz)
+    l.add(createBox(0.9, 2.2, 0.9, gold, 0, -0.8, 0))
+    return l
+  }
+  const legFL = makeLeg(0.9, 1.8)
+  const legFR = makeLeg(-0.9, 1.8)
+  const legBL = makeLeg(0.9, -1.8)
+  const legBR = makeLeg(-0.9, -1.8)
+  body.add(legFL, legFR, legBL, legBR)
+
+  const tail = createBox(0.3, 0.3, 2.8, gold, 0, 0.2, -3.5)
+  tail.rotation.x = -0.5
+  tail.add(createBox(0.6, 0.6, 0.7, maneMat, 0, 0, -1.5))
+  body.add(tail)
+
+  return {
+    root,
+    update(t) {
+      const k = t * 4
+      if (!acting) {
+        head.rotation.y = Math.sin(t * 1.5) * 0.25
+        head.rotation.z = 0
+        root.position.y = 2.1
+        legFL.rotation.x = Math.sin(k) * 0.3
+        legBR.rotation.x = Math.sin(k) * 0.3
+        legFR.rotation.x = Math.sin(k + Math.PI) * 0.3
+        legBL.rotation.x = Math.sin(k + Math.PI) * 0.3
+      } else {
+        actionTimer += 1 / 60
+        head.rotation.z = Math.sin(actionTimer * 45) * 0.25
+        root.position.y = 2.1 + Math.sin(actionTimer * Math.PI / 0.8) * 1.5
+        if (actionTimer > 0.8) acting = false
+      }
+    },
+    trigger() { acting = true; actionTimer = 0 }
+  }
+}
+
+/* ================================================================== *
+ * 5. 非洲巨象 —— 多段长鼻 + 扇动蒲扇耳 + 喷水特效
+ * ================================================================== */
+function makeElephant(o = {}) {
+  const grey = o.body || M.elephantGrey
+  const root = new THREE.Group()
+  root.position.set(0, 3.2, 0)
+  root.rotation.y = -Math.PI / 4
+  let acting = false
+  let actionTimer = 0
+  const drops = []
+
+  const body = createBox(4.2, 3.8, 5.8, grey)
+  root.add(body)
+  ;[[1.4, 2.0], [-1.4, 2.0], [1.4, -2.0], [-1.4, -2.0]].forEach((p) => {
+    body.add(createBox(1.3, 3.0, 1.3, grey, p[0], -2.0, p[1]))
+  })
+
+  const head = new THREE.Group()
+  head.position.set(0, 0.8, 3.0)
+  body.add(head)
+  head.add(
+    createBox(3.0, 2.8, 2.4, grey, 0, 0, 0.5),
+    createBox(0.3, 0.3, 0.2, M.black, 1.5, 0.3, 1.0),
+    createBox(0.3, 0.3, 0.2, M.black, -1.5, 0.3, 1.0)
+  )
+  ;[0.9, -0.9].forEach((tx) => {
+    const tusk = createBox(0.3, 0.3, 1.8, M.white, tx, -0.8, 2.0)
+    tusk.rotation.x = -0.3
+    head.add(tusk)
+  })
+
+  const earL = new THREE.Group()
+  earL.position.set(1.5, 0.2, 0.2)
+  earL.add(createBox(2.2, 2.8, 0.3, grey, 1.0, 0, 0))
+  const earR = new THREE.Group()
+  earR.position.set(-1.5, 0.2, 0.2)
+  earR.add(createBox(2.2, 2.8, 0.3, grey, -1.0, 0, 0))
+  head.add(earL, earR)
+
+  const trunk = new THREE.Group()
+  trunk.position.set(0, -0.2, 1.7)
+  head.add(trunk)
+  const trunkSegs = []
+  let parent = trunk
+  for (let i = 0; i < 6; i += 1) {
+    const seg = new THREE.Group()
+    seg.position.set(0, i === 0 ? 0 : -0.6, 0)
+    const s = 0.85 - i * 0.07
+    seg.add(createBox(s, 0.7, s, grey, 0, -0.3, 0))
+    parent.add(seg)
+    trunkSegs.push(seg)
+    parent = seg
+  }
+
+  function spawnWater() {
+    root.updateMatrixWorld(true)
+    const v = new THREE.Vector3()
+    trunkSegs[5].getWorldPosition(v)
+    root.worldToLocal(v)
+    const drop = createBox(0.32, 0.32, 0.32, M.water, v.x, v.y, v.z, false)
+    drop.userData.vel = new THREE.Vector3((Math.random() - 0.5) * 3.5, 4 + Math.random() * 2.5, (Math.random() - 0.5) * 3.5)
+    drop.userData.life = 0
+    root.add(drop)
+    drops.push(drop)
+  }
+
+  return {
+    root,
+    update(t, dt) {
+      const earSpeed = acting ? 18 : 3
+      earL.rotation.y = -0.3 + Math.sin(t * earSpeed) * 0.25
+      earR.rotation.y = 0.3 - Math.sin(t * earSpeed) * 0.25
+      if (!acting) {
+        trunkSegs.forEach((seg, i) => {
+          seg.rotation.x = Math.sin(t * 2.5 - i * 0.4) * 0.15 + 0.08
+          seg.rotation.z = Math.cos(t * 2 - i * 0.3) * 0.08
+        })
+      } else {
+        actionTimer += dt
+        trunkSegs.forEach((seg) => { seg.rotation.x = lerp(seg.rotation.x, -0.42, 0.2) })
+        if (Math.random() > 0.2) spawnWater()
+        if (actionTimer > 1.4) acting = false
+      }
+      for (let i = drops.length - 1; i >= 0; i -= 1) {
+        const p = drops[i]
+        p.position.addScaledVector(p.userData.vel, dt)
+        p.userData.vel.y -= 14 * dt
+        p.userData.life += dt
+        if (p.userData.life > 1.5) {
+          root.remove(p)
+          drops.splice(i, 1)
+        }
+      }
+    },
+    trigger() { acting = true; actionTimer = 0 }
+  }
+}
+
+/* ================================================================== *
+ * 以下为沿用同一套 createBox 积木语言补齐的物种
+ * ================================================================== */
+
+/** 通用四足：支持条纹 / 斑点 / 鬃毛 / 角 / 驼峰 / 长毛 / 獠牙 / 蓬松尾 */
+function makeQuadruped(o = {}) {
+  const bodyMat = mat(o.color || '#b98a58')
+  const bellyMat = mat(o.belly || '#f2e6d2')
+  const dark = mat(o.dark || '#2a1a10')
+  const hornMat = mat(o.hornColor || '#6a4a28')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const torso = createBox(2.2, 1.7, 3.4, bodyMat, 0, 1.55, 0)
+  torso.add(createBox(2.0, 0.5, 3.0, bellyMat, 0, -0.72, 0))
+  if (o.stripe) {
+    ;[-1.35, -0.55, 0.25, 1.05].forEach((sz) => {
+      torso.add(createBox(2.26, 1.5, 0.2, dark, 0, 0.05, sz))
+    })
+  }
+  if (o.spots) {
+    for (let i = 0; i < 16; i += 1) {
+      const x = (i % 2 ? 1 : -1) * 1.12
+      const z = -1.4 + (i % 8) * 0.4
+      const y = 0.5 - Math.floor(i / 8) * 0.6
+      torso.add(createBox(0.07, 0.26, 0.26, dark, x, y, z))
+    }
+  }
+  if (o.hump) {
+    torso.add(createBox(1.2, 0.9, 1.0, bodyMat, 0, 1.15, 0.5))
+    torso.add(createBox(1.0, 0.75, 0.9, bodyMat, 0, 1.05, -0.7))
+  }
+  if (o.shaggy) {
+    for (let i = 0; i < 5; i += 1) {
+      torso.add(createBox(2.3, 0.9, 0.18, bodyMat, 0, -1.05, -1.3 + i * 0.65))
+    }
+  }
+  g.add(torso)
+
+  const head = new THREE.Group()
+  head.position.set(0, 1.95, 2.0)
+  g.add(head)
+  if (o.mane) head.add(createBox(2.5, 2.5, 0.9, mat(o.mane), 0, 0.15, -0.8))
+  head.add(createBox(1.5, 1.4, 1.4, bodyMat, 0, 0, 0))
+  head.add(createBox(1.1, 0.7, 0.9, bellyMat, 0, -0.3, 0.9))
+  head.add(createBox(0.42, 0.3, 0.26, dark, 0, -0.12, 1.36))
+  ;[0.44, -0.44].forEach((x) => {
+    head.add(createBox(0.22, 0.22, 0.12, M.eyeGold, x, 0.34, 0.72))
+    head.add(createBox(0.1, 0.16, 0.13, M.black, x, 0.34, 0.79))
+    head.add(createBox(0.42, 0.55, 0.28, bodyMat, x * 1.3, 0.9, -0.12))
+  })
+  if (o.horns) {
+    ;[0.45, -0.45].forEach((x) => {
+      const horn = createBox(0.16, 1.25, 0.16, hornMat, x, 1.05, -0.1)
+      horn.rotation.z = x > 0 ? 0.25 : -0.25
+      head.add(horn)
+      const tip = createBox(0.16, 0.7, 0.16, hornMat, x * 1.5, 1.55, -0.1)
+      tip.rotation.z = x > 0 ? 0.6 : -0.6
+      head.add(tip)
+    })
+  }
+  if (o.tusks) {
+    ;[0.42, -0.42].forEach((x) => {
+      head.add(createBox(0.2, 0.85, 0.2, M.white, x, -0.8, 0.95))
+    })
+  }
+  if (o.bigEars) {
+    ;[0.9, -0.9].forEach((x) => {
+      head.add(createBox(0.7, 1.1, 0.2, bodyMat, x, 1.0, -0.1))
+    })
+  }
+
+  const legs = []
+  ;[[0.72, 1.15], [-0.72, 1.15], [0.72, -1.15], [-0.72, -1.15]].forEach(([x, z]) => {
+    const leg = new THREE.Group()
+    leg.position.set(x, 1.0, z)
+    leg.add(createBox(0.55, 1.5, 0.6, bodyMat, 0, -0.7, 0))
+    leg.add(createBox(0.6, 0.3, 0.68, dark, 0, -1.42, 0.05))
+    g.add(leg)
+    legs.push(leg)
+  })
+
+  const tail = new THREE.Group()
+  tail.position.set(0, 1.7, -1.75)
+  tail.add(createBox(0.28, 0.28, 1.2, bodyMat, 0, 0.1, -0.6))
+  if (o.bushyTail) tail.add(createBox(0.75, 0.75, 1.0, bellyMat, 0, 0.1, -1.35))
+  g.add(tail)
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    update(t) {
+      if (!acting) {
+        const k = t * 3.4
+        legs.forEach((leg, i) => { leg.rotation.x = Math.sin(k + (i % 2) * Math.PI) * 0.24 })
+        head.rotation.y = Math.sin(t * 0.8) * 0.1
+        tail.rotation.y = Math.sin(t * 1.6) * 0.2
+        root.position.y = 0
+      } else {
+        timer += 1 / 60
+        root.position.y = Math.abs(Math.sin(timer * Math.PI / 0.8)) * 1.0
+        head.rotation.x = -0.3
+        if (timer > 0.8) { acting = false; head.rotation.x = 0 }
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
+/** 鸟类：企鹅直立 / 巨嘴鸟大喙 / 猫头鹰大眼 / 涉禽长腿 / 猛禽展翼 */
+function makeBird(o = {}) {
+  const bodyMat = mat(o.color || '#e6b54a')
+  const bellyMat = mat(o.belly || '#f7f2e6')
+  const dark = mat(o.dark || '#2a2218')
+  const beakMat = mat(o.beak || '#f2a01e')
+  const legMat = mat(o.legColor || '#d08a3a')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const upright = !!o.upright
+  const torso = createBox(upright ? 1.5 : 1.3, upright ? 2.2 : 1.5, upright ? 1.3 : 1.5, bodyMat, 0, upright ? 1.5 : 1.25, 0)
+  torso.add(createBox(upright ? 1.15 : 1.0, upright ? 1.7 : 1.1, upright ? 0.7 : 1.2, bellyMat, 0, upright ? -0.1 : -0.15, upright ? 0.42 : 0.45))
+  g.add(torso)
+
+  const head = new THREE.Group()
+  head.position.set(0, upright ? 2.85 : 2.1, 0.25)
+  g.add(head)
+  head.add(createBox(0.95, 0.9, 0.95, bodyMat, 0, 0, 0))
+  if (o.bigEyes) {
+    ;[0.3, -0.3].forEach((x) => {
+      head.add(createBox(0.4, 0.4, 0.14, M.eyeWhite, x, 0.1, 0.48))
+      head.add(createBox(0.2, 0.24, 0.15, M.eyeGold, x, 0.1, 0.56))
+      head.add(createBox(0.09, 0.16, 0.16, M.black, x, 0.1, 0.64))
+      head.add(createBox(0.2, 0.45, 0.2, bodyMat, x * 1.5, 0.62, -0.1))
+    })
+  } else {
+    ;[0.3, -0.3].forEach((x) => {
+      head.add(createBox(0.2, 0.2, 0.1, M.eyeWhite, x, 0.15, 0.5))
+      head.add(createBox(0.1, 0.14, 0.11, M.black, x, 0.15, 0.56))
+    })
+  }
+  const beakLen = o.bigBeak ? 1.6 : 0.5
+  head.add(createBox(o.bigBeak ? 0.55 : 0.42, o.bigBeak ? 0.5 : 0.3, beakLen, beakMat, 0, -0.1, 0.48 + beakLen / 2))
+  if (o.bigBeak) head.add(createBox(0.5, 0.12, 1.5, M.black, 0, -0.32, 0.48 + beakLen / 2))
+
+  const wings = []
+  ;[1, -1].forEach((s) => {
+    const w = new THREE.Group()
+    w.position.set(s * (upright ? 0.8 : 0.72), upright ? 1.6 : 1.35, 0)
+    if (o.wideWings) {
+      w.add(createBox(1.8, 0.2, 1.1, bodyMat, s * 0.9, 0, 0))
+      w.add(createBox(1.0, 0.18, 0.8, dark, s * 1.7, -0.05, -0.1))
+    } else {
+      w.add(createBox(0.28, upright ? 1.3 : 0.9, upright ? 0.6 : 1.3, bodyMat, s * 0.12, -0.1, 0))
+    }
+    g.add(w)
+    wings.push(w)
+  })
+
+  const legLen = o.longLegs ? 1.9 : 0.6
+  ;[0.32, -0.32].forEach((x) => {
+    g.add(createBox(0.16, legLen, 0.16, legMat, x, 0.45 - legLen / 2 + (upright ? 0.35 : 0.7), 0))
+    g.add(createBox(0.42, 0.12, 0.55, legMat, x, 0.1, 0.18))
+  })
+  if (!upright) g.add(createBox(0.8, 0.2, 0.9, bodyMat, 0, 1.05, -0.9))
+  if (upright) {
+    head.add(createBox(0.42, 0.28, 0.5, beakMat, 0, -0.12, 0.72))
+    g.add(createBox(1.0, 0.25, 0.5, bodyMat, 0, 0.3, -0.75))
+  }
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    update(t) {
+      if (!acting) {
+        wings.forEach((w, i) => { w.rotation.z = Math.sin(t * 2.2 + i) * (upright ? 0.18 : 0.3) })
+        head.rotation.y = Math.sin(t * 1.2) * 0.16
+        g.position.y = upright ? 0 : Math.sin(t * 2) * 0.08
+      } else {
+        timer += 1 / 60
+        wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * (0.5 + Math.sin(timer * 22) * 0.45) })
+        g.position.y = Math.abs(Math.sin(timer * 10)) * 0.5
+        if (timer > 1.1) acting = false
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
+/** 鲸 / 海豚 / 鲨鱼 / 海豹：横向长体 + 尾鳍 + 背鳍 + 胸鳍 */
+function makeWhale(o = {}) {
+  const bodyMat = mat(o.color || '#6f8fa8')
+  const bellyMat = mat(o.belly || '#d9e6ee')
+  const finMat = mat(o.fin || o.color || '#5a7d96')
+  const shark = !!o.shark
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+  root.position.y = 1.4
+
+  g.add(createBox(2.0, 1.8, 5.0, bodyMat, 0, 0, 0))
+  g.add(createBox(1.7, 0.5, 4.2, bellyMat, 0, -0.7, 0.2))
+  g.add(createBox(shark ? 1.4 : 1.7, shark ? 0.9 : 1.2, 1.2, bodyMat, 0, -0.1, 2.8))
+  if (shark) {
+    g.add(createBox(1.2, 0.18, 0.9, M.white, 0, -0.6, 3.1))
+    for (let i = 0; i < 5; i += 1) {
+      g.add(createBox(0.14, 0.22, 0.14, M.white, -0.45 + i * 0.22, -0.48, 3.35))
+    }
+  }
+
+  const tail = new THREE.Group()
+  tail.position.set(0, 0, -2.6)
+  tail.add(createBox(0.7, 0.7, 1.2, bodyMat, 0, 0, -0.5))
+  tail.add(createBox(2.2, 0.22, 0.9, finMat, 0, 0.5, -1.15))
+  tail.add(createBox(1.6, 0.22, 0.8, finMat, 0, -0.45, -1.15))
+  g.add(tail)
+
+  g.add(createBox(0.22, shark ? 1.1 : 0.8, 0.9, finMat, 0, shark ? 1.4 : 1.1, -0.2))
+  ;[1, -1].forEach((s) => {
+    const flip = new THREE.Group()
+    flip.position.set(s * 1.1, -0.3, 0.5)
+    flip.add(createBox(1.2, 0.2, 0.7, finMat, s * 0.5, 0, 0))
+    g.add(flip)
+  })
+  ;[0.75, -0.75].forEach((x) => {
+    g.add(createBox(0.16, 0.16, 0.1, M.eyeWhite, x, 0.3, 2.1))
+    g.add(createBox(0.08, 0.11, 0.11, M.black, x, 0.3, 2.17))
+  })
+  if (o.blowhole) g.add(createBox(0.3, 0.12, 0.3, M.black, 0, 0.95, 1.2))
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    update(t) {
+      if (!acting) {
+        tail.rotation.y = Math.sin(t * 2.4) * 0.3
+        root.position.y = 1.4 + Math.sin(t * 1.4) * 0.18
+        root.rotation.z = Math.sin(t * 1.1) * 0.05
+      } else {
+        timer += 1 / 60
+        root.position.y = 1.4 + Math.abs(Math.sin(timer * Math.PI / 1.1)) * 2.4
+        root.rotation.x = -0.3
+        if (timer > 1.1) { acting = false; root.rotation.x = 0 }
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
+/** 海龟：扁壳 + 头 + 四鳍 */
+function makeTurtle(o = {}) {
+  const shell = mat(o.color || '#6f8f62')
+  const shellDark = mat(o.shellDark || '#4d6b42')
+  const skin = mat(o.skin || '#9db98c')
+  const root = new THREE.Group()
+  root.position.y = 0.9
+  const g = new THREE.Group()
+  root.add(g)
+
+  g.add(createBox(2.6, 0.9, 3.0, shell, 0, 0, 0))
+  g.add(createBox(2.2, 0.2, 2.6, shellDark, 0, 0.5, 0))
+  g.add(createBox(1.5, 0.15, 1.5, shell, 0, 0.62, 0))
+  const head = createBox(0.95, 0.8, 0.95, skin, 0, -0.05, 1.9)
+  ;[0.28, -0.28].forEach((x) => {
+    head.add(createBox(0.12, 0.12, 0.1, M.black, x, 0.12, 0.5))
+  })
+  g.add(head)
+  ;[[1.35, 1.0], [-1.35, 1.0], [1.35, -1.0], [-1.35, -1.0]].forEach(([x, z], i) => {
+    const f = new THREE.Group()
+    f.position.set(x, -0.25, z)
+    const flip = createBox(1.1, 0.22, 0.7, skin, x > 0 ? 0.45 : -0.45, 0, 0)
+    flip.rotation.y = x > 0 ? 0.3 : -0.3
+    f.add(flip)
+    g.add(f)
+    if (i < 2) f.userData.front = true
+  })
+  g.add(createBox(0.35, 0.25, 0.6, skin, 0, -0.2, -1.7))
+
+  const fins = g.children.filter((c) => c.type === 'Group')
+  return {
+    root,
+    update(t) {
+      fins.forEach((f, i) => { f.rotation.z = Math.sin(t * 2.2 + i * 1.6) * (f.userData.front ? 0.35 : 0.2) })
+      root.position.y = 0.9 + Math.sin(t * 1.3) * 0.1
+    },
+    trigger() {}
+  }
+}
+
+/** 圆体类：章鱼八腕 / 水母伞 / 树蛙大眼 / 树懒长臂 */
+function makeRound(o = {}) {
+  const bodyMat = mat(o.color || '#c46a4a')
+  const light = mat(o.light || '#f2d9c0')
+  const dark = mat(o.dark || '#2a1a10')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  if (o.jelly) {
+    g.add(createBox(2.2, 1.0, 2.2, mat(o.color || '#d7e7f2', { opacity: 0.85 }), 0, 1.4, 0))
+    g.add(createBox(1.8, 0.4, 1.8, light, 0, 1.0, 0))
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2
+      const t = createBox(0.14, 1.4, 0.14, mat(o.color || '#d7e7f2', { opacity: 0.7 }), Math.cos(a) * 0.8, 0.4, Math.sin(a) * 0.8)
+      t.userData.baseY = 0.4
+      g.add(t)
+    }
+  } else if (o.octopus) {
+    g.add(createBox(1.7, 1.5, 1.7, bodyMat, 0, 1.8, 0))
+    ;[0.42, -0.42].forEach((x) => {
+      g.add(createBox(0.4, 0.4, 0.12, M.eyeWhite, x, 2.05, 0.88))
+      g.add(createBox(0.18, 0.24, 0.13, M.black, x, 2.05, 0.96))
+    })
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2
+      const arm = new THREE.Group()
+      arm.position.set(Math.cos(a) * 0.75, 1.1, Math.sin(a) * 0.75)
+      arm.add(createBox(0.3, 1.4, 0.3, bodyMat, Math.cos(a) * 0.35, -0.6, Math.sin(a) * 0.35))
+      arm.add(createBox(0.22, 0.7, 0.22, light, Math.cos(a) * 0.6, -1.35, Math.sin(a) * 0.6))
+      g.add(arm)
+    }
+  } else if (o.frog) {
+    g.add(createBox(1.5, 1.1, 1.4, bodyMat, 0, 0.9, 0))
+    ;[0.45, -0.45].forEach((x) => {
+      const eye = createBox(0.55, 0.55, 0.5, mat('#e04a3a'), x, 1.55, 0.45)
+      eye.add(createBox(0.28, 0.3, 0.16, M.black, 0, 0, 0.3))
+      g.add(eye)
+    })
+    ;[0.7, -0.7].forEach((x) => {
+      g.add(createBox(0.5, 0.35, 1.0, mat('#5ac25a'), x, 0.35, 0.4))
+    })
+    g.add(createBox(1.2, 0.14, 0.12, dark, 0, 0.82, 0.72))
+  } else {
+    // 树懒 / 其他圆滚滚的小兽
+    g.add(createBox(1.8, 1.8, 1.8, bodyMat, 0, 1.2, 0))
+    g.add(createBox(1.3, 1.0, 0.5, light, 0, 1.2, 0.85))
+    ;[0.42, -0.42].forEach((x) => {
+      g.add(createBox(0.3, 0.3, 0.12, M.eyeWhite, x, 1.5, 0.95))
+      g.add(createBox(0.14, 0.18, 0.13, M.black, x, 1.5, 1.02))
+      g.add(createBox(0.36, 0.36, 0.3, bodyMat, x * 1.4, 1.9, -0.1))
+    })
+    g.add(createBox(0.3, 0.22, 0.2, dark, 0, 1.1, 1.1))
+    ;[0.95, -0.95].forEach((x) => {
+      const arm = createBox(0.4, 1.6, 0.4, bodyMat, x, 0.8, 0.3)
+      arm.rotation.z = x > 0 ? -0.3 : 0.3
+      arm.add(createBox(0.3, 0.35, 0.3, dark, 0, -0.9, 0))
+      g.add(arm)
+    })
+  }
+
+  return {
+    root,
+    update(t) {
+      g.rotation.y = Math.sin(t * 0.7) * 0.12
+      g.position.y = Math.sin(t * 1.6) * 0.12
+    },
+    trigger() {}
+  }
+}
+
+/** 蛇 / 鳄：分段身体 + 头 + 信子，波浪摆动 */
+function makeSnake(o = {}) {
+  const bodyMat = mat(o.color || '#c4a36a')
+  const bellyMat = mat(o.belly || '#e6d2a8')
+  const dark = mat(o.dark || '#2a1a10')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+  root.position.y = 0.6
+
+  const segs = []
+  let parent = g
+  const count = 9
+  for (let i = 0; i < count; i += 1) {
+    const seg = new THREE.Group()
+    seg.position.set(0, 0, i === 0 ? 0 : -0.55)
+    const s = 0.85 - i * 0.045
+    seg.add(createBox(s, s * 0.8, 0.6, bodyMat, 0, 0, 0))
+    seg.add(createBox(s * 0.8, 0.1, 0.55, bellyMat, 0, -s * 0.35, 0.02))
+    parent.add(seg)
+    segs.push(seg)
+    parent = seg
+  }
+  const head = new THREE.Group()
+  head.position.set(0, 0, 0.5)
+  g.position.z = 2.2
+  head.add(createBox(1.0, 0.65, 1.0, bodyMat, 0, 0, 0))
+  head.add(createBox(0.8, 0.2, 0.9, bellyMat, 0, -0.3, 0.05))
+  ;[0.3, -0.3].forEach((x) => {
+    head.add(createBox(0.18, 0.18, 0.1, M.eyeGold, x, 0.2, 0.5))
+    head.add(createBox(0.08, 0.13, 0.11, M.black, x, 0.2, 0.57))
+  })
+  head.add(createBox(0.08, 0.06, 0.6, mat('#d0453a'), 0, -0.1, 0.8))
+  if (o.croc) {
+    for (let i = 0; i < 4; i += 1) {
+      head.add(createBox(0.12, 0.22, 0.12, M.white, -0.3 + i * 0.2, -0.28, 0.45))
+    }
+    segs.forEach((seg, i) => {
+      if (i % 2 === 0) seg.add(createBox(0.25, 0.3, 0.2, bodyMat, 0, 0.45, 0))
+    })
+  }
+  g.add(head)
+
+  return {
+    root,
+    update(t) {
+      segs.forEach((seg, i) => {
+        seg.rotation.y = Math.sin(t * 2.4 - i * 0.55) * 0.28
+        seg.rotation.x = Math.sin(t * 1.6 - i * 0.4) * 0.06
+      })
+      head.rotation.y = Math.sin(t * 2.4) * 0.15
+    },
+    trigger() {}
+  }
+}
+
+/** 袋鼠：大后腿 + 小前肢 + 粗长尾 + 长耳 + 育儿袋 */
+function makeHopper(o = {}) {
+  const bodyMat = mat(o.color || '#cb7042')
+  const bellyMat = mat(o.belly || '#eccdb0')
+  const dark = mat(o.dark || '#3a1c0e')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const torso = createBox(1.7, 2.2, 1.7, bodyMat, 0, 1.7, 0)
+  torso.add(createBox(1.2, 1.3, 0.3, bellyMat, 0, -0.2, 0.85))
+  torso.add(createBox(0.8, 0.5, 0.12, dark, 0, -0.55, 0.99))
+  g.add(torso)
+
+  const head = new THREE.Group()
+  head.position.set(0, 3.05, 0.35)
+  g.add(head)
+  head.add(createBox(1.0, 1.0, 1.15, bodyMat, 0, 0, 0))
+  head.add(createBox(0.7, 0.5, 0.6, bellyMat, 0, -0.25, 0.75))
+  head.add(createBox(0.25, 0.2, 0.2, dark, 0, -0.12, 1.05))
+  ;[0.3, -0.3].forEach((x) => {
+    head.add(createBox(0.16, 0.16, 0.1, M.eyeWhite, x, 0.22, 0.6))
+    head.add(createBox(0.08, 0.12, 0.11, M.black, x, 0.22, 0.66))
+    const ear = createBox(0.28, 0.9, 0.24, bodyMat, x * 1.1, 0.8, -0.1)
+    ear.rotation.z = x > 0 ? 0.2 : -0.2
+    head.add(ear)
+  })
+
+  ;[0.62, -0.62].forEach((x) => {
+    const thigh = createBox(0.85, 1.3, 1.3, bodyMat, x, 0.85, -0.2)
+    g.add(thigh)
+    g.add(createBox(0.5, 0.9, 0.5, bodyMat, x, 0.35, 0.15))
+    g.add(createBox(0.55, 0.24, 0.95, dark, x, 0.12, 0.5))
+    const arm = createBox(0.3, 0.9, 0.3, bodyMat, x * 0.95, 1.75, 0.7)
+    arm.rotation.x = -0.7
+    g.add(arm)
+  })
+
+  const tail = new THREE.Group()
+  tail.position.set(0, 1.15, -0.9)
+  tail.add(createBox(0.55, 0.55, 2.6, bodyMat, 0, 0, -1.3))
+  tail.add(createBox(0.4, 0.4, 0.8, dark, 0, 0, -2.9))
+  g.add(tail)
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    update(t) {
+      if (!acting) {
+        tail.rotation.x = Math.sin(t * 1.3) * 0.08
+        head.rotation.y = Math.sin(t * 0.9) * 0.12
+        root.position.y = 0
+      } else {
+        timer += 1 / 60
+        root.position.y = Math.abs(Math.sin(timer * Math.PI / 0.6)) * 1.6
+        tail.rotation.x = -0.35
+        if (timer > 0.6) { acting = false; tail.rotation.x = 0 }
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * 物种 → 积木造型映射
+ * ------------------------------------------------------------------ */
+const EXACT = {
+  lion: () => makeLion(),
+  elephant: () => makeElephant(),
+  giraffe: () => makeGiraffe(),
+  tiger: () => makeTiger(),
+  bear: () => makePanda({ body: mat('#6b4a30'), patch: mat('#33241a') }),
+  'brown-bear': () => makePanda({ body: mat('#7a5230'), patch: mat('#3a2a1a') }),
+  'polar-bear': () => makePanda({ body: mat('#f4f7fb'), patch: mat('#d9e4ec') }),
+  jaguar: () => makeTiger({ body: mat('#e0b04a'), stripe: mat('#3a2410') }),
+  'snow-leopard': () => makeTiger({ body: mat('#d5d8de'), stripe: mat('#6a6f78') })
+}
+
+const BIRD_OPTS = {
+  emperor: { upright: true, color: '#202a38', belly: '#f2f6fa', beak: '#f2a01e', legColor: '#e8942a' },
+  penguin: { upright: true, color: '#202a38', belly: '#f2f6fa', beak: '#f2a01e', legColor: '#e8942a' },
+  macaw: { color: '#3a78e0', belly: '#f2c53d', beak: '#2a2a2a' },
+  toucan: { bigBeak: true, color: '#1c1c1c', belly: '#f5e9c8', beak: '#f2a01e' },
+  'eagle-owl': { bigEyes: true, color: '#6a5344', belly: '#d9c6a8', beak: '#d8a13a' },
+  flamingo: { longLegs: true, color: '#f08aa0', belly: '#f8c2cf', beak: '#2a2a2a', legColor: '#e08a9a' },
+  egret: { longLegs: true, color: '#f7f7f7', belly: '#ffffff', beak: '#e8b64a', legColor: '#8a8a6a' },
+  'golden-eagle': { wideWings: true, color: '#8a6230', belly: '#c8a06a', beak: '#e8b64a' }
+}
+
+const QUAD_OPTS = {
+  zebra: { stripe: true, color: '#f2f2f2', belly: '#ffffff', dark: '#24180f', bushyTail: false },
+  cheetah: { spots: true, color: '#e0b15a', belly: '#f4e6c8' },
+  hyena: { spots: true, color: '#a89068', belly: '#d8c8a8', bigEars: true },
+  wolf: { color: '#8a8e92', belly: '#d9dde0', bushyTail: true },
+  'red-fox': { color: '#d06a2a', belly: '#f4e8d6', bushyTail: true },
+  fox: { color: '#d97332', belly: '#f4e8d6', bushyTail: true },
+  'arctic-fox': { color: '#f7f7f7', belly: '#ffffff', bushyTail: true },
+  fennec: { color: '#e6c98a', belly: '#fbf1d8', bigEars: true, bushyTail: true },
+  'red-deer': { horns: true, color: '#8a5a32', belly: '#e8d4b4' },
+  reindeer: { horns: true, color: '#8a7358', belly: '#e2d2b8' },
+  ibex: { horns: true, hornColor: '#5a4a34', color: '#a89878', belly: '#e8dcc0' },
+  yak: { shaggy: true, horns: true, color: '#2a2a2a', belly: '#3a3a3a' },
+  'wild-camel': { hump: true, color: '#c4a06a', belly: '#e8d4b0' },
+  walrus: { tusks: true, color: '#b08968', belly: '#d8b898' },
+  boar: { color: '#5c4636', belly: '#7a6248', tusks: true },
+  meerkat: { color: '#c4a06a', belly: '#ead6b0' },
+  capybara: { color: '#a07848', belly: '#cfae82' },
+  otter: { color: '#6a5344', belly: '#a08a72' },
+  'squirrel-monkey': { color: '#e6c36a', belly: '#f6e2b0', bushyTail: true },
+  sloth: { color: '#8a7a55', belly: '#bcae88' },
+  'polar-bear-x': { color: '#f4f7fb' },
+  weddell: { color: '#6a625c' },
+  'nile-croc-x': { color: '#5c6a3a' }
+}
+
+function resolve(shape, color, id, opts) {
+  const c = color || '#b98a58'
+  if (opts.force) {
+    // 知识大陆按 form 直接指定骨架
+    if (opts.force === 'hopper') return { kind: 'hopper', make: () => makeHopper({ color: c }), motion: 'walk' }
+    if (opts.force === 'bird') {
+      const o = { ...(BIRD_OPTS[id] || {}), color: (BIRD_OPTS[id] || {}).color || c }
+      return { kind: 'bird', make: () => makeBird(o), motion: 'swim' }
+    }
+  }
+  if (EXACT[id]) return { kind: id, make: EXACT[id], motion: 'walk' }
+
+  if (shape === 'bird' || opts.force === 'bird') {
+    const o = { ...(BIRD_OPTS[id] || {}), color: (BIRD_OPTS[id] || {}).color || c }
+    return { kind: 'bird', make: () => makeBird(o), motion: 'swim' }
+  }
+  if (shape === 'snake') return { kind: 'snake', make: () => makeSnake({ color: c, croc: id === 'nile-croc' }), motion: 'swim' }
+  if (shape === 'turtle') return { kind: 'turtle', make: () => makeTurtle({ color: c }), motion: 'swim' }
+  if (shape === 'whale' || shape === 'dolphin') {
+    return { kind: 'whale', make: () => makeWhale({ color: c, blowhole: shape === 'whale' }), motion: 'swim' }
+  }
+  if (shape === 'shark') return { kind: 'shark', make: () => makeWhale({ color: c, shark: true }), motion: 'swim' }
+  if (shape === 'round') {
+    const o = {
+      color: c,
+      jelly: id === 'jellyfish',
+      octopus: id === 'octopus',
+      frog: id === 'tree-frog',
+      light: '#f2d9c0'
+    }
+    return { kind: 'round', make: () => makeRound(o), motion: 'swim' }
+  }
+  if (shape === 'tall' || opts.force === 'quadruped') {
+    const q = { ...(QUAD_OPTS[id] || {}), color: (QUAD_OPTS[id] || {}).color || c }
+    return { kind: 'quad', make: () => makeQuadruped(q), motion: 'walk' }
+  }
+  const q = { ...(QUAD_OPTS[id] || {}), color: (QUAD_OPTS[id] || {}).color || c }
+  return { kind: 'quad', make: () => makeQuadruped(q), motion: 'walk' }
+}
+
+/**
+ * 统一出口：返回一个已归一化（固定高度、底部对齐 y=0）的方块动物 Group。
+ * @param {string} shape  habitats.js 里的 shape
+ * @param {string} color  主色
+ * @param {string} id     物种 id（决定精细造型）
+ * @param {object} opts   { height, force } force 用于知识大陆按 form 指定骨架
+ */
+export function boxCritter(shape, color, id = '', opts = {}) {
+  const spec = resolve(shape, color, id, opts)
+  const inst = spec.make()
+  const inner = inst.root
+
+  inner.updateMatrixWorld(true)
+  const bounds = new THREE.Box3().setFromObject(inner)
+  const h = Math.max(0.001, bounds.max.y - bounds.min.y)
+  const scale = (opts.height || 2.0) / h
+
+  const outer = new THREE.Group()
+  const fit = new THREE.Group()
+  fit.scale.setScalar(scale)
+  fit.position.y = -bounds.min.y * scale
+  fit.add(inner)
+  outer.add(fit)
+
+  outer.userData.animate = (t, seed = 0) => inst.update(t + seed * 0.13, 1 / 60)
+  outer.userData.trigger = () => inst.trigger?.()
+  outer.userData.motion = spec.motion
+  outer.userData.boxKind = spec.kind
+  // 共享几何/材质不随单个场景释放
+  outer.traverse((o) => { o.userData.fromCreatureCache = true })
+  return outer
+}
+
+export function clearBoxCaches() {
+  // 几何与材质为全站共享单例，不在此释放
+}
