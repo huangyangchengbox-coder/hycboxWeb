@@ -234,13 +234,13 @@
 
     <!-- 大陆上的动物：点开先看名片，再去百科或它的栖息地 -->
     <aside v-if="activeBeast" class="jr-figure-card beast">
-      <button type="button" class="jr-figure-close" aria-label="关闭" @click="activeBeast = null">×</button>
+      <button type="button" class="jr-figure-close" aria-label="关闭" @click="closeBeast">×</button>
       <div class="jr-figure-icon">{{ activeBeast.icon }}</div>
       <div class="jr-figure-en">{{ activeBeast.en }}</div>
       <h3>{{ activeBeast.name }}</h3>
       <div class="jr-figure-field">{{ activeBeast.latin }}</div>
       <p>{{ activeBeast.blurb }}</p>
-      <button type="button" class="jr-figure-go" @click="openModule('/wildlife')">
+      <button type="button" class="jr-figure-go" @click="openModule(`/wildlife?section=animals&animal=${activeBeast.id}`)">
         <span>进入「动物百科」</span>
         <span class="jr-figure-go-arrow">→</span>
       </button>
@@ -452,12 +452,19 @@ function handlePick(hit) {
   if (hit.kind === 'animal') {
     activeFigure.value = null
     activeBeast.value = hit.payload || continentAnimalList.value.find((a) => a.id === hit.id) || null
+    scene?.focusBeast()
     return
   }
   if (hit.kind === 'figure') {
+    if (activeBeast.value) scene?.resetCampCamera()
     activeBeast.value = null
     activeFigure.value = figureById(hit.id) || hit.payload || null
   }
+}
+
+function closeBeast() {
+  activeBeast.value = null
+  scene?.resetCampCamera()
 }
 
 /** HUD 标签悬停时，让 3D 里的同一个实体跟着高亮。 */

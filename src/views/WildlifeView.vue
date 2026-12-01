@@ -1,8 +1,10 @@
 <template>
-  <div class="wild">
-    <canvas ref="canvasRef" class="wild-canvas"></canvas>
+  <div class="wild" :class="{ 'zoo-mode': zooMode }">
+    <canvas ref="canvasRef" class="wild-canvas" v-show="!zooMode"></canvas>
+    <canvas ref="zooCanvasRef" class="wild-canvas" v-show="zooMode"></canvas>
     <WorldMenu>
-      <button type="button" class="wm-link ghost" @click="openSection('world')">返回地球</button>
+      <button v-if="zooMode" type="button" class="wm-link ghost" @click="showZooOverview">全景鸟瞰</button>
+      <button v-else type="button" class="wm-link ghost" @click="openSection('world')">返回地球</button>
       <button type="button" class="wm-link ghost" @click="toggleRoam">{{ freeRoam ? '退出漫游' : '自由漫游' }}</button>
       <button type="button" class="wm-link ghost" @click="toggleMotion">{{ reduced ? '恢复动效' : '减少动效' }}</button>
     </WorldMenu>
@@ -37,6 +39,25 @@
         <span class="nav-zh">{{ item.name }}</span>
       </button>
     </nav>
+
+    <nav v-if="zooMode" class="zoo-nav">
+      <button
+        type="button"
+        class="zoo-nav-btn"
+        :class="{ active: zooOverview }"
+        @click="showZooOverview"
+      >🗺️ 全景鸟瞰</button>
+      <button
+        v-for="item in habitatZones"
+        :key="item.id"
+        type="button"
+        class="zoo-nav-btn"
+        :class="{ active: zoneId === item.id }"
+        @click="openHabitat(item.id)"
+      >{{ item.emoji }} {{ item.name }}</button>
+    </nav>
+
+    <div class="zoo-toast" :class="{ on: !!zooToast }">{{ zooToast }}</div>
 
     <div class="wild-labels">
       <button
@@ -236,7 +257,7 @@
     </aside>
     <aside v-else-if="panel" class="dossier">
       <template v-if="panel.type === 'animal'">
-        <img :src="portrait(panel)" alt="" class="portrait" />
+        <div class="portrait" aria-hidden="true">{{ animalEmoji(panel) }}</div>
         <div class="en">{{ panel.nameEn }}</div>
         <h2>{{ panel.name }}</h2>
         <div class="latin">{{ panel.scientificName }}</div>
@@ -252,8 +273,8 @@
           <dt>来源</dt><dd>{{ panel.source }}。{{ panel.fact }}</dd>
           <dt>图片</dt><dd>{{ panel.credit }}</dd>
         </dl>
-        <p class="warn">台上这一只是单品示意，不是照片。栖息地里仍是轻量模型。</p>
-        <button type="button" class="solid" @click="backToHabitat">回到栖息地</button>
+        <p class="warn">{{ zooMode ? '园区里这一只是低多边形示意，不是照片，也不是精确解剖。' : '台上这一只是单品示意，不是照片。栖息地里仍是轻量模型。' }}</p>
+        <button type="button" class="solid" @click="backToHabitat">{{ zooMode ? '回到园区' : '回到栖息地' }}</button>
       </template>
       <template v-else>
         <div class="en">{{ panel.en }}</div>
@@ -310,7 +331,7 @@
           class="card"
           @click="openAnimal(item)"
         >
-          <img :src="portrait(item)" alt="" />
+          <div class="thumb" aria-hidden="true">{{ animalEmoji(item) }}</div>
           <strong>{{ item.name }}</strong>
           <span>{{ item.nameEn }}</span>
           <em>{{ item.habitatName }} · {{ categoryName(item.category) }}</em>
@@ -329,6 +350,13 @@ import { FOOD_LINKS, LIFE_STAGES, MIGRATIONS, SECTIONS, SOUNDS, SPECIALS, TAXONO
 import { AID_RIGHT, AID_WRONG, FANG_TYPES, MOVES, SNAKE_TABS, SNAKES, VENOM_KINDS, snakeById } from '../wildlife/snakes.js'
 import { REALMS, provincesForSpecies, speciesInRealm } from '../wildlife/snakeMapData.js'
 import { WildlifeScene } from '../wildlife/WildlifeScene.js'
+import { ZooScene } from '../wildlife/ZooScene.js'
+import { animalEmoji } from '../wildlife/animalEmoji.js'
+
+const HABITAT_EMOJI = {
+  ocean: '🌊', savanna: '🦁', rainforest: '🌴', polar: '❄️',
+  forest: '🌲', desert: '🏜️', wetland: '🦆', mountain: '⛰️'
+}
 
 const habitats = HABITATS
 const animals = allAnimals()
@@ -341,7 +369,10 @@ const lifeStages = LIFE_STAGES
 const migrations = MIGRATIONS
 const sounds = SOUNDS
 const canvasRef = ref(null)
+const zooCanvasRef = ref(null)
 const labels = ref([])
+const zoneId = ref('')
+const zooToast = ref('')
 const view = ref('earth')
 const section = ref('world')
 const panel = ref(null)
@@ -375,17 +406,20 @@ const wolves = ref(3)
 const deer = ref(10)
 const grass = ref(70)
 const labNote = ref('草长出来，鹿吃草，狼吃鹿。数量到 0 就表示这条链断了。')
-const portraits = new Map()
 const habitatIds = new Set(HABITATS.map((item) => item.id))
 const moduleIds = ['food', 'sounds', 'lifecycle', 'conservation', 'lab', 'migration', 'snakes', 'taxonomy']
 const taxonomyRanks = TAXONOMY_RANKS
 const taxonomyClasses = TAXONOMY_CLASSES
 
 const moduleSection = computed(() => moduleIds.includes(section.value))
+const zooMode = computed(() => ['world', 'habitats', 'animals'].includes(section.value))
+const zooOverview = computed(() => zooMode.value && !zoneId.value && !panel.value)
+const habitatZones = computed(() => habitats.map((item) => ({ ...item, emoji: HABITAT_EMOJI[item.id] || '🐾' })))
 const showGallery = computed(() => !moduleSection.value && section.value !== 'prehistoric' && section.value !== 'insect')
 const sectionMeta = computed(() => sections.find((item) => item.id === section.value))
-const title = computed(() => sectionMeta.value?.name || '探索地球 · 发现生命')
+const title = computed(() => (zooMode.value ? '奇妙 3D 动物园' : sectionMeta.value?.name || '探索地球 · 发现生命'))
 const subtitle = computed(() => {
+  if (zooMode.value) return '🖱️ 拖拽旋转视角 · 滚轮缩放 · 点击任意动物，单独看它和它的园区。'
   if (section.value === 'world') return '从地球进入海洋、草原、雨林、极地等区域。时刻滑杆可以切到黄昏和夜晚。'
   if (section.value === 'night') return '夜间观察打开手电。北极熊在北极，帝企鹅在南极，两个区域不要混在一起。'
   if (section.value === 'deep') return SPECIALS.deep.summary
@@ -423,6 +457,8 @@ const filtered = computed(() => {
 })
 
 let scene = null
+let zooScene = null
+let toastTimer = null
 
 function categoryName(id) {
   return categories.find((item) => item.id === id)?.name || id
@@ -430,32 +466,6 @@ function categoryName(id) {
 
 function dietName(id) {
   return diets.find((item) => item.id === id)?.name || id
-}
-
-function portrait(item) {
-  if (portraits.has(item.id)) return portraits.get(item.id)
-  const c = document.createElement('canvas')
-  c.width = 240
-  c.height = 150
-  const ctx = c.getContext('2d')
-  const grd = ctx.createLinearGradient(0, 0, 0, 150)
-  grd.addColorStop(0, '#163226')
-  grd.addColorStop(1, '#07140f')
-  ctx.fillStyle = grd
-  ctx.fillRect(0, 0, 240, 150)
-  ctx.fillStyle = item.color || '#d4b483'
-  ctx.beginPath()
-  if (item.shape === 'tall') ctx.ellipse(120, 90, 28, 48, 0, 0, Math.PI * 2)
-  else if (item.shape === 'bird') ctx.ellipse(120, 78, 46, 22, -0.3, 0, Math.PI * 2)
-  else if (item.shape === 'whale' || item.shape === 'shark' || item.shape === 'snake') ctx.ellipse(120, 78, 70, 24, 0, 0, Math.PI * 2)
-  else ctx.ellipse(120, 82, 48, 30, 0, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = 'rgba(255,255,255,0.72)'
-  ctx.font = '12px sans-serif'
-  ctx.fillText('示意图', 16, 24)
-  const url = c.toDataURL('image/png')
-  portraits.set(item.id, url)
-  return url
 }
 
 function rankOf(status) {
@@ -474,6 +484,11 @@ function openSection(id) {
   section.value = id
   panel.value = null
   scene?.setNightSafari(false)
+  if (['world', 'habitats', 'animals'].includes(id)) {
+    zoneId.value = ''
+    zooScene?.showOverview()
+    return
+  }
   if (id === 'migration') {
     view.value = 'migration'
     scene?.showMigration()
@@ -505,7 +520,26 @@ function openSection(id) {
   scene?.showEarth(false)
 }
 
+function showZooOverview() {
+  if (!zooMode.value) section.value = 'world'
+  zoneId.value = ''
+  panel.value = null
+  zooScene?.showOverview()
+}
+
+function showZooToast(text) {
+  zooToast.value = text
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { zooToast.value = '' }, 2600)
+}
+
 function openHabitat(id) {
+  if (zooMode.value) {
+    zoneId.value = id
+    panel.value = null
+    zooScene?.focusZone(id)
+    return
+  }
   section.value = 'habitats'
   view.value = id
   scene?.setNightSafari(false)
@@ -513,6 +547,11 @@ function openHabitat(id) {
 }
 
 function openAnimal(item) {
+  if (zooMode.value) {
+    zoneId.value = item.habitatId || ''
+    zooScene?.focusAnimal(item.id)
+    return
+  }
   section.value = 'animals'
   view.value = item.habitatId
   scene?.setNightSafari(false)
@@ -520,7 +559,11 @@ function openAnimal(item) {
 }
 
 function onLabel(lab) {
-  if (lab.kind === 'habitat') openHabitat(lab.id)
+  if (lab.kind === 'zoozone') openHabitat(lab.id)
+  else if (lab.kind === 'zooanimal') {
+    const item = animals.find((animal) => animal.id === lab.id)
+    if (item) openAnimal(item)
+  } else if (lab.kind === 'habitat') openHabitat(lab.id)
   else if (lab.kind === 'animal') {
     const item = animals.find((animal) => animal.id === lab.id)
     if (item) openAnimal(item)
@@ -560,10 +603,12 @@ watch([snakeId, snakePose, snakeHood, snakeThermal, snakeTab, fangId], () => {
 
 function onHour() {
   scene?.setHour(Number(hour.value))
+  zooScene?.setHour(Number(hour.value))
 }
 
 function onWeather() {
   scene?.setWeather(weather.value)
+  zooScene?.setWeather(weather.value)
 }
 
 function onMonth() {
@@ -612,6 +657,7 @@ function backToHabitat() {
 function toggleMotion() {
   reduced.value = !reduced.value
   scene?.setReduced(reduced.value)
+  zooScene?.setReduced(reduced.value)
 }
 
 onMounted(() => {
@@ -619,8 +665,8 @@ onMounted(() => {
   if (qSection && sections.some((s) => s.id === qSection)) section.value = qSection
   scene = new WildlifeScene(canvasRef.value, {
     onSelect: (meta) => {
+      if (!zooMode.value) panel.value = meta
       if (moduleIds.includes(section.value) && meta?.type === 'habitat') return
-      panel.value = meta
       if (meta?.type === 'habitat') {
         view.value = meta.id
         if (section.value === 'world' || section.value === 'animals') section.value = 'habitats'
@@ -629,15 +675,39 @@ onMounted(() => {
       if (!meta && section.value === 'world') view.value = 'earth'
     },
     onLabels: (list) => {
-      labels.value = list
+      if (!zooMode.value) labels.value = list
     }
   })
   scene.init()
+  zooScene = new ZooScene(zooCanvasRef.value, {
+    onSelect: (meta) => {
+      if (!meta) return
+      panel.value = meta
+      if (meta.type === 'animal') {
+        zoneId.value = meta.habitatId || ''
+        showZooToast(`${meta.name}：${meta.summary || meta.fact || ''}`.slice(0, 56))
+      } else if (meta.type === 'habitat') {
+        zoneId.value = meta.id
+      }
+    },
+    onLabels: (list) => {
+      if (zooMode.value) labels.value = list
+    }
+  })
+  zooScene.init()
+  const qAnimal = typeof route.query.animal === 'string' ? route.query.animal : ''
+  if (qAnimal) {
+    const item = animals.find((animal) => animal.id === qAnimal)
+    if (item) openAnimal(item)
+  }
 })
 
 onUnmounted(() => {
+  clearTimeout(toastTimer)
   scene?.dispose()
+  zooScene?.dispose()
   scene = null
+  zooScene = null
 })
 </script>
 
@@ -761,6 +831,111 @@ onUnmounted(() => {
   background: rgba(212, 180, 131, 0.45);
 }
 
+/* 动物园是明亮天空，顶部文字和导航换成深色才看得清 */
+.wild.zoo-mode .wild-top {
+  color: #1e3440;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.wild.zoo-mode .wild-top p,
+.wild.zoo-mode .stats {
+  color: #35505c;
+}
+
+.wild.zoo-mode .kicker {
+  color: #a9540b;
+}
+
+.wild.zoo-mode :deep(.pc-back),
+.wild.zoo-mode .wm-link {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(38, 58, 69, 0.18);
+  color: #263a45;
+}
+
+.wild.zoo-mode :deep(.pc-back:hover),
+.wild.zoo-mode .wm-link:hover {
+  background: #fff;
+  color: #111;
+}
+
+/* 动物园底栏：全景鸟瞰 + 八个园区，参考动物园示例的导览按钮 */
+.zoo-nav {
+  position: absolute;
+  z-index: 3;
+  left: 196px;
+  right: 360px;
+  bottom: 176px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(5px);
+}
+
+.zoo-nav-btn {
+  border: 0;
+  background: #f0f4f8;
+  color: #33404a;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
+  white-space: nowrap;
+}
+
+.zoo-nav-btn:hover {
+  background: #ff9800;
+  color: #fff;
+  transform: translateY(-3px);
+}
+
+.zoo-nav-btn.active {
+  background: #ff6d00;
+  color: #fff;
+}
+
+.wild.zoo-mode .dock {
+  bottom: 228px;
+  color: #2b3b45;
+}
+
+/* 园区切换已经放到底栏，图鉴里不再重复一排生态区按钮 */
+.wild.zoo-mode .gallery .filters .chip-btn {
+  display: none;
+}
+
+.zoo-toast {
+  position: absolute;
+  z-index: 4;
+  top: 96px;
+  left: 50%;
+  transform: translate(-50%, -6px);
+  max-width: min(560px, 70vw);
+  padding: 8px 20px;
+  border-radius: 999px;
+  background: rgba(255, 109, 0, 0.92);
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  text-align: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.zoo-toast.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
 .dossier {
   top: 108px;
   right: 0.8rem;
@@ -776,8 +951,17 @@ onUnmounted(() => {
 .portrait {
   width: 100%;
   height: 110px;
-  object-fit: cover;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 58px;
+  line-height: 1;
   border-radius: 8px;
+  background:
+    radial-gradient(circle at 50% 32%, rgba(122, 214, 168, 0.22), rgba(8, 22, 16, 0) 68%),
+    linear-gradient(180deg, rgba(22, 50, 38, 0.9), rgba(7, 20, 15, 0.95));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  user-select: none;
 }
 
 .en,
@@ -990,11 +1174,19 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
-.card img {
+.card .thumb {
   width: 100%;
   height: 62px;
-  object-fit: cover;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34px;
+  line-height: 1;
   border-radius: 6px;
+  background:
+    radial-gradient(circle at 50% 30%, rgba(122, 214, 168, 0.2), rgba(8, 22, 16, 0) 70%),
+    linear-gradient(180deg, rgba(20, 44, 34, 0.92), rgba(7, 20, 15, 0.96));
+  user-select: none;
 }
 
 .card strong,
@@ -1017,13 +1209,23 @@ onUnmounted(() => {
 @media (max-width: 800px) {
   .wild-top,
   .gallery,
-  .dock {
+  .dock,
+  .zoo-nav {
     left: 0;
     right: 0;
   }
 
   .wild-nav {
     display: none;
+  }
+
+  .wild.zoo-mode .dock {
+    bottom: 240px;
+  }
+
+  .zoo-nav {
+    bottom: 176px;
+    border-radius: 18px;
   }
 
   .section-select {

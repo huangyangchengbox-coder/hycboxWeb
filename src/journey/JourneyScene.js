@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { MODULE_STELES, featureBeast, figureCraft } from './catalog.js'
 import { createSteleTexture, steleBeamTexture, steleGlowTexture } from './steleTexture.js'
+import { createZooPalette, buildEnclosure } from '../wildlife/zooEnclosure.js'
 
 const BASE = import.meta.env?.BASE_URL || '/'
 const asset = (file) => `${BASE}globe/${file}`
@@ -651,33 +652,27 @@ export class JourneyScene {
     glow.position.y = -0.86
     group.add(glow)
 
-    // 1) 代表性动物（每块大陆只放一只），站在一座展台上
+    // 1) 代表性动物（每块大陆只放一只）：和动物世界一致的动物园园区
     const beast = featureBeast(cont)
     if (beast) {
-      const pod = new THREE.Mesh(
-        new THREE.CylinderGeometry(3.4, 3.7, 0.34, 40),
-        new THREE.MeshStandardMaterial({ color: 0x172130, roughness: 0.75, metalness: 0.3 })
-      )
-      pod.position.set(0, 0.17, 12)
-      group.add(pod)
-
-      const podRing = new THREE.Mesh(
-        new THREE.RingGeometry(3.2, 3.46, 48),
-        new THREE.MeshBasicMaterial({
-          color: 0xffd479,
-          transparent: true,
-          opacity: 0.45,
-          side: THREE.DoubleSide,
-          depthWrite: false
-        })
-      )
-      podRing.rotation.x = -Math.PI / 2
-      podRing.position.set(0, 0.35, 12)
-      group.add(podRing)
+      const ZONE_OF = {
+        asia: 'forest', africa: 'savanna', europe: 'forest', namerica: 'forest',
+        samerica: 'rainforest', oceania: 'savanna', antarctica: 'polar'
+      }
+      const zoneId = ZONE_OF[cont.id] || 'forest'
+      const zooHabitat = {
+        id: zoneId,
+        name: beast.animal.name,
+        en: beast.animal.en || beast.animal.name,
+        color: cont.accent || '#f4b942'
+      }
+      const enclosure = buildEnclosure(zooHabitat, createZooPalette(), 11, 9)
+      enclosure.position.set(0, -0.86, 12)
+      group.add(enclosure)
 
       const model = this.#buildCreature(beast.form, beast.colors)
       model.scale.setScalar(beast.scale || 1.3)
-      model.position.set(0, 0.34, 12)
+      model.position.set(0, -0.62, 12)
       model.rotation.y = -0.62
       group.add(model)
       this.beastGroup = model
@@ -1293,6 +1288,17 @@ export class JourneyScene {
     this.camGoal.copy(CAMERA.continent.pos)
     this.targetGoal.copy(CAMERA.continent.target)
     this.fovGoal = FOV.continent
+  }
+
+  /** 点大陆上的动物：镜头推到它的园区，和动物世界的点击聚焦保持一致。 */
+  focusBeast() {
+    if (this.stage !== 'continent' || !this.beastGroup) return
+    const p = this.beastGroup.position
+    this.selectedSteleId = null
+    this.camGoal.set(p.x + 5.4, 5.2, p.z + 11)
+    this.targetGoal.set(p.x, 1.5, p.z)
+    this.fovGoal = 46
+    this.diving = false
   }
 
   setSteleSelected(id) {
