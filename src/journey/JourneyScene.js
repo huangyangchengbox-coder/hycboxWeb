@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { MODULE_STELES, featureBeast, figureCraft } from './catalog.js'
+import { createSteleTexture, steleBeamTexture, steleGlowTexture } from './steleTexture.js'
 
 const BASE = import.meta.env?.BASE_URL || '/'
 const asset = (file) => `${BASE}globe/${file}`
@@ -164,6 +165,9 @@ export class JourneyScene {
     this.pickRoots = []
     this.floaters = []
     this.cityLamps = []
+    this.steleRoots = []
+    this.selectedSteleId = null
+    this.hoveredSteleId = null
     this.raycaster = new THREE.Raycaster()
     this.hoveredPick = null
     this.campTime = 0
@@ -578,9 +582,13 @@ export class JourneyScene {
     this.campGroup.traverse((o) => {
       o.geometry?.dispose?.()
       if (o.material) {
-        if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose?.())
-        else {
-          o.material.map?.dispose?.()
+        if (Array.isArray(o.material)) {
+          o.material.forEach((m) => {
+            if (m.map && !m.map.userData?.shared) m.map.dispose?.()
+            m.dispose?.()
+          })
+        } else {
+          if (o.material.map && !o.material.map.userData?.shared) o.material.map.dispose?.()
           o.material.dispose?.()
         }
       }
@@ -590,6 +598,9 @@ export class JourneyScene {
     this.pickRoots = []
     this.floaters = []
     this.cityLamps = []
+    this.steleRoots = []
+    this.selectedSteleId = null
+    this.hoveredSteleId = null
     this.hoveredPick = null
     this.campTime = 0
   }
@@ -723,21 +734,25 @@ export class JourneyScene {
 
     // 4) 知识碑：沿一段弧错落排开，一根碑就是一个模块
     const STELES_POS = [
-      [-20, -7],
-      [-15.5, -14],
-      [-10, -19],
-      [-6, -22],
-      [6, -22],
-      [10, -19],
-      [15.5, -14],
-      [20, -7]
+      [-18, -9],
+      [-13, -15],
+      [-8, -20],
+      [-3, -23],
+      [3, -23],
+      [8, -20],
+      [13, -15],
+      [18, -9]
     ]
     MODULE_STELES.forEach((mod, i) => {
       const pos = STELES_POS[i % STELES_POS.length]
       const stele = this.#buildStele(mod)
+      // 石碑要在远景里看清碑文和图案，整体放大到营地尺寸的 2.2 倍
+      stele.scale.setScalar(2.2)
       stele.position.set(pos[0], 0, pos[1])
-      stele.rotation.y = 0.2 + i * 0.14
+      // 拱面朝向广场中心，站在镜头这一侧能看清碑上的刻字与图案
+      stele.rotation.y = Math.atan2(-pos[0], -pos[1])
       group.add(stele)
+      this.steleRoots.push(stele)
       this.#attachPick(stele, {
         kind: 'module',
         id: mod.id,
@@ -746,7 +761,6 @@ export class JourneyScene {
         icon: mod.icon,
         color: mod.color,
         route: mod.route,
-        anchor: new THREE.Vector3(0, 8.9, 0),
         payload: mod
       })
     })
@@ -1169,55 +1183,120 @@ export class JourneyScene {
     return g
   }
 
-  /** 知识碑：一根会发光的水晶柱，柱顶浮着一颗光核。 */
+  /** 知识碑：拱顶石碑，正面刻着模块名、英文名和专属符号。 */
   #buildStele(mod) {
     const g = new THREE.Group()
     const col = new THREE.Color(mod.color)
-    const crystal = flatMat(col, {
-      metalness: 0.35,
-      roughness: 0.24,
-      emissive: col,
-      emissiveIntensity: 0.7,
-      transparent: true,
-      opacity: 0.92
-    })
-    const stone = flatMat(0x131c2c, { metalness: 0.55, roughness: 0.5 })
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8e8a82, roughness: 1 })
+    const sideMat = new THREE.MeshStandardMaterial({ color: 0x6d6861, roughness: 1 })
 
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 1.06, 0.5, 6), stone)
-    base.position.y = 0.25
-    g.add(base)
-
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.46, 6.2, 6), crystal)
-    shaft.position.y = 3.6
-    g.add(shaft)
-
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.9, 6), crystal)
-    cap.position.y = 7.15
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.6, 1.2), stoneMat)
+    plinth.position.y = 0.3
+    g.add(plinth)
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.14, 0.92), stoneMat)
+    cap.position.y = 0.67
     g.add(cap)
 
-    const core = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(0.2, 0),
-      new THREE.MeshBasicMaterial({ color: col })
-    )
-    core.position.y = 8.2
-    core.userData.float = true
-    g.add(core)
+    const w = 1.6
+    const h = 3.4
+    const depth = 0.36
+    const shape = new THREE.Shape()
+    shape.moveTo(-w / 2, 0)
+    shape.lineTo(w / 2, 0)
+    shape.lineTo(w / 2, h - w / 2)
+    shape.absarc(0, h - w / 2, w / 2, 0, Math.PI, false)
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth,
+      bevelEnabled: true,
+      bevelThickness: 0.05,
+      bevelSize: 0.05,
+      bevelSegments: 3,
+      curveSegments: 40
+    })
+    geo.translate(0, 0, -depth / 2)
+    geo.computeBoundingBox()
+    const bb = geo.boundingBox
+    const pos = geo.attributes.position
+    const uv = geo.attributes.uv
+    for (let k = 0; k < pos.count; k += 1) {
+      uv.setXY(
+        k,
+        (pos.getX(k) - bb.min.x) / (bb.max.x - bb.min.x),
+        (pos.getY(k) - bb.min.y) / (bb.max.y - bb.min.y)
+      )
+    }
 
-    const halo = new THREE.Mesh(
-      new THREE.RingGeometry(1.15, 1.45, 32),
-      new THREE.MeshBasicMaterial({
-        color: col,
-        transparent: true,
-        opacity: 0.3,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      })
-    )
-    halo.rotation.x = -Math.PI / 2
-    halo.position.y = 0.06
-    g.add(halo)
+    const tex = createSteleTexture(mod)
+    const faceMat = new THREE.MeshStandardMaterial({
+      map: tex,
+      bumpMap: tex,
+      bumpScale: 0.6,
+      roughness: 0.92,
+      metalness: 0,
+      emissive: col,
+      emissiveIntensity: 0.08
+    })
+    const body = new THREE.Mesh(geo, [faceMat, sideMat])
+    body.position.y = 0.72
+    g.add(body)
 
+    const glowMat = new THREE.MeshBasicMaterial({
+      map: steleGlowTexture(),
+      color: col,
+      transparent: true,
+      opacity: 0.35,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(2.6, 48), glowMat)
+    glow.rotation.x = -Math.PI / 2
+    glow.position.set(0, 0.03, 0.9)
+    g.add(glow)
+
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: col,
+      alphaMap: steleBeamTexture(),
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.2, 18, 32, 1, true), beamMat)
+    beam.position.y = 9
+    beam.visible = false
+    g.add(beam)
+
+    g.userData.stele = { faceMat, glowMat, glow, beamMat, beam }
     return g
+  }
+
+  /** 选中一块石碑：镜头推近，石碑亮起光柱。 */
+  focusStele(id) {
+    if (this.stage !== 'continent') return
+    const root = this.steleRoots.find((item) => item.userData.pick?.id === id)
+    if (!root) return
+    this.selectedSteleId = id
+    const p = root.position
+    const th = root.rotation.y
+    const n = new THREE.Vector3(Math.sin(th), 0, Math.cos(th))
+    this.camGoal.set(p.x + n.x * 14, 6.5, p.z + n.z * 14)
+    this.targetGoal.set(p.x, 4.2, p.z)
+    this.fovGoal = 46
+    this.diving = false
+  }
+
+  /** 取消选中石碑，镜头回到营地全景。 */
+  resetCampCamera() {
+    if (this.stage !== 'continent') return
+    this.selectedSteleId = null
+    this.camGoal.copy(CAMERA.continent.pos)
+    this.targetGoal.copy(CAMERA.continent.target)
+    this.fovGoal = FOV.continent
+  }
+
+  setSteleSelected(id) {
+    this.selectedSteleId = id || null
   }
 
   /** 把营地里的实体投影到屏幕，供 HUD 贴标签。 */
@@ -1275,6 +1354,7 @@ export class JourneyScene {
   /** 外部（HUD 标签）触发悬停高亮。 */
   setHovered(kind, id) {
     this.hoveredPick = kind ? { kind, id } : null
+    this.hoveredSteleId = kind === 'module' ? id : null
   }
 
   // ---------- 阶段切换 ----------
@@ -1315,6 +1395,10 @@ export class JourneyScene {
     this.targetGoal.copy(cam.target)
     this.fovGoal = FOV[stage] ?? 52
     this.diving = false
+    if (stage !== 'continent') {
+      this.selectedSteleId = null
+      this.hoveredSteleId = null
+    }
 
     // 星空随距离淡出
     if (this.starMaterial) {
@@ -1464,6 +1548,18 @@ export class JourneyScene {
       }
       for (let i = 0; i < this.cityLamps.length; i += 1) {
         this.cityLamps[i].visible = Math.sin(ct * 2.2 + i * 0.9) > -0.35
+      }
+      for (let i = 0; i < this.steleRoots.length; i += 1) {
+        const root = this.steleRoots[i]
+        const st = root.userData.stele
+        if (!st) continue
+        const id = root.userData.pick?.id
+        const k = id === this.selectedSteleId ? 1 : (id === this.hoveredSteleId ? 0.5 : 0)
+        st.faceMat.emissiveIntensity += ((0.08 + 0.42 * k) - st.faceMat.emissiveIntensity) * 0.15
+        st.glowMat.opacity += ((0.3 + 0.65 * k) - st.glowMat.opacity) * 0.15
+        st.glow.scale.setScalar(1 + 0.06 * Math.sin(ct * 2 + i))
+        st.beamMat.opacity += ((k === 1 ? 0.45 : 0) - st.beamMat.opacity) * 0.15
+        st.beam.visible = st.beamMat.opacity > 0.01
       }
     }
 

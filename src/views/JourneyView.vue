@@ -111,15 +111,16 @@
 
     <!-- 大陆：营地里的每一样东西都能点 -->
     <div v-if="stage === 'continent'" class="jr-layer-hud">
-      <div class="jr-layer-head">
+      <div class="jr-layer-head" :class="{ dim: selectedStele }">
         <div class="jr-layer-en">{{ continent?.en }}</div>
         <h2>{{ continent?.name }}</h2>
         <p>{{ continent?.blurb }}</p>
+        <div class="jr-stele-hint">拖动旋转 · 点击石碑查看详情 · 底部可切换八大模块</div>
       </div>
 
       <div class="jr-camp-layer">
         <button
-          v-for="lab in campLabels"
+          v-for="lab in visibleCampLabels"
           :key="lab.kind + lab.id"
           type="button"
           class="jr-camp-label"
@@ -135,14 +136,29 @@
         </button>
       </div>
 
+      <!-- 八块知识碑的模块导航 -->
+      <nav class="jr-stele-nav">
+        <button
+          v-for="mod in MODULE_STELES"
+          :key="mod.id"
+          type="button"
+          class="jr-stele-btn"
+          :class="{ active: selectedStele?.id === mod.id }"
+          :style="{ '--c': mod.color }"
+          @click="selectStele(mod)"
+          @mouseenter="hoverStele(mod, true)"
+          @mouseleave="hoverStele(mod, false)"
+        >
+          <span>{{ mod.icon }}</span> {{ mod.name }}
+        </button>
+      </nav>
+
       <div class="jr-camp-tip">
         <span><b>动物</b> 进动物百科</span>
         <span class="jr-tip-sep">·</span>
         <span><b>人物</b> 进他的领域</span>
         <span class="jr-tip-sep">·</span>
         <span><b>城</b> 进城市</span>
-        <span class="jr-tip-sep">·</span>
-        <span><b>碑顶光点</b> 悬停看名字、点开进模块</span>
       </div>
     </div>
 
@@ -194,6 +210,25 @@
       </aside>
     </div>
 
+    <!-- 选中知识碑：右侧详情卡 -->
+    <aside
+      v-if="stage === 'continent' && selectedStele"
+      class="jr-stele-info"
+      :style="{ '--c': selectedStele.color }"
+    >
+      <button type="button" class="jr-stele-close" aria-label="关闭" @click="clearStele">×</button>
+      <div class="jr-stele-info-icon">{{ selectedStele.icon }}</div>
+      <h2>{{ selectedStele.name }}</h2>
+      <div class="jr-stele-info-en">{{ selectedStele.en }}</div>
+      <p>{{ selectedStele.desc }}</p>
+      <div class="jr-stele-tags">
+        <span v-for="tag in selectedStele.tags" :key="tag">{{ tag }}</span>
+      </div>
+      <button type="button" class="jr-stele-enter" @click="openModule(selectedStele.route)">
+        进入「{{ selectedStele.name }}」 <span>→</span>
+      </button>
+    </aside>
+
     <!-- 大陆上的动物：点开先看名片，再去百科或它的栖息地 -->
     <aside v-if="activeBeast" class="jr-figure-card beast">
       <button type="button" class="jr-figure-close" aria-label="关闭" @click="activeBeast = null">×</button>
@@ -232,7 +267,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CONTINENTS, STAGES, allFigures, animalById, continentAnimals, continentById, ecosystemById, figureById } from '../journey/catalog.js'
+import { CONTINENTS, MODULE_STELES, STAGES, allFigures, animalById, continentAnimals, continentById, ecosystemById, figureById } from '../journey/catalog.js'
 import { JourneyScene } from '../journey/JourneyScene.js'
 
 const route = useRoute()
@@ -247,7 +282,11 @@ const earthLabels = ref([])
 const campLabels = ref([])
 const activeFigure = ref(null)
 const activeBeast = ref(null)
+const selectedStele = ref(null)
 const transitioning = ref(false)
+
+// 碑名与图案直接刻在石碑上，不再往屏幕上贴 8 个圆点标签
+const visibleCampLabels = computed(() => campLabels.value.filter((lab) => lab.kind !== 'module'))
 
 let scene = null
 let alive = true
@@ -322,6 +361,7 @@ async function enterContinent(id) {
     animal.value = null
     activeFigure.value = null
     activeBeast.value = null
+    selectedStele.value = null
     stage.value = 'continent'
     scene?.setStage('continent', { accent: cont.accent, continent: cont })
   })
@@ -370,15 +410,36 @@ function goFigure(fig) {
 function openModule(path) {
   if (!path) return
   activeBeast.value = null
+  selectedStele.value = null
   rememberContinent(continent.value?.id)
   router.push(path)
+}
+
+/** 选中一块知识碑：镜头推近并展开详情，不直接跳走。 */
+function selectStele(mod) {
+  if (!mod) return
+  activeBeast.value = null
+  activeFigure.value = null
+  selectedStele.value = mod
+  scene?.setSteleSelected(mod.id)
+  scene?.focusStele(mod.id)
+}
+
+function clearStele() {
+  selectedStele.value = null
+  scene?.setSteleSelected('')
+  scene?.resetCampCamera()
+}
+
+function hoverStele(mod, on) {
+  scene?.setHovered(on ? 'module' : '', on ? mod.id : '')
 }
 
 /** 3D 实体和它头顶的标签走同一套分发。 */
 function handlePick(hit) {
   if (!hit) return
   if (hit.kind === 'module') {
-    openModule(hit.route)
+    selectStele(hit.payload || MODULE_STELES.find((item) => item.id === hit.id))
     return
   }
   if (hit.kind === 'city') {
@@ -512,6 +573,7 @@ function applyDeepLink() {
     scene?.approachEarth()
     return
   }
+  const qStele = typeof route.query.stele === 'string' ? route.query.stele : ''
   const qCont = typeof route.query.cont === 'string' ? route.query.cont : ''
   if (!qCont) return
   const cont = continentById(qCont)
@@ -521,6 +583,10 @@ function applyDeepLink() {
   if (!qEco) {
     stage.value = 'continent'
     scene?.setStage('continent', { accent: cont.accent, continent: cont })
+    if (qStele) {
+      const mod = MODULE_STELES.find((item) => item.id === qStele)
+      if (mod) nextTick(() => selectStele(mod))
+    }
     return
   }
   const eco = ecosystemById(cont, qEco)
@@ -540,6 +606,14 @@ onUnmounted(() => {
   alive = false
   scene?.dispose()
   scene = null
+})
+
+/** 离开大陆层时收起石碑详情，避免卡片漂在别的场景上。 */
+watch(stage, (value) => {
+  if (value !== 'continent' && selectedStele.value) {
+    selectedStele.value = null
+    scene?.setSteleSelected('')
+  }
 })
 
 /** 站内再次搜索同一个人时组件不会重挂，监听 query 重新定位。 */
@@ -903,6 +977,10 @@ watch(
   transform: translateX(-50%);
   text-align: center;
   max-width: 440px;
+  transition: opacity 0.25s;
+}
+.jr-layer-head.dim {
+  opacity: 0;
 }
 .jr-layer-en {
   font-size: 10.5px;
@@ -1027,46 +1105,6 @@ watch(
   color: var(--ac);
   opacity: 0.9;
 }
-/* 模块碑：碑顶只放一个圆形光点，名字悬停才展开，避免 8 个标签互相压 */
-.jr-camp-label.module {
-  z-index: 1;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  gap: 0;
-  justify-content: center;
-  border-radius: 50%;
-}
-.jr-camp-label.module::after {
-  bottom: -4px;
-}
-.jr-camp-label.module .jr-camp-icon {
-  font-size: 15px;
-}
-.jr-camp-label.module .jr-camp-name {
-  position: absolute;
-  bottom: calc(100% + 9px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 3px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--ac);
-  background: rgba(6, 11, 20, 0.94);
-  color: #eaf3ff;
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.16s;
-}
-.jr-camp-label.module:hover .jr-camp-name,
-.jr-camp-label.module.on .jr-camp-name {
-  opacity: 1;
-}
-.jr-camp-label.module .jr-camp-en {
-  display: none;
-}
 /* 动物 / 人物 / 城市的标签放中间，默认只留中文，避免压住身后的碑 */
 .jr-camp-label.animal .jr-camp-en,
 .jr-camp-label.figure .jr-camp-en,
@@ -1086,7 +1124,7 @@ watch(
 .jr-camp-tip {
   position: absolute;
   left: 50%;
-  bottom: 22px;
+  bottom: 84px;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -1107,6 +1145,149 @@ watch(
 }
 .jr-tip-sep {
   color: #4a5f78;
+}
+
+/* ---------- 知识之碑：八个模块导航与详情卡 ---------- */
+.jr-stele-hint {
+  margin-top: 12px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: rgba(169, 196, 182, 0.85);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+
+.jr-stele-nav {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 96vw;
+  pointer-events: auto;
+  z-index: 5;
+}
+
+.jr-stele-btn {
+  background: rgba(16, 18, 26, 0.66);
+  color: #f2efe8;
+  cursor: pointer;
+  font-size: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-bottom: 3px solid var(--c);
+  border-radius: 10px;
+  padding: 8px 14px;
+  backdrop-filter: blur(6px);
+  transition: transform 0.2s, background 0.2s, color 0.2s;
+}
+
+.jr-stele-btn:hover {
+  transform: translateY(-3px);
+}
+
+.jr-stele-btn.active {
+  background: var(--c);
+  color: #111;
+}
+
+.jr-stele-info {
+  position: absolute;
+  z-index: 7;
+  right: 28px;
+  top: 50%;
+  width: 300px;
+  padding: 26px 24px 22px;
+  border-radius: 16px;
+  background: rgba(16, 18, 26, 0.82);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--c);
+  box-shadow: 0 0 30px color-mix(in srgb, var(--c) 35%, transparent);
+  color: #f4efe6;
+  pointer-events: auto;
+  animation: jr-stele-in 0.28s ease-out both;
+}
+
+@keyframes jr-stele-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-50% + 20px));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-50%);
+  }
+}
+
+.jr-stele-close {
+  position: absolute;
+  right: 12px;
+  top: 8px;
+  border: 0;
+  background: none;
+  color: #ccc;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.jr-stele-info-icon {
+  font-size: 42px;
+  line-height: 1;
+}
+
+.jr-stele-info h2 {
+  margin-top: 6px;
+  font-family: "Noto Serif SC", "Songti SC", STSong, serif;
+  font-size: 30px;
+  color: var(--c);
+}
+
+.jr-stele-info-en {
+  margin-top: 2px;
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  opacity: 0.6;
+}
+
+.jr-stele-info p {
+  margin-top: 14px;
+  line-height: 1.85;
+  font-size: 14px;
+  opacity: 0.92;
+}
+
+.jr-stele-tags span {
+  display: inline-block;
+  margin: 12px 6px 0 0;
+  padding: 4px 10px;
+  border-radius: 20px;
+  border: 1px solid var(--c);
+  color: var(--c);
+  font-size: 12px;
+}
+
+.jr-stele-enter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 18px;
+  padding: 10px 14px;
+  border: 1px solid var(--c);
+  border-radius: 10px;
+  background: var(--c);
+  color: #111;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.2s, transform 0.2s;
+}
+
+.jr-stele-enter:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
 }
 
 /* ---------- 人物卡 ---------- */
@@ -1253,6 +1434,24 @@ watch(
   }
   .jr-camp-tip {
     display: none;
+  }
+  .jr-stele-nav {
+    gap: 6px;
+    bottom: 10px;
+  }
+  .jr-stele-btn {
+    font-size: 12px;
+    padding: 6px 9px;
+  }
+  .jr-stele-info {
+    top: auto;
+    bottom: 112px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    transform: none;
+    animation: none;
+    padding: 18px;
   }
   .jr-camp-en {
     display: none;

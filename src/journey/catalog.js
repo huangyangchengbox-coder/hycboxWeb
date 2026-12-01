@@ -641,14 +641,54 @@ export function animalById(ecosystem, animalId) {
 
 /** 知识碑：对应站内一级模块。动物与城市由 3D 实体代表，所以不重复列进来。 */
 export const MODULE_STELES = [
-  { id: 'cosmos', name: '宇宙', en: 'COSMOS', icon: '🪐', route: '/cosmos', color: '#7aa2f7', note: '天体 · 引力 · 光' },
-  { id: 'math', name: '数学', en: 'MATH', icon: '📐', route: '/math', color: '#6ee7d0', note: '分形 · 曲面 · 变换' },
-  { id: 'chem', name: '化学', en: 'CHEM', icon: '⚗️', route: '/chem', color: '#c792ea', note: '元素 · 成键 · 反应' },
-  { id: 'life', name: '生命', en: 'LIFE', icon: '🧬', route: '/micro', color: '#6ee7a8', note: '微观 · 演化' },
-  { id: 'sport', name: '运动', en: 'SPORTS', icon: '🛹', route: '/tennis', color: '#f4a261', note: '网球 · 滑板 · 力学' },
-  { id: 'library', name: '图书', en: 'LIBRARY', icon: '📚', route: '/library', color: '#e0b060', note: '典籍 · 诗词' },
-  { id: 'games', name: '游戏', en: 'GAMES', icon: '🕹️', route: '/games', color: '#f472b6', note: '3D 场景 · 小游戏' },
-  { id: 'lab', name: '实验室', en: 'LAB', icon: '🔬', route: '/lab', color: '#67e8f9', note: '五科交互实验' }
+  {
+    id: 'cosmos', name: '宇宙', en: 'COSMOS', icon: '🌌', symbol: 'cosmos',
+    route: '/cosmos', color: '#8b7bff', note: '天体 · 引力 · 光',
+    desc: '从星云到黑洞，从大爆炸到遥远的系外行星。人类仰望星空，探索宇宙的起源与终局。',
+    tags: ['星系', '恒星', '黑洞']
+  },
+  {
+    id: 'math', name: '数学', en: 'MATHEMATICS', icon: '📐', symbol: 'math',
+    route: '/math', color: '#4da6ff', note: '分形 · 曲面 · 变换',
+    desc: '数的规律、空间的形状与逻辑的推演，是一切精确科学共同的语言。',
+    tags: ['代数', '几何', '概率']
+  },
+  {
+    id: 'chem', name: '化学', en: 'CHEMISTRY', icon: '⚗️', symbol: 'chem',
+    route: '/chem', color: '#ffd166', note: '元素 · 成键 · 反应',
+    desc: '原子如何结合成分子，物质如何变化与反应。在微观世界里重新组合万物。',
+    tags: ['元素', '分子', '反应']
+  },
+  {
+    id: 'life', name: '生命', en: 'LIFE', icon: '🧬', symbol: 'life',
+    route: '/micro', color: '#6ee27a', note: '微观 · 演化',
+    desc: '从细胞到基因，从进化到生态。生命如何延续、适应，并不断演化。',
+    tags: ['细胞', '基因', '进化']
+  },
+  {
+    id: 'sport', name: '运动', en: 'SPORTS', icon: '🏃', symbol: 'sports',
+    route: '/tennis', color: '#ff8c42', note: '网球 · 滑板 · 力学',
+    desc: '突破身体的极限，追求速度、力量与协作，在竞技中认识自己。',
+    tags: ['体能', '竞技', '健康']
+  },
+  {
+    id: 'library', name: '图书', en: 'BOOKS', icon: '📚', symbol: 'books',
+    route: '/library', color: '#d4a373', note: '典籍 · 诗词',
+    desc: '文字与故事的殿堂。知识被记录、传递与再创造的地方。',
+    tags: ['文学', '历史', '阅读']
+  },
+  {
+    id: 'games', name: '游戏', en: 'GAMES', icon: '🎲', symbol: 'games',
+    route: '/games', color: '#ff5fa2', note: '3D 场景 · 小游戏',
+    desc: '规则、策略与想象力的结合。在互动中学习，在挑战中成长。',
+    tags: ['策略', '创意', '互动']
+  },
+  {
+    id: 'lab', name: '实验室', en: 'LABORATORY', icon: '🔬', symbol: 'lab',
+    route: '/lab', color: '#2ee6d6', note: '五科交互实验',
+    desc: '提出假设、动手验证、记录数据，把理论变成可以触摸的现实。',
+    tags: ['观察', '实验', '验证']
+  }
 ]
 
 /**
