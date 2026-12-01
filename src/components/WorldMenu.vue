@@ -45,6 +45,9 @@
     </div>
 
     <div class="wm-extra">
+      <button type="button" class="wm-search" title="搜索全站 (⌘K)" @click="openSearch">
+        <span aria-hidden="true">⌕</span> 搜索 <kbd>⌘K</kbd>
+      </button>
       <SiteClock />
       <slot />
     </div>
@@ -73,6 +76,10 @@ function hover(id) {
 
 function toggle(id) {
   open.value = open.value === id ? '' : id
+}
+
+function openSearch() {
+  window.dispatchEvent(new Event('hyc:open-search'))
 }
 </script>
 
@@ -216,6 +223,35 @@ function toggle(id) {
   display: flex;
   gap: 0.4rem;
   align-items: center;
+}
+
+.wm-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font: inherit;
+  font-size: 12.5px;
+  padding: 0.28rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid rgba(216, 243, 74, 0.32);
+  background: rgba(216, 243, 74, 0.08);
+  color: rgba(234, 255, 138, 0.9);
+  cursor: pointer;
+  transition: all 0.12s;
+}
+
+.wm-search:hover {
+  background: rgba(216, 243, 74, 0.18);
+  color: #eaff8a;
+}
+
+.wm-search kbd {
+  font: inherit;
+  font-size: 10px;
+  padding: 0.05rem 0.3rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 4px;
+  opacity: 0.7;
 }
 
 :slotted(a),

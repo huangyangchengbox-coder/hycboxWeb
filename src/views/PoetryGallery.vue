@@ -132,10 +132,14 @@ import { POEMS, EFFECT_BY_ID } from '../books/poetry.js'
 import PoemParticles from '../components/PoemParticles.vue'
 
 const emit = defineEmits(['close', 'open-archive'])
+const props = defineProps({
+  initialId: { type: String, default: '' }
+})
 
 const dynastyOptions = ['全部', '东晋', '唐', '南唐', '宋']
 const dynasty = ref('全部')
-const poem = ref(POEMS[0])
+const initialPoem = POEMS.find((p) => p.id === props.initialId)
+const poem = ref(initialPoem || POEMS[0])
 const noteOpen = ref(false)
 const instant = ref(false)
 const renderKey = ref(0)

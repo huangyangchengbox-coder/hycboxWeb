@@ -3,12 +3,13 @@
     <!-- 诗词古文：沉浸式卷轴阅读区 -->
     <PoetryGallery
       v-if="categoryId === 'poetry' && poetryView === 'scroll'"
-      @close="categoryId = 'all'"
+      :initial-id="poemId"
+      @close="closePoetry"
       @open-archive="openPoetry('archive')"
     />
     <PoetryArchive
       v-else-if="categoryId === 'poetry'"
-      @close="categoryId = 'all'"
+      @close="closePoetry"
       @open-scroll="openPoetry('scroll')"
     />
 
@@ -139,10 +140,19 @@ const categories = BOOK_CATEGORIES
 const keyword = ref('')
 const categoryId = ref('all')
 const poetryView = ref('scroll')
+const poemId = ref('')
 
 function openPoetry(view) {
   poetryView.value = view
   categoryId.value = 'poetry'
+}
+
+function closePoetry() {
+  categoryId.value = 'all'
+  poemId.value = ''
+  const query = { ...route.query }
+  delete query.poem
+  router.replace({ query })
 }
 const formatId = ref('all')
 const current = ref(null)
@@ -220,6 +230,20 @@ onMounted(() => {
   const id = route.query.book
   const book = books.find((b) => b.id === id)
   if (book) open(book)
+  const poem = route.query.poem
+  if (poem) {
+    poemId.value = String(poem)
+    openPoetry('scroll')
+  }
+})
+
+watch(() => route.query.poem, (id) => {
+  if (id) {
+    poemId.value = String(id)
+    openPoetry('scroll')
+  } else if (categoryId.value === 'poetry') {
+    poemId.value = ''
+  }
 })
 
 watch(() => route.query.book, (id) => {

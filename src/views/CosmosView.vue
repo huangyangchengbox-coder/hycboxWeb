@@ -277,8 +277,10 @@ onMounted(() => {
   scene.init()
   const qEra = String(route.query.era || '')
   const qMode = String(route.query.mode || '')
+  const qObj = String(route.query.obj || '')
   if (TIMELINE_ERAS.some((item) => item.id === qEra)) seekEra(qEra)
   else if (modes.some((item) => item.id === qMode)) changeMode(qMode)
+  if (qObj) select(qObj, false)
   urlSync = true
   window.addEventListener('keydown', onKey)
 })
