@@ -41,29 +41,7 @@
     </div>
 
     <aside class="info-panel">
-      <template v-if="modeId === 'quiz'">
-        <div class="info-en">QUIZ</div>
-        <h2>知识挑战</h2>
-        <template v-if="!quizDone">
-          <p>{{ quizIndex + 1 }} / {{ quiz.length }}　{{ currentQuiz.q }}</p>
-          <button
-            v-for="(option, index) in currentQuiz.options"
-            :key="option"
-            type="button"
-            class="choice"
-            :class="{ on: quizPick === index }"
-            @click="answerQuiz(index)"
-          >{{ option }}</button>
-        </template>
-        <template v-else>
-          <p>答对 {{ quizScore }} / {{ quiz.length }}。</p>
-          <p v-if="quizScore + 1 >= quiz.length">徽章：尺度观察员。这是站内练习，不是证书。</p>
-          <p v-else>可以回到原子、DNA 和尺度之旅再看一遍。</p>
-          <button type="button" class="solid" @click="resetQuiz">再来一次</button>
-        </template>
-      </template>
-
-      <template v-else-if="modeId === 'atom'">
+      <template v-if="modeId === 'atom'">
         <div class="info-en">ATOM</div>
         <h2>{{ currentAtom.name }}</h2>
         <p>{{ currentAtom.text }}</p>
@@ -283,7 +261,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import WorldMenu from '../components/WorldMenu.vue'
-import { MICRO_QUIZ, MODES } from '../micro/catalog.js'
+import { MODES } from '../micro/catalog.js'
 import { ATOMS, isotopeNote } from '../micro/atoms.js'
 import { MOLECULES } from '../micro/molecules.js'
 import { DIVISION_PHASES } from '../micro/divisionRig.js'
@@ -295,7 +273,6 @@ import { MicroScene } from '../micro/MicroScene.js'
 const modes = MODES
 const atoms = ATOMS
 const molecules = MOLECULES
-const quiz = MICRO_QUIZ
 const divisionPhases = DIVISION_PHASES
 const hallmarks = AGING_HALLMARKS
 const cellTypes = CELL_TYPES
@@ -314,10 +291,6 @@ const virusView = ref('capsid')
 const progress = ref(0)
 const scalePlaying = ref(false)
 const follow = ref(true)
-const quizIndex = ref(0)
-const quizScore = ref(0)
-const quizDone = ref(false)
-const quizPick = ref(null)
 const reduced = ref(false)
 // ---- 细胞分裂极限 ----
 const divideData = reactive({
@@ -349,7 +322,6 @@ const isotopeText = computed(() => isotopeNote(elementId.value, carbonMass.value
 const currentMolecule = computed(() => molecules.find((item) => item.id === moleculeId.value) || molecules[0])
 const scaleMark = computed(() => nearestScaleMark(progress.value))
 const scaleText = computed(() => scaleLabel(progress.value))
-const currentQuiz = computed(() => quiz[quizIndex.value])
 const currentPhase = computed(() => divisionPhases[divideData.phaseIdx] || divisionPhases[0])
 const currentHallmark = computed(() => hallmarks.find((h) => h.id === agingHallmark.value))
 const currentCellType = computed(() => cellTypes.find((t) => t.id === bodyCellId.value) || cellTypes[0])
@@ -455,24 +427,6 @@ function toggleScale() {
   }
   scalePlaying.value = !scalePlaying.value
   scene?.setScalePlaying(scalePlaying.value)
-}
-
-function answerQuiz(index) {
-  if (quizPick.value !== null) return
-  quizPick.value = index
-  if (index === currentQuiz.value.answer) quizScore.value += 1
-  window.setTimeout(() => {
-    quizPick.value = null
-    if (quizIndex.value + 1 >= quiz.length) quizDone.value = true
-    else quizIndex.value += 1
-  }, 450)
-}
-
-function resetQuiz() {
-  quizIndex.value = 0
-  quizScore.value = 0
-  quizDone.value = false
-  quizPick.value = null
 }
 
 function onKey(event) {

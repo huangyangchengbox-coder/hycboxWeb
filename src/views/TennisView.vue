@@ -736,35 +736,6 @@
       <p class="note">ITF 限制：拍面长 ≤ 73.66 cm、宽 ≤ 31.75 cm。</p>
     </aside>
 
-    <!-- F 训练挑战 -->
-    <aside v-else-if="modeId === 'train'" class="info-panel">
-      <div class="kicker">TRAINING</div>
-      <h2>训练挑战</h2>
-      <template v-if="!finished">
-        <p class="quiz-index">第 {{ quizIndex + 1 }} / {{ quiz.length }} 题</p>
-        <p class="quiz-q">{{ currentQuiz.q }}</p>
-        <div class="quiz-options">
-          <button
-            v-for="(option, index) in currentQuiz.options"
-            :key="option"
-            type="button"
-            :class="{ on: picked === index, right: picked !== null && index === currentQuiz.answer, wrong: picked === index && index !== currentQuiz.answer }"
-            :disabled="picked !== null"
-            @click="pick(index)"
-          >{{ option }}</button>
-        </div>
-        <p v-if="picked !== null" class="why">{{ currentQuiz.why }}</p>
-        <button v-if="picked !== null" type="button" class="reset" @click="nextQuiz">
-          {{ quizIndex + 1 >= quiz.length ? '看结果' : '下一题' }}
-        </button>
-      </template>
-      <template v-else>
-        <p class="score-big">{{ correct }} / {{ quiz.length }}</p>
-        <p class="note">{{ resultText }}</p>
-        <button type="button" class="reset" @click="restartQuiz">再来一轮</button>
-      </template>
-    </aside>
-
     <footer v-if="modeId === 'lab'" class="dock">
       <button type="button" @click="toggle">{{ playing ? '暂停' : '播放' }}</button>
       <button type="button" @click="replay">重播</button>
@@ -989,7 +960,6 @@ import BallBounceChart from '../components/BallBounceChart.vue'
 import { MODES, SHOTS, shotById } from '../tennis/catalog.js'
 import { SURFACES } from '../tennis/court.js'
 import { TIMELINE, CHINA } from '../tennis/history.js'
-import { QUIZ } from '../tennis/quiz.js'
 import { RULES, emptyScore, nextScore } from '../tennis/rules.js'
 import { TennisStage } from '../tennis/stage.js'
 import { LabMode } from '../tennis/modes/LabMode.js'
@@ -1011,7 +981,6 @@ import { SpinMode } from '../tennis/modes/SpinMode.js'
 import { CourtMode } from '../tennis/modes/CourtMode.js'
 import { HistoryMode } from '../tennis/modes/HistoryMode.js'
 import { GearMode } from '../tennis/modes/GearMode.js'
-import { TrainMode } from '../tennis/modes/TrainMode.js'
 
 const modes = MODES
 const shots = SHOTS
@@ -1019,7 +988,6 @@ const surfaceList = Object.keys(SURFACES)
 const timeline = TIMELINE
 const china = CHINA
 const rules = RULES
-const quiz = QUIZ
 
 const canvasRef = ref(null)
 const modeId = ref('lab')
@@ -1261,23 +1229,11 @@ const gearData = reactive({
 })
 const score = reactive(emptyScore())
 const serveText = ref('')
-const quizIndex = ref(0)
-const picked = ref(null)
-const correct = ref(0)
-const finished = ref(false)
 
 let scene = null
 
 const current = computed(() => modes.find((item) => item.id === modeId.value) || modes[0])
 const shot = computed(() => SHOTS.find((item) => item.id === shotId.value) || SHOTS[0])
-const currentQuiz = computed(() => quiz[quizIndex.value])
-const resultText = computed(() => {
-  const rate = correct.value / quiz.length
-  if (rate === 1) return '全对。规则和技术要点都记住了。'
-  if (rate >= 0.7) return '大部分对了。再回技巧实验室和球场与规则看一遍细节。'
-  if (rate >= 0.4) return '对了一半左右。建议先看计分演示和旋转对比。'
-  return '先把技巧实验室的击球帧和球场规则的计分板过一遍再来。'
-})
 
 function surfaceName(id) {
   return SURFACES[id]?.name || id
@@ -1341,7 +1297,6 @@ function createMode(id) {
   if (id === 'matches') return new CourtMode(stage)
   if (id === 'history') return new HistoryMode(stage)
   if (id === 'gear') return new GearMode(stage)
-  if (id === 'train') return new TrainMode(stage)
   return new LabMode(stage)
 }
 
@@ -1896,28 +1851,6 @@ function onOffset(event) {
   if (scene instanceof GearMode) scene.setOffset(Number(event.target.value) / 100)
 }
 
-function pick(index) {
-  if (picked.value !== null) return
-  picked.value = index
-  if (index === currentQuiz.value.answer) correct.value += 1
-}
-
-function nextQuiz() {
-  if (quizIndex.value + 1 >= quiz.length) {
-    finished.value = true
-    return
-  }
-  quizIndex.value += 1
-  picked.value = null
-}
-
-function restartQuiz() {
-  quizIndex.value = 0
-  picked.value = null
-  correct.value = 0
-  finished.value = false
-}
-
 function landText(z) {
   const fromBaseline = Math.abs(11.885 - z)
   return `${fromBaseline.toFixed(1)} m`
@@ -2456,51 +2389,6 @@ table.data th {
 .tick {
   padding: 4px 6px;
   font-size: 11px;
-}
-
-.quiz-index {
-  color: #a9c4b6;
-  font-size: 12px;
-}
-
-.quiz-q {
-  font-size: 14px;
-  color: #fff;
-}
-
-.quiz-options {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 8px 0;
-}
-
-.quiz-options button {
-  text-align: left;
-  white-space: normal;
-  line-height: 1.5;
-}
-
-.quiz-options button.right {
-  background: #2f8f52;
-  border-color: #2f8f52;
-  color: #f4fff6;
-}
-
-.quiz-options button.wrong {
-  background: #8f3a2f;
-  border-color: #8f3a2f;
-}
-
-.why {
-  font-size: 12px;
-  color: #d8f34a;
-}
-
-.score-big {
-  font-size: 34px;
-  color: #d8f34a;
-  margin: 8px 0;
 }
 
 .dock {

@@ -5,8 +5,7 @@ export const MODES = [
   { id: 'boards', en: 'BOARD TYPES', name: '四种板型', hint: '四板等比俯视对比 · 参数即手感' },
   { id: 'tricks', en: 'TRICK LAB', name: '动作力学库', hint: 'Ollie 四阶段 · 拖时间轴逐帧看' },
   { id: 'turn', en: 'TURN & PUMP', name: '转向与泵速', hint: '桥灵敏度 · 卡宾压弯 · 陆冲推进' },
-  { id: 'safety', en: 'SAFETY', name: '安全与极限', hint: '轮咬 · 漂移 · 护具' },
-  { id: 'quiz', en: 'QUIZ', name: '力学挑战', hint: '判断题 · 出题自受力模型' }
+  { id: 'safety', en: 'SAFETY', name: '安全与极限', hint: '轮咬 · 漂移 · 护具' }
 ]
 
 /** 6 个动作预设（对应 2.5D 仿真的 presetGrid）。 */

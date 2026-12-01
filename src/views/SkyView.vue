@@ -25,28 +25,7 @@
     </nav>
 
     <aside class="lab-panel">
-      <template v-if="modeId === 'quiz'">
-        <div class="lab-kicker">QUIZ</div>
-        <h2>天文挑战</h2>
-        <template v-if="!quizDone">
-          <p>{{ quizIndex + 1 }} / {{ quiz.length }}　{{ currentQuiz.q }}</p>
-          <button
-            v-for="(option, index) in currentQuiz.options"
-            :key="option"
-            type="button"
-            class="choice"
-            :class="{ on: quizPick === index }"
-            @click="answerQuiz(index)"
-          >{{ option }}</button>
-          <p v-if="quizPick !== null" class="note">{{ currentQuiz.why }}</p>
-        </template>
-        <template v-else>
-          <p>答对 {{ quizScore }} / {{ quiz.length }}。</p>
-          <button type="button" class="solid" @click="resetQuiz">再来一次</button>
-        </template>
-      </template>
-
-      <template v-else-if="modeId === 'moon'">
+      <template v-if="modeId === 'moon'">
         <div class="lab-kicker">MOON</div>
         <h2>{{ sky.phase }}</h2>
         <p>月球被太阳照亮的一半始终朝着太阳。我们看见的圆缺，是这条明暗界线对着地球的角度，不是地球的影子。</p>
@@ -123,7 +102,7 @@
       </template>
     </aside>
 
-    <div v-if="modeId !== 'quiz'" class="lab-dock">
+    <div class="lab-dock">
       <button type="button" class="chip" :class="{ on: playing }" @click="playing = !playing">{{ playing ? '暂停' : '播放' }}</button>
       <label>日期 {{ sky.date.text }}
         <input v-model.number="day" type="range" min="0" max="9862" step="0.25" />
@@ -140,13 +119,12 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import WorldMenu from '../components/WorldMenu.vue'
-import { MODES, SKY_QUIZ } from '../skywatch/catalog.js'
+import { MODES } from '../skywatch/catalog.js'
 import { clocksAtBeijingNoon, daylightSeries, dayOfDate, describe, SOLAR_TERMS } from '../skywatch/astro.js'
 import { SkyScene } from '../skywatch/SkyScene.js'
 import '../styles/lab.css'
 
 const modes = MODES
-const quiz = SKY_QUIZ
 const terms = SOLAR_TERMS
 const eclipses = [
   { id: '2009', name: '2009 长江', align: 'solar', day: dayOfDate(2009, 7, 22), note: '全食带经过长江流域。模型里已把月球拨到交点上。' },
@@ -168,17 +146,12 @@ const lat = ref(31)
 const playing = ref(false)
 const align = ref(null)
 const alignId = ref('')
-const quizIndex = ref(0)
-const quizScore = ref(0)
-const quizPick = ref(null)
-const quizDone = ref(false)
 
 let scene = null
 let timer = 0
 
 const active = computed(() => modes.find((item) => item.id === modeId.value) || modes[0])
 const sky = computed(() => describe(day.value, lat.value, align.value))
-const currentQuiz = computed(() => quiz[quizIndex.value])
 const activeEclipse = computed(() => eclipses.find((item) => item.id === alignId.value))
 
 function changeMode(id) {
@@ -204,24 +177,6 @@ function goTerm(term) {
   const [m, d] = term.date.split('-').map(Number)
   const year = m <= 2 && term.lon >= 285 ? 2027 : base
   day.value = dayOfDate(year, m, d)
-}
-
-function answerQuiz(index) {
-  if (quizPick.value !== null) return
-  quizPick.value = index
-  if (index === currentQuiz.value.answer) quizScore.value += 1
-  setTimeout(() => {
-    quizPick.value = null
-    if (quizIndex.value + 1 >= quiz.length) quizDone.value = true
-    else quizIndex.value += 1
-  }, 900)
-}
-
-function resetQuiz() {
-  quizIndex.value = 0
-  quizScore.value = 0
-  quizPick.value = null
-  quizDone.value = false
 }
 
 function drawDaylight() {

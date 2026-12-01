@@ -170,7 +170,7 @@ export class SkateScene {
       this.board.group.visible = true
       this.skater.group.visible = true
     }
-    if (mode !== 'force' && mode !== 'safety' && mode !== 'quiz') this.stopTrick()
+    if (mode !== 'force' && mode !== 'safety') this.stopTrick()
     if (mode === 'tricks' && !this.trickId) this.playTrick('ollie')
   }
 

@@ -4,12 +4,6 @@
     <div v-show="modeId === 'fourier' || modeId === 'prob'" class="plot-layer">
       <canvas ref="plotRef"></canvas>
     </div>
-    <div v-if="modeId === 'quiz'" class="plot-layer quiz-stage">
-      <div class="lab-kicker">QUIZ</div>
-      <h2>{{ quizDone ? '这一轮结束' : currentQuiz.q }}</h2>
-      <p v-if="!quizDone">{{ quizIndex + 1 }} / {{ quiz.length }}　选项在右侧。</p>
-      <p v-else>答对 {{ quizScore }} / {{ quiz.length }}。</p>
-    </div>
     <WorldMenu />
 
     <FormulaPlay class="math-formula" :frame="formulaNow" />
@@ -64,20 +58,6 @@
             </div>
           </details>
         </div>
-      </template>
-
-      <template v-else-if="modeId === 'quiz'">
-        <div class="lab-kicker">QUIZ</div>
-        <h2>思维挑战</h2>
-        <template v-if="!quizDone">
-          <p>{{ quizIndex + 1 }} / {{ quiz.length }}　{{ currentQuiz.q }}</p>
-          <button v-for="(option, index) in currentQuiz.options" :key="option" type="button" class="choice" :class="{ on: quizPick === index }" @click="answerQuiz(index)">{{ option }}</button>
-          <p v-if="quizPick !== null" class="note">{{ currentQuiz.why }}</p>
-        </template>
-        <template v-else>
-          <p>答对 {{ quizScore }} / {{ quiz.length }}。</p>
-          <button type="button" class="solid" @click="resetQuiz">再来一次</button>
-        </template>
       </template>
 
       <template v-else-if="modeId === 'fractal'">
@@ -200,7 +180,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import WorldMenu from '../components/WorldMenu.vue'
-import { JULIA_PRESETS, MATH_QUIZ, MODES } from '../mathviz/catalog.js'
+import { JULIA_PRESETS, MODES } from '../mathviz/catalog.js'
 import { MATH_GUIDE } from '../mathviz/guide.js'
 import { compileExpr } from '../mathviz/expr.js'
 import FormulaPlay from '../mathviz/FormulaPlay.vue'
@@ -212,7 +192,6 @@ import { binomPmf, createGalton, createPiSampler, normalPdf } from '../mathviz/p
 import '../styles/lab.css'
 
 const modes = MODES
-const quiz = MATH_QUIZ
 const juliaPresets = JULIA_PRESETS
 const guide = MATH_GUIDE
 
@@ -267,10 +246,6 @@ const toneOn = ref(false)
 const probTab = ref('galton')
 const mu = ref(0)
 const sigma = ref(1)
-const quizIndex = ref(0)
-const quizScore = ref(0)
-const quizPick = ref(null)
-const quizDone = ref(false)
 
 const galton = createGalton(12)
 const pi = createPiSampler()
@@ -280,7 +255,6 @@ let piTimer = 0
 let clockTimer = 0
 
 const active = computed(() => modes.find((item) => item.id === modeId.value) || modes[0])
-const currentQuiz = computed(() => quiz[quizIndex.value])
 const surfacePreset = computed(() => surfacePresets.find((item) => item.id === surfaceId.value) || surfacePresets[0])
 const surfaceName = computed(() => (customFn.value ? '自定义曲面' : surfacePreset.value.name))
 const eigen = computed(() => eigen2(matrix.a, matrix.b, matrix.c, matrix.d))
@@ -311,8 +285,7 @@ const formulaNow = computed(() => formulaFrame({
   sigma: sigma.value,
   piInside: pi.inside,
   piTotal: pi.total,
-  piEstimate: pi.estimate,
-  quizIndex: quizIndex.value
+  piEstimate: pi.estimate
 }))
 
 function heightAt(x, y) {
@@ -374,24 +347,6 @@ function applyPreset(item) {
   matrix.b = item.m[1]
   matrix.c = item.m[2]
   matrix.d = item.m[3]
-}
-
-function answerQuiz(index) {
-  if (quizPick.value !== null) return
-  quizPick.value = index
-  if (index === currentQuiz.value.answer) quizScore.value += 1
-  setTimeout(() => {
-    quizPick.value = null
-    if (quizIndex.value + 1 >= quiz.length) quizDone.value = true
-    else quizIndex.value += 1
-  }, 900)
-}
-
-function resetQuiz() {
-  quizIndex.value = 0
-  quizScore.value = 0
-  quizPick.value = null
-  quizDone.value = false
 }
 
 function drawJuliaThumb() {

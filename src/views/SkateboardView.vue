@@ -225,31 +225,6 @@
         </div>
       </template>
 
-      <!-- ============ 力学挑战 ============ -->
-      <template v-else>
-        <div class="info-en">QUIZ</div>
-        <h2>力学挑战</h2>
-        <template v-if="!quizDone">
-          <p class="quiz-q">{{ quizIndex + 1 }} / {{ quiz.length }}　{{ currentQuiz.q }}</p>
-          <button
-            v-for="(option, index) in currentQuiz.options"
-            :key="option"
-            type="button"
-            class="choice"
-            :class="{ on: quizPick === index, wrong: quizPick === index && index !== currentQuiz.answer }"
-            @click="answerQuiz(index)"
-          >{{ option }}</button>
-          <p v-if="quizPick !== null" class="quiz-why">{{ currentQuiz.why }}</p>
-          <button v-if="quizPick !== null" type="button" class="next-btn" @click="nextQuiz">
-            {{ quizIndex + 1 === quiz.length ? '查看结果' : '下一题 →' }}
-          </button>
-        </template>
-        <template v-else>
-          <p class="quiz-score">答对 {{ quizCorrect.length }} / {{ quiz.length }}</p>
-          <p class="panel-hint">{{ quizScoreText }}</p>
-          <button type="button" class="next-btn" @click="resetQuiz">再来一次</button>
-        </template>
-      </template>
     </aside>
 
     <!-- 底部时间轴（动作播放时） -->
@@ -289,7 +264,6 @@ import WorldMenu from '../components/WorldMenu.vue'
 import { MODES, PRESETS, ALERTS, FORMULAS } from '../skateboard/catalog.js'
 import { BOARDS, boardById } from '../skateboard/boards.js'
 import { TRICKS, trickById } from '../skateboard/tricks.js'
-import { QUIZ } from '../skateboard/quiz.js'
 import { SkateScene } from '../skateboard/SkateScene.js'
 
 const modes = MODES
@@ -297,7 +271,6 @@ const presets = PRESETS
 const formulas = FORMULAS
 const boards = BOARDS
 const tricks = TRICKS
-const quiz = QUIZ
 
 const cameras = [
   { id: 'side', name: '侧视' },
@@ -323,18 +296,6 @@ const payload = reactive({
   radius: Infinity, fc: 0, fmax: 700, gripRatio: 0, pumpForce: 0,
   biteRisk: 0, stance: 'dual', alertId: 'stable', dF: 0, dR: 0,
   trick: null, loadFactor: null
-})
-
-const quizIndex = ref(0)
-const quizPick = ref(null)
-const quizDone = ref(false)
-const quizCorrect = ref([])
-const currentQuiz = computed(() => quiz[quizIndex.value])
-const quizScoreText = computed(() => {
-  const n = quizCorrect.value.length
-  if (n >= 9) return '力学满分滑手 —— 重心、力矩、摩擦，全都拿捏了。'
-  if (n >= 6) return '不错的体感！回去再拖几个滑块，把"为什么"补上。'
-  return '先去"受力实验室"拖一拖重心，再来挑战。'
 })
 
 let scene = null
@@ -421,28 +382,6 @@ function inPhase(p, i) {
   const idx = activeTrick.value.phases.indexOf(p)
   const next = activeTrick.value.phases[idx + 1]
   return payload.trick.t >= p.t && (!next || payload.trick.t < next.t)
-}
-
-function answerQuiz(index) {
-  if (quizPick.value !== null) return
-  quizPick.value = index
-  if (index === currentQuiz.value.answer) quizCorrect.value.push(quizIndex.value)
-}
-
-function nextQuiz() {
-  if (quizIndex.value + 1 >= quiz.length) {
-    quizDone.value = true
-    return
-  }
-  quizIndex.value += 1
-  quizPick.value = null
-}
-
-function resetQuiz() {
-  quizIndex.value = 0
-  quizPick.value = null
-  quizDone.value = false
-  quizCorrect.value = []
 }
 
 function onKey(e) {
@@ -653,35 +592,6 @@ td.hot { color: #fca5a5; font-weight: 600; }
 .block h3 { font-size: 14px; margin: 12px 0 6px; color: #7dd3fc; }
 .block p { margin: 0 0 8px; font-size: 12.5px; line-height: 1.7; color: rgba(203, 213, 225, 0.92); }
 .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px !important; color: #a5b4fc !important; }
-
-.quiz-q { font-size: 14px; line-height: 1.65; margin: 0 0 12px; }
-.choice {
-  display: block;
-  width: 100%;
-  text-align: left;
-  border: 1px solid rgba(42, 59, 99, 0.8);
-  background: rgba(26, 38, 66, 0.6);
-  color: rgba(226, 232, 240, 0.9);
-  border-radius: 9px;
-  padding: 8px 12px;
-  font-size: 12.5px;
-  margin-bottom: 7px;
-  cursor: pointer;
-  line-height: 1.5;
-}
-.choice.on { border-color: rgba(34, 211, 238, 0.6); }
-.choice.wrong { border-color: rgba(248, 113, 113, 0.6); background: rgba(248, 113, 113, 0.08); }
-.quiz-why { font-size: 12px; line-height: 1.65; color: rgba(148, 163, 184, 0.95); margin: 8px 0; }
-.next-btn {
-  border: 1px solid rgba(34, 211, 238, 0.5);
-  background: rgba(34, 211, 238, 0.1);
-  color: #67e8f9;
-  border-radius: 8px;
-  padding: 7px 16px;
-  font-size: 13px;
-  cursor: pointer;
-}
-.quiz-score { font-size: 18px; font-weight: 600; color: #7dd3fc; margin: 6px 0; }
 
 .timeline {
   position: absolute;

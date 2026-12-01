@@ -15,6 +15,15 @@ export const SITE_MODULES = [
     children: []
   },
   {
+    id: 'journey',
+    name: '知识穿越',
+    en: 'JOURNEY',
+    icon: '🚀',
+    route: '/journey',
+    hint: '宇宙 → 地球 → 人',
+    children: []
+  },
+  {
     id: 'cosmos',
     name: '宇宙',
     en: 'COSMOS',

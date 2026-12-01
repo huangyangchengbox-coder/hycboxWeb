@@ -150,6 +150,12 @@ const routes = [
         meta: { public: true, immersive: true }
       },
       {
+        path: 'journey',
+        name: 'journey',
+        component: () => import('../views/JourneyView.vue'),
+        meta: { public: true, immersive: true }
+      },
+      {
         path: 'cockpit',
         name: 'cockpit',
         component: () => import('../views/CockpitView.vue')

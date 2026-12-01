@@ -20,8 +20,7 @@ const CAMERAS = {
   aging: { pos: [0, 1.6, 10.5], target: [0, 0, 0] },
   body: { pos: [0, 0.5, 7.6], target: [0, 0, 0] },
   virus: { pos: [0.2, 0.8, 4.6], target: [0, 0, 0] },
-  scale: { pos: [2.2, 2.4, 14], target: [0, 0, 0] },
-  quiz: { pos: [0.4, 1.4, 8.6], target: [0, 0.2, 0] }
+  scale: { pos: [2.2, 2.4, 14], target: [0, 0, 0] }
 }
 
 function fadeMaterial(mat, opacity) {
@@ -147,7 +146,7 @@ export class MicroScene {
 
   setMode(id) {
     this.mode = id
-    const key = id === 'quiz' ? 'cell' : id
+    const key = id
     Object.entries(this.groups).forEach(([name, group]) => {
       group.visible = name === key
     })
@@ -263,7 +262,7 @@ export class MicroScene {
   }
 
   selectById(id, focus) {
-    const root = this.groups[this.mode === 'quiz' ? 'cell' : this.mode]
+    const root = this.groups[this.mode]
     if (!root) return
     let found = null
     root.traverse((obj) => {
@@ -426,7 +425,7 @@ export class MicroScene {
     this._ndc.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
     this._ndc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
     this.raycaster.setFromCamera(this._ndc, this.camera)
-    const root = this.groups[this.mode === 'quiz' ? 'cell' : this.mode]
+    const root = this.groups[this.mode]
     if (!root?.visible) return
     const hits = this.raycaster.intersectObject(root, true)
     const hit = hits.find((item) => item.object.userData?.pick)
@@ -440,7 +439,7 @@ export class MicroScene {
     const now = performance.now()
     if (now - this.lastLabel < 80) return
     this.lastLabel = now
-    const root = this.groups[this.mode === 'quiz' ? 'cell' : this.mode]
+    const root = this.groups[this.mode]
     if (!root?.visible || this.mode === 'scale') {
       this.hooks.onLabels?.([])
       return
@@ -489,7 +488,7 @@ export class MicroScene {
       if (this.waterNet.visible && link) link.material.opacity = 0.25 + 0.4 * (0.5 + 0.5 * Math.sin(time * 2.2))
     }
     if (this.mode === 'dna') this.dna.tick(dt, this.reduced)
-    if (this.mode === 'cell' || this.mode === 'quiz') this.cell.tick(dt, this.reduced)
+    if (this.mode === 'cell') this.cell.tick(dt, this.reduced)
     if (this.mode === 'virus') this.virus.tick(dt, this.reduced)
     if (this.mode === 'divide' && !this.reduced) this.divide.tick(dt)
     if (this.mode === 'aging' && !this.reduced) this.aging.tick(dt, time)

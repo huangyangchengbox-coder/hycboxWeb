@@ -37,21 +37,6 @@
   display: block;
 }
 
-.quiz-stage {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 2.2rem 2.6rem;
-}
-
-.quiz-stage h2 {
-  margin: 0.45rem 0 0.7rem;
-  font-size: 1.7rem;
-  font-weight: 560;
-  line-height: 1.45;
-  max-width: 16em;
-}
-
 .lab-top,
 .lab-nav,
 .lab-panel,

@@ -97,28 +97,6 @@
           <em>{{ threatText(item.status) }}</em>
         </button>
       </template>
-      <template v-else-if="section === 'quiz'">
-        <div class="en">QUIZ</div>
-        <h2>{{ quizDone ? '挑战结束' : `第 ${quizIndex + 1} / ${quiz.length} 题` }}</h2>
-        <template v-if="!quizDone">
-          <p>{{ quiz[quizIndex].q }}</p>
-          <button
-            v-for="(option, index) in quiz[quizIndex].options"
-            :key="option"
-            type="button"
-            class="chain"
-            :class="{ on: quizPick === index, bad: quizPick === index && index !== quiz[quizIndex].answer }"
-            @click="answerQuiz(index)"
-          >{{ option }}</button>
-          <button v-if="quizPick !== null" type="button" class="solid" @click="nextQuiz">{{ quizIndex === quiz.length - 1 ? '查看徽章' : '下一题' }}</button>
-        </template>
-        <template v-else>
-          <p>答对 {{ quizScore }} / {{ quiz.length }}。</p>
-          <p v-if="quizScore + 1 >= quiz.length">徽章：地球观察员。这是站内练习，不是认证证书。</p>
-          <p v-else>再看一遍北极和南极的分布，然后可以重来。</p>
-          <button type="button" class="solid" @click="resetQuiz">再来一次</button>
-        </template>
-      </template>
       <template v-else-if="section === 'lab'">
         <div class="en">ECO LAB</div>
         <h2>森林数量示意</h2>
@@ -347,7 +325,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import WorldMenu from '../components/WorldMenu.vue'
 import { CATEGORIES, DIETS, HABITATS, allAnimals } from '../wildlife/habitats.js'
-import { FOOD_LINKS, LIFE_STAGES, MIGRATIONS, QUIZ, SECTIONS, SOUNDS, SPECIALS, TAXONOMY_CLASSES, TAXONOMY_RANKS, THREATS } from '../wildlife/features.js'
+import { FOOD_LINKS, LIFE_STAGES, MIGRATIONS, SECTIONS, SOUNDS, SPECIALS, TAXONOMY_CLASSES, TAXONOMY_RANKS, THREATS } from '../wildlife/features.js'
 import { AID_RIGHT, AID_WRONG, FANG_TYPES, MOVES, SNAKE_TABS, SNAKES, VENOM_KINDS, snakeById } from '../wildlife/snakes.js'
 import { REALMS, provincesForSpecies, speciesInRealm } from '../wildlife/snakeMapData.js'
 import { WildlifeScene } from '../wildlife/WildlifeScene.js'
@@ -361,7 +339,6 @@ const route = useRoute()
 const foodLinks = FOOD_LINKS
 const lifeStages = LIFE_STAGES
 const migrations = MIGRATIONS
-const quiz = QUIZ
 const sounds = SOUNDS
 const canvasRef = ref(null)
 const labels = ref([])
@@ -378,10 +355,6 @@ const month = ref(6)
 const freeRoam = ref(false)
 const stage = ref(0)
 const foodFocus = ref('lion')
-const quizIndex = ref(0)
-const quizScore = ref(0)
-const quizDone = ref(false)
-const quizPick = ref(null)
 const snakeTab = ref('atlas')
 const snakeId = ref(SNAKES[0].id)
 const snakePose = ref(SNAKES[0].pose)
@@ -404,7 +377,7 @@ const grass = ref(70)
 const labNote = ref('草长出来，鹿吃草，狼吃鹿。数量到 0 就表示这条链断了。')
 const portraits = new Map()
 const habitatIds = new Set(HABITATS.map((item) => item.id))
-const moduleIds = ['food', 'sounds', 'lifecycle', 'conservation', 'quiz', 'lab', 'migration', 'snakes', 'taxonomy']
+const moduleIds = ['food', 'sounds', 'lifecycle', 'conservation', 'lab', 'migration', 'snakes', 'taxonomy']
 const taxonomyRanks = TAXONOMY_RANKS
 const taxonomyClasses = TAXONOMY_CLASSES
 
@@ -617,27 +590,6 @@ function playSound(item) {
   osc.connect(gain).connect(ctx.destination)
   osc.start()
   osc.stop(ctx.currentTime + 0.7)
-}
-
-function answerQuiz(index) {
-  if (quizPick.value !== null) return
-  quizPick.value = index
-  if (index === quiz[quizIndex.value].answer) quizScore.value += 1
-}
-
-function nextQuiz() {
-  if (quizIndex.value >= quiz.length - 1) quizDone.value = true
-  else {
-    quizIndex.value += 1
-    quizPick.value = null
-  }
-}
-
-function resetQuiz() {
-  quizIndex.value = 0
-  quizScore.value = 0
-  quizDone.value = false
-  quizPick.value = null
 }
 
 function stepLab() {

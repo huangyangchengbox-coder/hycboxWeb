@@ -127,6 +127,7 @@
       <template v-if="!inSpace && !onMoon">
         <div class="btn-row">
           <button type="button" class="space-btn" @click="enterSpace">进入太空</button>
+          <router-link to="/journey" class="space-btn journey-entry">知识穿越 →</router-link>
         </div>
       </template>
       <template v-else-if="inSpace && !insideTarget">
@@ -610,6 +611,18 @@ a.space-btn {
 
 .space-btn.back {
   background: rgba(15, 23, 42, 0.55);
+}
+
+.space-btn.journey-entry {
+  background: linear-gradient(120deg, rgba(125, 255, 232, 0.18), rgba(90, 150, 255, 0.16));
+  border-color: rgba(125, 255, 232, 0.5);
+  color: #b8fff2;
+}
+
+.space-btn.journey-entry:hover {
+  background: linear-gradient(120deg, rgba(125, 255, 232, 0.32), rgba(90, 150, 255, 0.26));
+  border-color: rgba(125, 255, 232, 0.85);
+  box-shadow: 0 0 26px rgba(125, 255, 232, 0.3);
 }
 
 .space-tip {

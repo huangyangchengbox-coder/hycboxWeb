@@ -102,7 +102,7 @@ export class ChemScene {
 
   setElement(shells) {
     this.shells = shells
-    if (this.mode !== 'table' && this.mode !== 'quiz') return
+    if (this.mode !== 'table') return
     this.clear(this.root)
     this.electrons = []
     this.addAtom(this.root, 'C', 0, 0, 0, 0.28).material = this.mat('#ffd27a')

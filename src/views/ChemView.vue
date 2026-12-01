@@ -79,20 +79,6 @@
         </div>
       </template>
 
-      <template v-else-if="modeId === 'quiz'">
-        <div class="lab-kicker">QUIZ</div>
-        <h2>化学挑战</h2>
-        <template v-if="!quizDone">
-          <p>{{ quizIndex + 1 }} / {{ quiz.length }}　{{ currentQuiz.q }}</p>
-          <button v-for="(option, index) in currentQuiz.options" :key="option" type="button" class="choice" :class="{ on: quizPick === index }" @click="answerQuiz(index)">{{ option }}</button>
-          <p v-if="quizPick !== null" class="note">{{ currentQuiz.why }}</p>
-        </template>
-        <template v-else>
-          <p>答对 {{ quizScore }} / {{ quiz.length }}。</p>
-          <button type="button" class="solid" @click="resetQuiz">再来一次</button>
-        </template>
-      </template>
-
       <template v-else-if="modeId === 'table'">
         <div class="lab-kicker">{{ current.categoryLabel }}</div>
         <h2>{{ current.name }} {{ current.symbol }}</h2>
@@ -184,7 +170,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import WorldMenu from '../components/WorldMenu.vue'
-import { CHEM_QUIZ, MODES } from '../chem/catalog.js'
+import { MODES } from '../chem/catalog.js'
 import { CHEM_GUIDE } from '../chem/guide.js'
 import { ELEMENTS } from '../chem/elements.js'
 import { COMMON_FORMULAS } from '../chem/formula.js'
@@ -198,7 +184,6 @@ const elements = ELEMENTS
 const shapes = SHAPES
 const reactions = REACTIONS
 const crystals = CRYSTALS
-const quiz = CHEM_QUIZ
 const guide = CHEM_GUIDE
 
 const guideTopic = ref('全部')
@@ -228,10 +213,6 @@ const reactionId = ref('burn')
 const reactionT = ref(0)
 const crystalId = ref('nacl')
 const crystalParam = ref(3)
-const quizIndex = ref(0)
-const quizScore = ref(0)
-const quizPick = ref(null)
-const quizDone = ref(false)
 
 let scene = null
 
@@ -242,7 +223,6 @@ const shape = computed(() => shapes.find((item) => item.id === shapeId.value) ||
 const reaction = computed(() => reactions.find((item) => item.id === reactionId.value) || reactions[0])
 const pose = computed(() => reactionFrame(reaction.value, reactionT.value))
 const crystal = computed(() => crystals.find((item) => item.id === crystalId.value) || crystals[0])
-const currentQuiz = computed(() => quiz[quizIndex.value])
 const commonFormulas = computed(() => COMMON_FORMULAS[current.value.z] || [])
 const stageFormulas = computed(() => {
   if (modeId.value === 'shape') return [shape.value.formula]
@@ -274,24 +254,6 @@ function dimmed(el) {
 function changeMode(id) {
   modeId.value = id
   router.replace({ query: { ...route.query, mode: id } })
-}
-
-function answerQuiz(index) {
-  if (quizPick.value !== null) return
-  quizPick.value = index
-  if (index === currentQuiz.value.answer) quizScore.value += 1
-  setTimeout(() => {
-    quizPick.value = null
-    if (quizIndex.value + 1 >= quiz.length) quizDone.value = true
-    else quizIndex.value += 1
-  }, 900)
-}
-
-function resetQuiz() {
-  quizIndex.value = 0
-  quizScore.value = 0
-  quizPick.value = null
-  quizDone.value = false
 }
 
 function drawMorse() {
@@ -330,7 +292,7 @@ function syncScene() {
   if (!scene) return
   if (modeId.value === 'guide') return
   scene.setMode(modeId.value)
-  if (modeId.value === 'table' || modeId.value === 'quiz') scene.setElement(current.value.shells)
+  if (modeId.value === 'table') scene.setElement(current.value.shells)
   else if (modeId.value === 'bond') scene.setBond(delta.value)
   else if (modeId.value === 'shape') scene.showStructure(shape.value, true)
   else if (modeId.value === 'react') {

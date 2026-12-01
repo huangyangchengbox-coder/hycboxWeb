@@ -9,7 +9,6 @@ export const SECTIONS = [
   { id: 'sounds', en: 'SOUNDS', name: '声音示意' },
   { id: 'lifecycle', en: 'LIFE CYCLE', name: '生命周期' },
   { id: 'conservation', en: 'IUCN', name: '保护专区' },
-  { id: 'quiz', en: 'QUIZ', name: '知识挑战' },
   { id: 'prehistoric', en: 'PREHISTORIC', name: '史前世界' },
   { id: 'insect', en: 'INSECTS', name: '昆虫视界' },
   { id: 'lab', en: 'ECO LAB', name: '生态实验室' },
@@ -57,18 +56,6 @@ export const LIFE_STAGES = [
   { id: 'hatch', name: '破壳', text: '幼龟在夜间爬向海面，这一小段路捕食者很多。' },
   { id: 'juvenile', name: '幼体', text: '幼龟在远海漂流，以浮游生物和小动物为食。' },
   { id: 'adult', name: '成体', text: '成体回到近岸海草床，转为以海草和藻类为主，再回到出生海滩繁殖。' }
-]
-
-export const QUIZ = [
-  { q: '北极熊生活在哪里？', options: ['南极冰盖', '北极海冰区', '非洲草原'], answer: 1 },
-  { q: '帝企鹅主要分布在？', options: ['北极', '南极沿岸', '亚马孙雨林'], answer: 1 },
-  { q: '非洲象在 IUCN 公开类别中通常被标为？', options: ['无危 LC', '濒危 EN', '已灭绝 EX'], answer: 1 },
-  { q: '绿海龟成体主要以什么为食？', options: ['海草和藻类', '只吃海豹', '树叶'], answer: 0 },
-  { q: '野骆驼 Camelus ferus 的保护处境是？', options: ['极危 CR', '无危 LC', '家养牲畜'], answer: 0 },
-  { q: '看到蛇，头有点三角，就能判断有毒吗？', options: ['能，三角头一定有毒', '不能，头型不可靠', '圆头就一定无毒'], answer: 1 },
-  { q: '被蛇咬后，首先应该怎么做？', options: ['用嘴把毒吸出来', '离开现场并尽快就医', '把蛇抓住带到医院'], answer: 1 },
-  { q: '银环蛇的头相对较圆，它的毒性是？', options: ['无毒', '剧毒，以神经毒为主', '只有被反复咀嚼才有事'], answer: 1 },
-  { q: '翠青蛇和竹叶青都可能是绿色，区别在于？', options: ['绿色越亮越有毒', '不能靠颜色判断，竹叶青有颊窝且有毒', '细的都无毒'], answer: 1 }
 ]
 
 export const SOUNDS = [

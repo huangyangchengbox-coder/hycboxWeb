@@ -205,46 +205,11 @@ function probFrame(state) {
   }
 }
 
-const QUIZ = [
-  {
-    caption: 'Julia 连通的条件',
-    lines: [[{ text: 'c ∈ 曼德博集', on: true }, { text: ' ⇔ Julia 集连成一块' }]],
-    foot: 'c 跑到集合外面，对应的 Julia 集就碎成尘埃。'
-  },
-  {
-    caption: '行列式是面积',
-    lines: [[{ text: 'det = 0', on: true }, { text: ' ⇒ 平行四边形的面积变成 0' }]],
-    foot: '有一个方向被压没了，变换就不能再倒回去。'
-  },
-  {
-    caption: 'Gibbs 过冲',
-    lines: [[{ text: '拐角高出约 ' }, { text: '9%', on: true }, { text: '，项数增加也不会消失' }]],
-    foot: '过冲会变窄，高度却靠近 9%。'
-  },
-  {
-    caption: '钉板的计数',
-    lines: [[{ text: 'X ~ 二项分布(n, 1/2)', on: true }]],
-    foot: '钉子很多的时候，柱状图接近正态钟形。'
-  },
-  {
-    caption: '用面积比估计 π',
-    lines: [[{ text: 'π ≈ 4 × ' }, { text: '圆内点数 / 总点数', on: true }]],
-    foot: '四分之一单位圆的面积正好是 π/4。'
-  },
-  {
-    caption: '特征向量',
-    lines: [[{ text: 'A v = λ v', on: true }]],
-    foot: '方向留在原来的直线上，长度乘以特征值。'
-  }
-]
-
 export function formulaFrame(state) {
   if (state.mode === 'fractal') return fractalFrame(state)
   if (state.mode === 'surface') return surfaceFrame(state)
   if (state.mode === 'linear') return linearFrame(state)
   if (state.mode === 'fourier') return fourierFrame(state)
   if (state.mode === 'prob') return probFrame(state)
-  const card = QUIZ[state.quizIndex] || QUIZ[0]
-  const step = Math.floor(state.t / 1.2) % 2
-  return { ...card, step, lines: card.lines.map((line) => line.map((part) => ({ ...part, on: part.on && step === 1 }))) }
+  return fractalFrame(state)
 }

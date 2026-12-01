@@ -71,10 +71,11 @@ async function build() {
     import('../lab/catalog.js')
   ])
 
-  const [chemGuide, mathGuide, wildlifeFeatures] = await Promise.all([
+  const [chemGuide, mathGuide, wildlifeFeatures, journey] = await Promise.all([
     import('../chem/guide.js'),
     import('../mathviz/guide.js'),
-    import('../wildlife/features.js')
+    import('../wildlife/features.js'),
+    import('../journey/catalog.js')
   ])
 
   const out = []
@@ -180,6 +181,34 @@ async function build() {
   }
   for (const t of wildlifeFeatures.TAXONOMY_CLASSES || []) {
     out.push(item(`taxo-class-${t.id}`, t.name, 'knowledge', '/wildlife?section=taxonomy', t.key || '', t.feat || ''))
+  }
+
+  // 知识穿越：大陆 → 生态 → 动物 → 身体结构（结构直达对应知识模块）
+  for (const c of journey.CONTINENTS || []) {
+    out.push(item(`journey-cont-${c.id}`, c.name, 'knowledge', `/journey?cont=${c.id}`, c.en || '', c.blurb || ''))
+    for (const eco of c.ecosystems || []) {
+      out.push(item(`journey-eco-${c.id}-${eco.id}`, `${eco.name}`, 'knowledge', `/journey?cont=${c.id}&eco=${eco.id}`, `${c.name} · ${eco.en || ''}`, eco.blurb || ''))
+      for (const a of eco.animals || []) {
+        out.push(item(`journey-animal-${a.id}`, a.name, 'knowledge', `/journey?cont=${c.id}&eco=${eco.id}&animal=${a.id}`, a.en || '', a.blurb || '', [a.latin]))
+        for (const an of a.anatomy || []) {
+          out.push(item(`journey-anatomy-${a.id}-${an.label}`, `${a.name}·${an.label}`, 'knowledge', an.route, an.part || '', an.note || ''))
+        }
+      }
+    }
+    // 代表人物：搜「牛顿」「露西」会落到地球上的那个光点
+    for (const f of c.figures || []) {
+      out.push(
+        item(
+          `journey-figure-${f.id}`,
+          f.name,
+          'knowledge',
+          `/journey?figure=${f.id}`,
+          `代表人物 · ${c.name} · ${f.field || ''}`,
+          `${f.note || ''}（${f.module || ''}）`,
+          [f.en, f.field, f.module]
+        )
+      )
+    }
   }
 
   // 运动数学 5 套主题（深链用 theme）
