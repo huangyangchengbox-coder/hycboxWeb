@@ -115,6 +115,21 @@ export const SITE_MODULES = [
     route: '/games',
     hint: '站内 3D 场景 + 小游戏',
     children: []
+  },
+  {
+    id: 'lab',
+    name: '交互实验室',
+    en: 'LAB',
+    icon: '🔬',
+    route: '/lab',
+    hint: '数学 · 物理 · 化学 · 人体 · 自然',
+    children: [
+      { name: '数学交互实验室', route: '/lab?lab=math', desc: '函数图像、动态几何、导数、积分、概率模拟' },
+      { name: '物理模拟实验室', route: '/lab?lab=physics', desc: '重力、抛体运动、电磁场、波动、光学和轨道运动' },
+      { name: '化学分子实验室', route: '/lab?lab=chem', desc: '3D 分子结构、原子模型、化学反应式和元素周期表' },
+      { name: '人体科学实验室', route: '/lab?lab=body', desc: '肌肉、骨骼、心脏、呼吸系统和人体运动机制' },
+      { name: '自然世界实验室', route: '/lab?lab=nature', desc: '行星运行、食物链、生态系统、动物分布和自然演化' }
+    ]
   }
 ]
 

@@ -51,7 +51,8 @@ async function build() {
     city,
     life,
     poetry,
-    manifest
+    manifest,
+    lab
   ] = await Promise.all([
     import('./modules.js'),
     import('../tennis/catalog.js'),
@@ -66,7 +67,8 @@ async function build() {
     import('../city/catalog.js'),
     import('../life/catalog.js'),
     import('../books/poetry.js'),
-    import('../books/manifest.js')
+    import('../books/manifest.js'),
+    import('../lab/catalog.js')
   ])
 
   const [chemGuide, mathGuide, wildlifeFeatures] = await Promise.all([
@@ -82,6 +84,14 @@ async function build() {
     out.push(item(mod.id, mod.name, 'module', mod.route, mod.en, mod.hint, [mod.icon]))
     for (const child of mod.children) {
       out.push(item(`page-${child.route}`, child.name, 'page', child.route, '', child.desc || ''))
+    }
+  }
+
+  // 交互实验室：5 大实验室 + 各实验
+  for (const l of lab.LABS || []) {
+    out.push(item(`lab-${l.id}`, l.name, 'knowledge', `/lab?lab=${l.id}`, l.en || '', l.desc || '', [l.icon]))
+    for (const e of l.experiments || []) {
+      out.push(item(`lab-exp-${e.id}`, e.name, 'knowledge', `/lab?lab=${l.id}&exp=${e.id}`, '', e.desc || '', [e.formula]))
     }
   }
 

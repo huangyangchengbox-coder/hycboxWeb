@@ -110,6 +110,12 @@ const routes = [
         meta: { public: true, immersive: true }
       },
       {
+        path: 'lab',
+        name: 'lab',
+        component: () => import('../views/LabView.vue'),
+        meta: { public: true, immersive: true }
+      },
+      {
         path: 'terrain',
         name: 'terrain',
         component: () => import('../views/ExhibitView.vue'),
