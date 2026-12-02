@@ -5,7 +5,8 @@
  *   奇点 → 大爆炸 → 旋臂星系 → 太阳系 → 推近地球 → 飞船发射 → 地月转移 → 月球着陆 → 双球定格
  * 最终画面：
  *   左侧地球（可拖拽旋转、点击大洲光球进入动物世界）
- *   右侧月球（Vue 层叠加宇航员与六枚脚印入口）
+ *   右侧月面地表（不显示完整月球，只看到脚下的月壤、陨石坑与远方地平线；
+ *                 宇航员与六枚模块脚印落在地面上）
  *
  * 两个来源页面：sapce_sonnet.html（演化）与 space_boat_sonnet.html（登月），
  * 这里把它们的视觉语言合并成同一套 Three.js 场景，避免在站内再挂一个独立 canvas。
@@ -13,7 +14,7 @@
 import * as THREE from 'three'
 import { REGION_OUTLINES } from '../wildlife/regionShapes.js'
 import { HABITATS } from '../wildlife/habitats.js'
-import { dotTexture, earthTexture, glowTexture, moonTexture, rocketTexture } from './textures.js'
+import { dotTexture, earthTexture, glowTexture, moonGroundTexture, rocketTexture } from './textures.js'
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const lerp = (a, b, t) => a + (b - a) * t
@@ -44,6 +45,31 @@ function mulberry32(a) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
+}
+
+/** 月面地表的柔和遮罩：远端淡入星空、近端铺满画面，像站在月面上向前看。 */
+function moonGroundAlpha() {
+  const S = 512
+  const c = document.createElement('canvas')
+  c.width = c.height = S
+  const ctx = c.getContext('2d')
+  // CanvasTexture 默认 flipY：canvas 顶部对应地面远端
+  const fade = ctx.createLinearGradient(0, 0, 0, S)
+  fade.addColorStop(0, 'rgba(255,255,255,0)')
+  fade.addColorStop(0.4, 'rgba(255,255,255,0.86)')
+  fade.addColorStop(0.68, 'rgba(255,255,255,1)')
+  fade.addColorStop(1, 'rgba(255,255,255,1)')
+  ctx.fillStyle = fade
+  ctx.fillRect(0, 0, S, S)
+  // 左右两侧柔和淡出，避免出现完整月球那样的圆轮廓
+  const side = ctx.createRadialGradient(S / 2, S * 0.72, S * 0.18, S / 2, S * 0.72, S * 0.62)
+  side.addColorStop(0, 'rgba(255,255,255,1)')
+  side.addColorStop(0.72, 'rgba(255,255,255,1)')
+  side.addColorStop(1, 'rgba(255,255,255,0)')
+  ctx.globalCompositeOperation = 'destination-in'
+  ctx.fillStyle = side
+  ctx.fillRect(0, 0, S, S)
+  return new THREE.CanvasTexture(c)
 }
 
 function latLon(lat, lon, radius) {
@@ -82,9 +108,10 @@ export class PortalScene {
   }
 
   init() {
-    const renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: false })
+    const renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8))
-    renderer.setClearColor(0x03060f, 1)
+    // 定格画面用整张月面参考图作背景，3D 画布只叠加地球与星空
+    renderer.setClearColor(0x000000, 0)
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.15
@@ -391,19 +418,88 @@ export class PortalScene {
 
   #buildMoon() {
     const group = new THREE.Group()
-    const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(2.5, 56, 40),
-      new THREE.MeshStandardMaterial({ map: moonTexture(), roughness: 1, metalness: 0 })
-    )
-    group.add(mesh)
-    this.moonMesh = mesh
     this.moonGroup = group
-    const halo = this.#sprite(this.texGlow, 0xb9ccff, 7.5)
-    halo.material.opacity = 0.26
-    group.add(halo)
-    this.moonHalo = halo
     this.scene.add(group)
     group.visible = false
+
+    // 只显示月球地面：一块向镜头倾斜的月壤，带起伏、陨石坑与柔和边缘。
+    // 不再渲染完整球体，画面右侧呈现的是站在月面上看到的地表近景。
+    // 地面横向铺满画面，远端淡入星空形成地平线；地球悬在地平线上方。
+    const W = 62
+    const H = 26
+    const geo = new THREE.PlaneGeometry(W, H, 96, 64)
+    const pos = geo.attributes.position
+    const rng = mulberry32(1969)
+    const craters = Array.from({ length: 16 }, () => ({
+      x: (rng() - 0.5) * W * 0.86,
+      y: (rng() - 0.5) * H * 0.86,
+      r: 0.9 + rng() * 2.2
+    }))
+    for (let i = 0; i < pos.count; i += 1) {
+      const x = pos.getX(i)
+      const y = pos.getY(i)
+      // 横向层理 + 起伏，模拟月壤山脊
+      let z = Math.sin(y * 2.4) * 0.12 + Math.sin(x * 0.5 + y * 3.1) * 0.07
+      z += Math.sin(x * 1.3) * Math.cos(y * 0.9) * 0.1
+      for (const cr of craters) {
+        const d = Math.hypot(x - cr.x, y - cr.y)
+        if (d < cr.r) {
+          const k = 1 - d / cr.r
+          z -= k * k * 0.28
+          z += Math.max(0, 1 - Math.abs(d - cr.r * 0.78) / (cr.r * 0.22)) * 0.16
+        }
+      }
+      pos.setZ(i, z)
+    }
+    geo.computeVertexNormals()
+
+    const groundTex = moonGroundTexture()
+    groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping
+    groundTex.repeat.set(2.6, 1.2)
+    const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+      map: groundTex,
+      alphaMap: moonGroundAlpha(),
+      color: 0xb6b6b6,
+      transparent: true,
+      roughness: 1,
+      metalness: 0,
+      side: THREE.DoubleSide,
+      depthWrite: true
+    }))
+    // 近乎水平的地面朝镜头抬起，形成可透视的月面近景
+    ground.rotation.x = -Math.PI / 2 + 0.62
+    group.add(ground)
+    this.moonGround = ground
+
+    // 散落的月面岩石：低多边形碎石，给地表近景更真实的细节
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x929299, roughness: 1, flatShading: true })
+    for (let i = 0; i < 90; i += 1) {
+      const x = (rng() - 0.5) * W * 0.94
+      const y = (rng() - 0.5) * H * 0.94
+      // 脚印活动区域留空，避免挡住模块入口
+      if (x > 7 && x < 24 && y > -9 && y < 7) continue
+      const s = 0.12 + Math.pow(rng(), 3) * 0.85
+      const rock = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(s, 0),
+        rockMat
+      )
+      rock.position.set(x, y, s * 0.35)
+      rock.rotation.set(rng() * 3, rng() * 3, rng() * 3)
+      rock.scale.y = 0.5 + rng() * 0.5
+      ground.add(rock)
+    }
+
+    // 六个模块脚印沿 S 形路线散布在右侧地面上（ground 局部坐标：x 左右，y 远近）
+    this.moonFootMarks = [
+      { key: 'universe', x: 9.5, y: 2.5 },
+      { key: 'life', x: 14.5, y: 1.0 },
+      { key: 'knowledge', x: 10.5, y: -1.5 },
+      { key: 'sport', x: 16.5, y: -3.0 },
+      { key: 'game', x: 12, y: -5.5 },
+      { key: 'lab', x: 15.5, y: -7.0 }
+    ].map((m) => ({ ...m, pos: new THREE.Vector3(m.x, m.y, 0.36) }))
+    // 宇航员站在足迹远端，眺望地平线上的地球
+    this.moonAstroMark = { pos: new THREE.Vector3(14.5, 4.5, 0.36) }
   }
 
   #buildRocket() {
@@ -440,9 +536,11 @@ export class PortalScene {
     this.onSelect?.({ type: 'region', id })
   }
 
-  /** 把大洲光球的屏幕位置交给 Vue，便于叠加可点的中文标签。 */
+  /** 把大洲光球 / 月面脚印锚点的屏幕位置交给 Vue，便于叠加可点的标签。 */
   #emitLayout() {
     if (!this.onLayout) return
+    this.earthSpin.updateMatrixWorld(true)
+    this.moonGroup.updateMatrixWorld(true)
     const project = (v) => {
       const p = v.clone().project(this.camera)
       return { x: (p.x * 0.5 + 0.5) * this.width, y: (-p.y * 0.5 + 0.5) * this.height, z: p.z }
@@ -461,11 +559,29 @@ export class PortalScene {
       ) > 0.12
       return { ...pin.userData, ...projected, facing, center }
     })
+
+    // 月面锚点：从地面局部坐标投影到屏幕。用地面半宽的像素跨度给 Vue 做缩放，
+    // 并按透视深度给出 depth，让远处脚印略小，贴地感更自然。
+    const moonCenter = project(moon)
+    const edge = project(this.moonGround.localToWorld(new THREE.Vector3(9.5, 0, 0)))
+    const moonPxRadius = Math.hypot(edge.x - moonCenter.x, edge.y - moonCenter.y)
+    const toScreen = (localPos) => {
+      const wp = this.moonGround.localToWorld(localPos.clone())
+      const projected = project(wp)
+      const facing = projected.z < 1 && projected.x > 0 && projected.x < this.width
+      const depth = 26 / (26 - wp.z)
+      return { ...projected, facing, depth }
+    }
+    const footprints = this.moonFootMarks.map((m) => ({ key: m.key, ...toScreen(m.pos) }))
+    const astronaut = toScreen(this.moonAstroMark.pos)
+
     this.onLayout({
       earth: project(origin),
       earthRadius: 3.4,
-      moon: project(moon),
-      moonRadius: 2.5,
+      moon: moonCenter,
+      moonRadius: moonPxRadius,
+      footprints,
+      astronaut,
       points,
       finished: this.finished
     })
@@ -549,7 +665,15 @@ export class PortalScene {
     const earthVisible = time > 13.5
     this.earthSpin.visible = earthVisible
     this.earthMesh.rotation.y = time * 0.22
-    this.earthSpin.position.set(lerp(0, -7.4, finalK), lerp(0, 0.2, finalK), 0)
+    // 定格时把 3D 地球对齐到参考图里的地球位置（图宽 54%、高 13%），
+    // 覆盖静态图片中的地球，保留拖拽旋转与点击大洲的交互。
+    const camDist = 38
+    const halfH = camDist * Math.tan((26 * Math.PI) / 180)
+    const halfW = halfH * this.camera.aspect
+    const targetX = 0.08 * halfW
+    const targetY = 1 - 2 * 0.13
+    const earthY = targetY * halfH + 0.4
+    this.earthSpin.position.set(lerp(0, targetX, finalK), lerp(0, earthY, finalK), lerp(0, -12, finalK))
     this.earthSpin.rotation.set(this.pitch, this.yaw, 0)
     this.earthSpin.scale.setScalar(lerp(0.1, 1, sstep(13.5, 16, time)))
     this.hits.forEach((h) => { h.visible = this.finished })
@@ -559,10 +683,11 @@ export class PortalScene {
       pin.material.opacity = this.finished ? 1 : 0.6
     })
 
-    this.moonGroup.visible = time > 17
-    this.moonGroup.position.set(lerp(11, 7.2, finalK), lerp(2.2, 0.2, finalK), lerp(-6, 0, finalK))
-    this.moonGroup.scale.setScalar(lerp(0.1, 1, sstep(17, 20, time)))
-    this.moonMesh.rotation.y = -time * 0.08
+    // 定格后由整张月面参考图接管背景，程序化地面只在进入动画里出现
+    this.moonGroup.visible = time > 17 && !this.finished
+    // 月面从远方推近并铺满画面下方；定格时只看到地表近景与地平线，不出现完整月球
+    this.moonGroup.position.set(lerp(0, 0, finalK), lerp(3.4, -4.2, finalK), lerp(-12, 0, finalK))
+    this.moonGroup.scale.setScalar(lerp(0.1, 1, sstep(17, 20.5, time)))
 
     // ---- 飞船：从地球附近飞向月球 ----
     const flying = time > 17 && time < 24.5
@@ -572,7 +697,7 @@ export class PortalScene {
       const u = clamp((time - 17) / 7.5)
       const e = ease3(u)
       const from = this.earthSpin.position
-      const to = this.moonGroup.position
+      const to = new THREE.Vector3(12, -2.5, 0)
       this.rocket.position.set(
         lerp(from.x + 3.2, to.x - 2.6, e),
         lerp(from.y + 1.6, to.y + 1.2, e) + Math.sin(Math.PI * u) * 1.6,

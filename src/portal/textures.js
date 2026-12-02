@@ -169,6 +169,69 @@ export function moonTexture() {
   return tex
 }
 
+/** 月面地表近景纹理：细碎月壤、不规则明暗斑块与低对比陨石坑，避免规则圆点感。 */
+export function moonGroundTexture() {
+  const W = 1024
+  const H = 512
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const ctx = c.getContext('2d')
+  ctx.fillStyle = '#8d8d90'
+  ctx.fillRect(0, 0, W, H)
+
+  let seed = 4242
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296
+    return seed / 4294967296
+  }
+
+  // 月海斑块：不规则椭圆明暗叠加
+  for (let i = 0; i < 110; i += 1) {
+    const x = rand() * W
+    const y = rand() * H
+    const rx = 20 + rand() * 95
+    const ry = 8 + rand() * 40
+    const g = ctx.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry))
+    const dark = rand() > 0.5
+    g.addColorStop(0, dark ? 'rgba(38,38,42,0.3)' : 'rgba(214,214,218,0.22)')
+    g.addColorStop(1, 'rgba(120,120,124,0)')
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.ellipse(x, y, rx, ry, rand() * Math.PI, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  // 月壤颗粒
+  for (let i = 0; i < 26000; i += 1) {
+    const x = rand() * W
+    const y = rand() * H
+    const v = 0.05 + rand() * 0.15
+    ctx.fillStyle = rand() > 0.5 ? `rgba(255,255,255,${v})` : `rgba(0,0,0,${v})`
+    ctx.fillRect(x, y, 1 + rand() * 2, 1 + rand() * 2)
+  }
+
+  // 少量浅陨石坑：低对比度，带一侧阴影
+  for (let i = 0; i < 16; i += 1) {
+    const x = rand() * W
+    const y = rand() * H
+    const r = 12 + rand() * 44
+    const g = ctx.createRadialGradient(x - r * 0.25, y - r * 0.25, r * 0.1, x, y, r)
+    g.addColorStop(0, 'rgba(218,218,222,0.13)')
+    g.addColorStop(0.62, 'rgba(58,58,64,0.16)')
+    g.addColorStop(0.86, 'rgba(238,238,242,0.09)')
+    g.addColorStop(1, 'rgba(120,120,126,0)')
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
 /** 火箭贴图（朝上），用于进入动画里的飞船 sprite。 */
 export function rocketTexture() {
   const S = 256
