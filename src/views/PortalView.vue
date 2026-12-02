@@ -14,7 +14,7 @@
       <button type="button" class="skip-btn" @click="skipIntro">跳过动画 ›</button>
     </div>
 
-    <!-- 最终画面：左地球 / 右月面地表 -->
+    <!-- 最终画面：右上地球（可旋转选大洲）+ 下方月面 + 左侧宇航员 + S 形脚印 -->
     <template v-if="finished">
       <header class="portal-top">
         <div class="brand">
@@ -30,54 +30,109 @@
         </div>
       </header>
 
-      <!-- 地球一侧 -->
-      <div class="earth-side">
-        <div class="side-title">
-          <div class="side-en">PLANET EARTH</div>
-          <h2>🌍 地球 · 生命的家园</h2>
-          <p>拖动旋转地球，点击大洲进入动物世界</p>
-        </div>
-        <button
-          v-for="point in visiblePoints"
-          :key="point.id"
-          type="button"
-          class="region-tag"
-          :class="{ ocean: point.kind === 'ocean' }"
-          :style="{ transform: `translate(${point.x}px, ${point.y}px)` }"
-          @click="goRegion(point.id)"
-        >
-          <span class="tag-dot"></span>{{ point.name }}
-        </button>
-        <button type="button" class="side-cta" @click="goRegion('asia')">
-          进入动物世界 →
-        </button>
+      <!-- 月面标题（对齐 space_boat_sonnet 的居中标题与提示） -->
+      <div class="moon-heading">
+        <h2>月球 · 静海基地</h2>
+        <p>点击脚印上的标识，进入对应的模块</p>
       </div>
 
-      <!-- 整张月面参考图作为定格背景；3D 地球叠加在图中地球位置 -->
-      <div class="moon-photo" :style="{ backgroundImage: `url(${baseUrl}portal-moon.jpg)` }"></div>
+      <!-- 地球标签：跟随 3D 地球，位于球体下方 -->
+      <div
+        v-if="earthPos"
+        class="earth-label"
+        :style="{ left: earthPos.x + 'px', top: (earthPos.y + earthRadius * 1.25) + 'px' }"
+      >🌍 地球 · 我们的家园</div>
 
-      <!-- 月面标题 -->
-      <div class="moon-side">
-        <div class="moon-title">
-          <div class="side-en">MOON · SEA OF TRANQUILITY</div>
-          <h2>🌕 月球 · 静海地表</h2>
-          <p>踩着宇航员的足迹，走进六个未知世界</p>
-        </div>
-      </div>
-
-      <!-- 六枚月面脚印入口：对齐参考图中的印记位置 -->
+      <!-- 大洲 / 大洋标签：跟随 3D 地球上的光球，可点击进动物世界 -->
       <button
-        v-for="m in moonPins"
-        :key="m.key"
+        v-for="point in visiblePoints"
+        :key="point.id"
         type="button"
-        class="footprint-pin"
-        :aria-label="`进入${m.name}`"
-        :style="{ left: m.x + '%', top: m.y + '%', '--c': m.color }"
-        @click="goModule(m)"
+        class="region-tag"
+        :class="{ ocean: point.kind === 'ocean' }"
+        :style="{ transform: `translate(${point.x}px, ${point.y}px)` }"
+        @click="goRegion(point.id)"
       >
-        <span class="pin-icon">{{ m.icon }}</span>
-        <span class="pin-label">{{ m.name }}</span>
+        <span class="tag-dot"></span>{{ point.name }}
       </button>
+
+      <!-- 宇航员：画面左侧，挥手 -->
+      <svg class="astro" viewBox="0 0 120 200" aria-hidden="true">
+        <defs>
+          <linearGradient id="portal-suit" x1="0" x2="1">
+            <stop offset="0" stop-color="#f3f6fa" />
+            <stop offset="1" stop-color="#b3bdcb" />
+          </linearGradient>
+          <radialGradient id="portal-visor" cx=".35" cy=".3" r=".9">
+            <stop offset="0" stop-color="#8cc4ff" />
+            <stop offset=".5" stop-color="#1c326f" />
+            <stop offset="1" stop-color="#091230" />
+          </radialGradient>
+        </defs>
+        <g class="astro-body">
+          <rect x="12" y="72" width="32" height="64" rx="9" fill="#aeb7c4" stroke="#8b95a5" />
+          <rect x="42" y="128" width="20" height="56" rx="9" fill="url(#portal-suit)" stroke="#9aa5b5" />
+          <rect x="62" y="128" width="20" height="56" rx="9" fill="url(#portal-suit)" stroke="#9aa5b5" />
+          <rect x="36" y="177" width="30" height="15" rx="7" fill="#7b8596" />
+          <rect x="60" y="177" width="32" height="15" rx="7" fill="#7b8596" />
+          <rect x="38" y="70" width="52" height="68" rx="16" fill="url(#portal-suit)" stroke="#9aa5b5" />
+          <rect x="52" y="88" width="26" height="18" rx="4" fill="#44506a" />
+          <circle cx="58" cy="97" r="3" fill="#ff6b6b" />
+          <circle cx="66" cy="97" r="3" fill="#6bff9a" />
+          <circle cx="73" cy="97" r="3" fill="#ffd166" />
+          <rect x="30" y="76" width="16" height="48" rx="8" fill="#cfd6e0" stroke="#9aa5b5" />
+          <g transform="rotate(22 90 80)">
+            <g class="astro-arm">
+              <rect x="82" y="28" width="16" height="58" rx="8" fill="#e8edf4" stroke="#9aa5b5" />
+              <circle cx="90" cy="26" r="9" fill="#9aa4b6" />
+            </g>
+          </g>
+          <rect x="56" y="64" width="26" height="10" rx="4" fill="#9aa5b5" />
+          <circle cx="70" cy="46" r="33" fill="#f3f6fa" stroke="#9aa5b5" stroke-width="1.5" />
+          <ellipse cx="80" cy="49" rx="22" ry="19" fill="url(#portal-visor)" />
+          <ellipse cx="73" cy="41" rx="8" ry="4" fill="rgba(255,255,255,.55)" transform="rotate(-25 73 41)" />
+          <circle cx="86" cy="52" r="6" fill="#3d8fe0" />
+          <path d="M83 50q3-2 5 1q-1 3-4 3z" fill="#4fbf6a" />
+        </g>
+      </svg>
+
+      <!-- 六枚脚印 + 它们之间的小脚印：沿 S 形排列，点击徽章进模块 -->
+      <div class="steps">
+        <template v-for="(m, i) in stepPath" :key="'seg' + i">
+          <span
+            v-for="j in 3"
+            :key="`trail-${i}-${j}`"
+            class="trail"
+            :style="trailStyle(m, i, j)"
+          >
+            <svg class="boot" :style="{ transform: `rotate(${trailAngle(m, i)}deg)` }" viewBox="0 0 40 90">
+              <use href="#portal-boot-shape" />
+            </svg>
+          </span>
+        </template>
+
+        <button
+          v-for="m in steps"
+          :key="m.key"
+          type="button"
+          class="step"
+          :aria-label="`进入模块：${m.name}`"
+          :style="{
+            left: m.x + '%', top: m.y + '%',
+            '--k': stepScale(m.y), '--c': m.color, '--r': stepAngle(m) + 'deg',
+            '--d': m.delay + 's'
+          }"
+          @click="goModule(m)"
+        >
+          <span class="ring"></span>
+          <span class="pair">
+            <svg class="boot" viewBox="0 0 40 90"><use href="#portal-boot-shape" /></svg>
+            <svg class="boot" viewBox="0 0 40 90"><use href="#portal-boot-shape" /></svg>
+          </span>
+          <span class="badge"><span class="bi">{{ m.icon }}</span></span>
+          <span class="lab">{{ m.name }}</span>
+        </button>
+      </div>
 
       <div v-if="toast" class="toast">{{ toast }}</div>
     </template>
@@ -115,18 +170,54 @@ const toast = ref('')
 const layout = ref({ points: [] })
 
 const visiblePoints = computed(() => (layout.value.points || []).filter((p) => p.facing && p.z < 1))
+const earthPos = computed(() => layout.value.earth || null)
+const earthRadius = computed(() => layout.value.earthRadius || 80)
 
-// 整张参考图作为月面背景，3D 地球叠加在图中地球位置；
-// 六枚脚印热区固定在参考图印记处，点击进对应模块。
-const baseUrl = import.meta.env.BASE_URL
-const moonPins = [
-  { key: 'life', name: '生命', icon: '🌱', color: '#6be08a', x: 31.5, y: 51, route: '/micro' },
-  { key: 'knowledge', name: '知识', icon: '📚', color: '#ffd166', x: 47, y: 43, route: '/library' },
-  { key: 'sport', name: '运动', icon: '🏃', color: '#ff8a5c', x: 63, y: 41, route: '/tennis' },
-  { key: 'lab', name: '实验室', icon: '🔬', color: '#5fe3e0', x: 73, y: 51, route: '/lab' },
-  { key: 'universe', name: '宇宙', icon: '🪐', color: '#7aa2ff', x: 49, y: 68, route: '/cosmos' },
-  { key: 'game', name: '游戏', icon: '🎮', color: '#c58bff', x: 33, y: 35, route: '/games' }
-]
+// 与 space_boat_sonnet.html 的 STEPS 一致：六枚脚印沿 S 形左右交替
+const steps = [
+  { key: 'universe', name: '宇宙', icon: '🪐', color: '#7aa2ff', x: 24, y: 80, route: '/cosmos' },
+  { key: 'life', name: '生命', icon: '🌱', color: '#6be08a', x: 37, y: 89, route: '/micro' },
+  { key: 'knowledge', name: '知识', icon: '📚', color: '#ffd166', x: 50, y: 80, route: '/library' },
+  { key: 'sport', name: '运动', icon: '🏃', color: '#ff8a5c', x: 63, y: 89, route: '/tennis' },
+  { key: 'game', name: '游戏', icon: '🎮', color: '#c58bff', x: 76, y: 80, route: '/games' },
+  { key: 'lab', name: '实验室', icon: '🔬', color: '#5fe3e0', x: 89, y: 89, route: '/lab' }
+].map((m, i) => ({ ...m, delay: (i * 0.14).toFixed(2) }))
+
+// 脚印之间的路径点：从左到右的 S 形折线
+const stepPath = computed(() => {
+  const pts = [{ x: 14, y: 91 }, ...steps]
+  return pts.slice(0, -1).map((a, i) => ({ a, b: pts[i + 1] }))
+})
+
+function stepScale(y) {
+  return (0.75 + (y - 78) / 12 * 0.55).toFixed(2)
+}
+
+function stepAngle(m) {
+  const i = steps.indexOf(m)
+  const next = steps[i + 1] || m
+  const dx = (next.x - m.x)
+  const dy = (next.y - m.y)
+  return (Math.atan2(dx, -dy) * 180 / Math.PI).toFixed(1)
+}
+
+function trailAngle(seg, i) {
+  const dx = (seg.b.x - seg.a.x)
+  const dy = (seg.b.y - seg.a.y)
+  return (Math.atan2(dx, -dy) * 180 / Math.PI).toFixed(1)
+}
+
+function trailStyle(seg, i, j) {
+  const fr = j / 4
+  const side = (j % 2 ? 1 : -1) * 2.2
+  const rad = trailAngle(seg, i) * Math.PI / 180
+  const x = seg.a.x + (seg.b.x - seg.a.x) * fr + Math.cos(rad) * side
+  const y = seg.a.y + (seg.b.y - seg.a.y) * fr + Math.sin(rad) * side
+  return {
+    left: x + '%', top: y + '%',
+    '--k': stepScale(y), '--d': (0.4 + i * 0.14 + j * 0.05).toFixed(2) + 's'
+  }
+}
 
 let scene = null
 let toastTimer = null
@@ -210,19 +301,17 @@ onUnmounted(() => {
   height: 100%;
   display: block;
   cursor: grab;
-}
-
-.portal.finished .portal-canvas {
-  cursor: grab;
+  z-index: 1;
 }
 
 .hidden .intro-hud,
 .hidden .portal-top,
-.hidden .side-title,
+.hidden .moon-heading,
+.hidden .earth-label,
 .hidden .region-tag,
-.hidden .side-cta,
-.hidden .moon-title,
-.hidden .footprint-pin {
+.hidden .astro,
+.hidden .step,
+.hidden .trail {
   opacity: 0;
   pointer-events: none;
 }
@@ -231,6 +320,7 @@ onUnmounted(() => {
 .intro-hud {
   position: absolute;
   inset: 0;
+  z-index: 5;
   pointer-events: none;
   display: flex;
   flex-direction: column;
@@ -319,7 +409,7 @@ onUnmounted(() => {
 /* ---------- 最终画面 ---------- */
 .portal-top {
   position: absolute;
-  z-index: 5;
+  z-index: 8;
   top: 0;
   left: 0;
   right: 0;
@@ -367,64 +457,60 @@ onUnmounted(() => {
   border-color: rgba(180, 215, 255, 0.7);
 }
 
-.earth-side,
-.moon-side {
+.moon-heading {
   position: absolute;
-  z-index: 4;
-  top: 0;
-  bottom: 0;
+  z-index: 6;
+  top: 4%;
+  left: 0;
+  right: 0;
+  text-align: center;
   pointer-events: none;
-}
-
-.earth-side { left: 0; width: 50%; }
-.moon-side { right: 0; width: 50%; }
-
-.side-title,
-.moon-title {
-  position: absolute;
-  top: 92px;
   transition: opacity 0.4s;
 }
 
-.earth-side .side-title { left: 34px; }
-.moon-side .moon-title { right: 34px; text-align: right; }
-
-.side-en {
-  font-size: 10px;
-  letter-spacing: 0.34em;
-  color: #7f9bd0;
-  margin-bottom: 6px;
-}
-
-.side-title h2,
-.moon-title h2 {
-  margin: 0 0 6px;
-  font-size: clamp(20px, 2.1vw, 30px);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-
-.side-title p,
-.moon-title p {
+.moon-heading h2 {
   margin: 0;
-  font-size: 13px;
-  color: #a9bede;
+  font-weight: 200;
+  font-size: clamp(20px, 3.4vw, 36px);
+  letter-spacing: 0.35em;
+  text-indent: 0.35em;
+  text-shadow: 0 0 20px rgba(130, 190, 255, 0.8);
+}
+
+.moon-heading p {
+  margin: 8px 0 0;
+  font-size: clamp(12px, 1.6vw, 16px);
+  letter-spacing: 0.15em;
+  opacity: 0.72;
+}
+
+.earth-label {
+  position: absolute;
+  z-index: 6;
+  transform: translateX(-50%);
+  font-size: clamp(11px, 1.4vw, 14px);
+  letter-spacing: 0.2em;
+  white-space: nowrap;
+  text-shadow: 0 0 10px #4af;
+  pointer-events: none;
+  transition: opacity 0.4s;
 }
 
 .region-tag {
   position: absolute;
   left: 0;
   top: 0;
+  z-index: 6;
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   border: 1px solid rgba(255, 236, 170, 0.55);
   background: rgba(10, 24, 38, 0.68);
   color: #fff6d8;
   border-radius: 999px;
-  padding: 3px 10px 3px 7px;
-  font-size: 12px;
+  padding: 2px 8px 2px 6px;
+  font-size: 11.5px;
   white-space: nowrap;
   cursor: pointer;
   backdrop-filter: blur(3px);
@@ -440,7 +526,6 @@ onUnmounted(() => {
 .region-tag:hover {
   background: rgba(255, 196, 80, 0.9);
   color: #1b1a10;
-  transform: scale(1.08);
 }
 
 .tag-dot {
@@ -451,100 +536,159 @@ onUnmounted(() => {
   box-shadow: 0 0 8px currentColor;
 }
 
-.side-cta {
+/* 宇航员：左下角，挥手动画 */
+.astro {
   position: absolute;
-  left: 34px;
-  bottom: 72px;
-  pointer-events: auto;
-  border: 1px solid rgba(255, 220, 140, 0.6);
-  background: linear-gradient(90deg, rgba(255, 160, 60, 0.28), rgba(255, 200, 90, 0.08));
-  color: #ffe8bd;
-  border-radius: 999px;
-  padding: 11px 24px;
-  font-size: 14px;
-  letter-spacing: 0.08em;
-  cursor: pointer;
-  transition: 0.2s;
-}
-
-.side-cta:hover {
-  background: rgba(255, 170, 60, 0.65);
-  color: #fff;
-  transform: translateY(-2px);
-}
-
-/* 整张月面参考图：定格时淡入，作为宇航员第一人称视角背景 */
-.portal-canvas { z-index: 1; }
-.moon-photo {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background-position: center center;
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-  opacity: 0;
-  transition: opacity 1.1s ease;
+  z-index: 6;
+  --ah: min(34vh, 330px, 46vw);
+  height: var(--ah);
+  left: max(9vw, calc(var(--ah) * 0.32));
+  bottom: 4%;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.45));
+  transition: opacity 0.4s;
   pointer-events: none;
 }
-.portal.finished .moon-photo { opacity: 1; }
 
-/* 月面脚印入口：对齐参考图中的印记，平时淡显，悬停高亮 */
-.footprint-pin {
-  position: absolute;
-  z-index: 7;
-  transform: translate(-50%, -50%);
-  width: 82px;
-  height: 82px;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  padding: 0;
-  cursor: pointer;
-  pointer-events: auto;
-  animation: pin-in 0.6s ease both;
+.astro-arm {
+  transform-origin: 90px 80px;
+  animation: wave 1.8s ease-in-out infinite;
 }
-@keyframes pin-in { from { opacity: 0; } to { opacity: 1; } }
-.pin-icon {
+
+@keyframes wave {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(14deg); }
+}
+
+.astro-body { animation: bob 3.4s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-3px); } }
+
+/* 脚印入口：沿 S 形排列，带小脚印与图标徽章 */
+.steps {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+}
+
+.step, .trail {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+}
+
+.finished .step, .finished .trail {
+  animation: pop 0.55s ease-out forwards;
+  animation-delay: var(--d);
+}
+
+@keyframes pop {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+.boot {
+  display: block;
+  width: calc(11px * 2.2 * var(--k));
+  height: calc(11px * 4.9 * var(--k));
+  fill: rgba(32, 34, 42, 0.62);
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.28));
+}
+
+.trail .boot {
+  width: calc(11px * 1.4 * var(--k));
+  height: calc(11px * 3.1 * var(--k));
+  fill: rgba(32, 34, 42, 0.5);
+}
+
+.step {
+  pointer-events: auto;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #fff;
+  width: calc(11px * 8 * var(--k));
+  height: calc(11px * 8 * var(--k));
+  outline: none;
+}
+
+.pair {
   position: absolute;
   left: 50%;
   top: 50%;
-  transform: translate(-50%, -50%);
-  width: 38px;
-  height: 38px;
+  display: flex;
+  gap: calc(11px * 0.5 * var(--k));
+  transform: translate(-50%, -50%) rotate(var(--r));
+}
+
+.pair .boot:nth-child(2) { margin-top: calc(11px * 1.5 * var(--k)); }
+
+.ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(11px * 9);
+  height: calc(11px * 9);
+  border: 2px solid var(--c);
+  border-radius: 50%;
+  opacity: 0;
+  animation: ring 2.4s infinite;
+  pointer-events: none;
+}
+
+@keyframes ring {
+  0% { transform: translate(-50%, -50%) scale(0.4, 0.18); opacity: 0.9; }
+  100% { transform: translate(-50%, -50%) scale(1.3, 0.58); opacity: 0; }
+}
+
+.badge {
+  position: absolute;
+  left: 50%;
+  bottom: calc(50% + 11px * var(--k) * 2);
+  width: calc(11px * 5.5);
+  height: calc(11px * 5.5);
+  transform: translateX(-50%);
+  animation: float 3s ease-in-out infinite;
+}
+
+@keyframes float { 50% { transform: translate(-50%, -7px); } }
+
+.bi {
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 19px;
-  background: rgba(8, 12, 20, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  box-shadow: 0 0 12px rgba(0, 0, 0, 0.6);
-  opacity: 0.82;
+  font-size: calc(11px * 2.9);
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.38), rgba(16, 22, 48, 0.8));
+  border: 2px solid var(--c);
+  box-shadow: 0 0 16px var(--c), inset 0 0 12px rgba(255, 255, 255, 0.18);
   transition: 0.2s;
-  backdrop-filter: blur(2px);
 }
-.footprint-pin:hover .pin-icon {
-  opacity: 1;
-  border-color: var(--c);
-  box-shadow: 0 0 24px var(--c), inset 0 0 10px var(--c);
-  transform: translate(-50%, -50%) scale(1.2);
+
+.step:hover .bi {
+  transform: scale(1.22);
+  box-shadow: 0 0 34px var(--c), inset 0 0 14px rgba(255, 255, 255, 0.3);
 }
-.pin-label {
+
+.lab {
   position: absolute;
   left: 50%;
-  top: -20px;
+  top: calc(50% + 11px * var(--k) * 3.3);
   transform: translateX(-50%);
   white-space: nowrap;
-  font-size: 13px;
-  letter-spacing: 0.1em;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.72);
+  font-size: max(12px, calc(11px * 1.5));
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.5);
   border: 1px solid var(--c);
-  color: #fff;
-  opacity: 0;
   transition: 0.2s;
 }
-.footprint-pin:hover .pin-label { opacity: 1; }
+
+.step:hover .lab { background: var(--c); color: #000; }
 
 .toast {
   position: absolute;
@@ -564,12 +708,7 @@ onUnmounted(() => {
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, -8px); } }
 
 @media (max-width: 900px) {
-  .side-title, .moon-title { top: 78px; }
-  .earth-side .side-title { left: 16px; }
-  .moon-side .moon-title { right: 16px; }
-  .region-tag { font-size: 10.5px; padding: 2px 7px; }
-  .side-cta { left: 16px; bottom: 34px; }
-  .pin-icon { width: 32px; height: 32px; font-size: 16px; }
-  .footprint-pin { width: 66px; height: 66px; }
+  .region-tag { font-size: 10px; padding: 2px 6px; }
+  .moon-heading { top: 6%; }
 }
 </style>
