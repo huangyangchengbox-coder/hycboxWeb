@@ -1026,10 +1026,49 @@ function makeHopper(o = {}) {
   }
 }
 
+/** 鱼类：纺锤体 + 背鳍 + 摆动的尾鳍，小丑鱼等带条纹。 */
+function makeFish(o = {}) {
+  const body = mat(o.color || '#6a8fa8')
+  const light = mat(o.light || '#f2e6d2')
+  const dark = mat(o.dark || '#2a2a2a')
+  const root = new THREE.Group()
+  root.position.y = 1.0
+  const g = new THREE.Group()
+  root.add(g)
+
+  g.add(createBox(1.5, 1.1, 3.0, body, 0, 0, 0))
+  g.add(createBox(0.95, 0.28, 2.6, light, 0, -0.42, 0.1))
+  if (o.stripe) {
+    ;[-0.85, 0.05, 0.85].forEach((z) => {
+      g.add(createBox(1.56, 1.12, 0.22, dark, 0, 0, z))
+    })
+  }
+  g.add(createBox(0.16, 0.62, 0.9, body, 0, 0.82, -0.1))
+  const tail = new THREE.Group()
+  tail.position.set(0, 0, -1.55)
+  tail.add(createBox(0.14, 0.9, 0.65, body, 0, 0.25, -0.35))
+  g.add(tail)
+  ;[0.62, -0.62].forEach((x) => {
+    g.add(createBox(0.1, 0.12, 0.1, M.eyeWhite, x, 0.22, 1.28))
+    g.add(createBox(0.07, 0.08, 0.08, M.black, x * 1.03, 0.22, 1.34))
+  })
+
+  return {
+    root,
+    update(t) {
+      tail.rotation.y = Math.sin(t * 3.2) * 0.45
+      g.rotation.z = Math.sin(t * 1.3) * 0.06
+      root.position.y = 1.0 + Math.sin(t * 1.7) * 0.12
+    },
+    trigger() {}
+  }
+}
+
 /* ------------------------------------------------------------------ *
  * 物种 → 积木造型映射
  * ------------------------------------------------------------------ */
 const EXACT = {
+  // 旧 id：知识大陆 / 迁徙等模块仍在使用
   lion: () => makeLion(),
   elephant: () => makeElephant(),
   giraffe: () => makeGiraffe(),
@@ -1038,10 +1077,23 @@ const EXACT = {
   'brown-bear': () => makePanda({ body: mat('#7a5230'), patch: mat('#3a2a1a') }),
   'polar-bear': () => makePanda({ body: mat('#f4f7fb'), patch: mat('#d9e4ec') }),
   jaguar: () => makeTiger({ body: mat('#e0b04a'), stripe: mat('#3a2410') }),
-  'snow-leopard': () => makeTiger({ body: mat('#d5d8de'), stripe: mat('#6a6f78') })
+  'snow-leopard': () => makeTiger({ body: mat('#d5d8de'), stripe: mat('#6a6f78') }),
+
+  // 动物世界新物种：沿用同一套积木骨架，用配置换出物种特征
+  panda: () => makePanda({ body: mat('#f4f4f4'), patch: mat('#242424') }),
+  'amur-tiger': () => makeTiger({ body: mat('#e0a040'), stripe: mat('#2b1a10') }),
+  'bengal-tiger': () => makeTiger({ body: mat('#d07a30'), stripe: mat('#2b1a10') }),
+  'clouded-leopard': () => makeTiger({ body: mat('#a89060'), stripe: mat('#4a3a1c') }),
+  'african-lion': () => makeLion({ body: mat('#c48a3a'), mane: mat('#6a3f18') }),
+  'asian-elephant': () => makeElephant({ body: mat('#998a7a') }),
+  'african-elephant': () => makeElephant({ body: mat('#8d8a84') }),
+  'european-brown-bear': () => makePanda({ body: mat('#6a4a28'), patch: mat('#33241a') }),
+  'grizzly-bear': () => makePanda({ body: mat('#8a5a28'), patch: mat('#3a2416') }),
+  'red-kangaroo': () => makeHopper({ color: '#c47a40', belly: '#f0c8a0' })
 }
 
 const BIRD_OPTS = {
+  // 旧 id
   emperor: { upright: true, color: '#202a38', belly: '#f2f6fa', beak: '#f2a01e', legColor: '#e8942a' },
   penguin: { upright: true, color: '#202a38', belly: '#f2f6fa', beak: '#f2a01e', legColor: '#e8942a' },
   macaw: { color: '#3a78e0', belly: '#f2c53d', beak: '#2a2a2a' },
@@ -1049,7 +1101,21 @@ const BIRD_OPTS = {
   'eagle-owl': { bigEyes: true, color: '#6a5344', belly: '#d9c6a8', beak: '#d8a13a' },
   flamingo: { longLegs: true, color: '#f08aa0', belly: '#f8c2cf', beak: '#2a2a2a', legColor: '#e08a9a' },
   egret: { longLegs: true, color: '#f7f7f7', belly: '#ffffff', beak: '#e8b64a', legColor: '#8a8a6a' },
-  'golden-eagle': { wideWings: true, color: '#8a6230', belly: '#c8a06a', beak: '#e8b64a' }
+  'golden-eagle': { wideWings: true, color: '#8a6230', belly: '#c8a06a', beak: '#e8b64a' },
+
+  // 动物世界新物种
+  'red-crowned-crane': { longLegs: true, color: '#f7f7f7', belly: '#ffffff', beak: '#d04030', legColor: '#4a4a4a' },
+  ostrich: { longLegs: true, color: '#1a1a1a', belly: '#f0e8d8', beak: '#c8a060', legColor: '#8a7050' },
+  'eurasian-eagle-owl': { bigEyes: true, color: '#6a5344', belly: '#d9c6a8', beak: '#d8a13a' },
+  'bald-eagle': { wideWings: true, color: '#1a1a1a', belly: '#ffffff', beak: '#e8b64a' },
+  'toco-toucan': { bigBeak: true, color: '#e8a020', belly: '#f5e9c8', beak: '#d05020' },
+  'greater-rhea': { longLegs: true, color: '#b8b0a0', belly: '#ded8c8', beak: '#8a8258' },
+  'andean-condor': { wideWings: true, color: '#2a2a2a', belly: '#5a5a5a', beak: '#d8c8a0' },
+  emu: { longLegs: true, color: '#6a5238', belly: '#9a8060', beak: '#4a3a28' },
+  kookaburra: { bigBeak: true, color: '#9a8a60', belly: '#e8dcc0', beak: '#6a5a3a' },
+  'emperor-penguin': { upright: true, color: '#1d1d1d', belly: '#f2f6fa', beak: '#f2a01e', legColor: '#e8942a' },
+  'adelie-penguin': { upright: true, color: '#1a1a1a', belly: '#ffffff', beak: '#e8a040', legColor: '#d08040' },
+  'wandering-albatross': { wideWings: true, color: '#f7f7f7', belly: '#ffffff', beak: '#e8a040' }
 }
 
 const QUAD_OPTS = {
@@ -1075,8 +1141,73 @@ const QUAD_OPTS = {
   sloth: { color: '#8a7a55', belly: '#bcae88' },
   'polar-bear-x': { color: '#f4f7fb' },
   weddell: { color: '#6a625c' },
-  'nile-croc-x': { color: '#5c6a3a' }
+  'nile-croc-x': { color: '#5c6a3a' },
+
+  // 动物世界新物种（形态特征对应 makeQuadruped 的选项）
+  'golden-snub-nosed': { color: '#d4a855', belly: '#f0ddb0', bushyTail: true },
+  bharal: { color: '#9a8b78', belly: '#ddd0b8', horns: true, hornColor: '#5a4a34' },
+  takin: { color: '#f0c080', belly: '#f8e6c4', horns: true, shaggy: true },
+  'plains-zebra': { stripe: true, color: '#f2f2f2', belly: '#ffffff', dark: '#24180f' },
+  'spotted-hyena': { spots: true, color: '#a89068', belly: '#d8c8a8', bigEars: true },
+  'mountain-gorilla': { color: '#2a2a2a', belly: '#3a3a3a' },
+  'common-chimp': { color: '#3a3a3a', belly: '#5a5a5a' },
+  hippopotamus: { color: '#7a6a5a', belly: '#9a8a7a', tusks: true },
+  'rhino-black': { color: '#2a2a2a', belly: '#3a3a3a', horns: true, hornColor: '#d8d0b8' },
+  'savanna-baboon': { color: '#c4a882', belly: '#e0cba8', bushyTail: true },
+  'european-wolf': { color: '#9a9a9a', belly: '#d0d0d0', bushyTail: true },
+  'wild-boar': { color: '#5c4636', belly: '#7a6248', tusks: true },
+  'mountain-hare': { color: '#f7f7f7', belly: '#ffffff', bigEars: true },
+  'eurasian-beaver': { color: '#7a5a3a', belly: '#a08760' },
+  'american-bison': { color: '#3a2a1a', belly: '#5a4030', hump: true, shaggy: true, horns: true },
+  'gray-wolf-na': { color: '#8a8e92', belly: '#d0d4d6', bushyTail: true },
+  'mountain-lion': { color: '#c4a87a', belly: '#e8d8b0', bushyTail: true },
+  moose: { color: '#6a5230', belly: '#8a7350', horns: true, hornColor: '#7a6242' },
+  raccoon: { color: '#8a8a8a', belly: '#c0c0c0', bushyTail: true },
+  pronghorn: { color: '#e6c878', belly: '#f4e6c0', horns: true },
+  'arctic-fox-na': { color: '#f7f7f7', belly: '#ffffff', bushyTail: true },
+  llama: { color: '#d8c8a8', belly: '#f0e6cc', shaggy: true },
+  'giant-anteater': { color: '#c4a06a', belly: '#e0c8a0', bushyTail: true },
+  platypus: { color: '#7a5a3a', belly: '#a08760' },
+  echidna: { color: '#6a5238', belly: '#9a8060' },
+  'tasmanian-devil': { color: '#1a1a1a', belly: '#3a3a3a' }
 }
+
+/** 圆体类（水母 / 章鱼 / 蛙 / 圆滚滚小兽）的新物种选项。 */
+const ROUND_OPTS = {
+  'common-octopus': { octopus: true },
+  'giant-squid': { octopus: true },
+  'jellyfish-pac': { jelly: true },
+  'portuguese-man-o-war': { jelly: true },
+  'red-eyed-tree-frog': { frog: true },
+  'poison-dart-frog': { frog: true },
+  'brown-throated-sloth': {},
+  koala: {},
+  'giant-clam': {},
+  'antarctic-krill': {},
+  'american-lobster': {},
+  'sea-horse': {},
+  'coconut-crab': {},
+  jellyfish: { jelly: true },
+  octopus: { octopus: true },
+  'tree-frog': { frog: true }
+}
+
+/** 鱼类选项：小丑鱼用白色条纹。 */
+const FISH_OPTS = {
+  clownfish: { stripe: true, light: '#f8e8c8', dark: '#f8f8f8' },
+  'coral-reef-fish': { light: '#f8d090' },
+  'blue-marlin': { light: '#c8d8e8' },
+  'tuna-bluefin': { light: '#c8d4e0' },
+  'antarctic-fish': { light: '#cfe0d8' },
+  'arctic-cod': { light: '#dfe8e0' },
+  anglerfish: { light: '#8fa0a8' }
+}
+
+/** 鳍足类 / 海牛等不是鲸，不该画喷水孔。 */
+const WHALE_NO_BLOWHOLE = new Set([
+  'mediterranean-monk', 'manatee', 'weddell-seal', 'leopard-seal',
+  'harp-seal', 'dugong'
+])
 
 function resolve(shape, color, id, opts) {
   const c = color || '#b98a58'
@@ -1094,20 +1225,22 @@ function resolve(shape, color, id, opts) {
     const o = { ...(BIRD_OPTS[id] || {}), color: (BIRD_OPTS[id] || {}).color || c }
     return { kind: 'bird', make: () => makeBird(o), motion: 'swim' }
   }
-  if (shape === 'snake') return { kind: 'snake', make: () => makeSnake({ color: c, croc: id === 'nile-croc' }), motion: 'swim' }
+  if (shape === 'snake') {
+    const croc = id === 'nile-croc' || id === 'crocodile'
+    return { kind: 'snake', make: () => makeSnake({ color: c, croc }), motion: 'swim' }
+  }
   if (shape === 'turtle') return { kind: 'turtle', make: () => makeTurtle({ color: c }), motion: 'swim' }
   if (shape === 'whale' || shape === 'dolphin') {
-    return { kind: 'whale', make: () => makeWhale({ color: c, blowhole: shape === 'whale' }), motion: 'swim' }
+    const blowhole = shape === 'whale' && !WHALE_NO_BLOWHOLE.has(id)
+    return { kind: 'whale', make: () => makeWhale({ color: c, blowhole }), motion: 'swim' }
   }
   if (shape === 'shark') return { kind: 'shark', make: () => makeWhale({ color: c, shark: true }), motion: 'swim' }
+  if (shape === 'fish') {
+    const o = { ...(FISH_OPTS[id] || {}), color: (FISH_OPTS[id] || {}).color || c }
+    return { kind: 'fish', make: () => makeFish(o), motion: 'swim' }
+  }
   if (shape === 'round') {
-    const o = {
-      color: c,
-      jelly: id === 'jellyfish',
-      octopus: id === 'octopus',
-      frog: id === 'tree-frog',
-      light: '#f2d9c0'
-    }
+    const o = { ...(ROUND_OPTS[id] || {}), color: c, light: '#f2d9c0' }
     return { kind: 'round', make: () => makeRound(o), motion: 'swim' }
   }
   if (shape === 'tall' || opts.force === 'quadruped') {

@@ -7,26 +7,57 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { HABITATS } from './habitats.js'
 import { critter } from './creatures.js'
 import { createZooPalette, buildZooGround, buildEnclosure } from './zooEnclosure.js'
+import { scatterInside } from './regionShapes.js'
 
 const ZOO_LAYOUT = {
-  forest: { qx: -1, qz: -1, slot: 0 },
-  mountain: { qx: -1, qz: -1, slot: 1 },
-  savanna: { qx: 1, qz: -1, slot: 0 },
-  desert: { qx: 1, qz: -1, slot: 1 },
-  rainforest: { qx: -1, qz: 1, slot: 0 },
-  wetland: { qx: -1, qz: 1, slot: 1 },
-  ocean: { qx: 1, qz: 1, slot: 0 },
-  polar: { qx: 1, qz: 1, slot: 1 }
+  // 七大洲（7个）
+  asia:           { gx: -1, gy: -1 },
+  africa:         { gx:  0, gy: -1 },
+  europe:         { gx:  1, gy: -1 },
+  'north-america':{ gx: -1, gy:  0 },
+  'south-america':{ gx:  0, gy:  0 },
+  oceania:        { gx:  1, gy:  0 },
+  antarctica:     { gx:  2, gy:  0 },
+  // 四大洋（4个）
+  pacific:        { gx: -1, gy:  1 },
+  atlantic:       { gx:  0, gy:  1 },
+  indian:         { gx:  1, gy:  1 },
+  arctic:         { gx:  2, gy:  1 }
 }
 
 const CAM = {
-  overview: { pos: new THREE.Vector3(0, 50, 68), target: new THREE.Vector3(0, 0, 10) },
-  zone: { pos: new THREE.Vector3(0, 8.5, 15), target: new THREE.Vector3(0, 1.1, 0) },
+  overview: { pos: new THREE.Vector3(0, 94, 118), target: new THREE.Vector3(0, 0, 12) },
+  // 园区视角要能看全整个洲，洲最长边 22 单位
+  zone: { pos: new THREE.Vector3(0, 15, 29), target: new THREE.Vector3(0, 0.8, 0) },
   // 斜俯视、略拉远：方块动物整体入镜，不会被顶部标题或底部导览栏裁切
   focus: { pos: new THREE.Vector3(2.2, 2.6, 5.4), target: new THREE.Vector3(0, 0.3, 0) }
 }
 
+// 园区最长边：洲轮廓投影后的实际尺寸
+const ZONE_SIZE = 22
+const GRID_COLS = 4
+const GRID_ROWS = 3
+const GRID_SPACING_X = 28
+const GRID_SPACING_Z = 26
+const TOTAL_W = (GRID_COLS - 1) * GRID_SPACING_X
+const TOTAL_D = (GRID_ROWS - 1) * GRID_SPACING_Z
+
 const EASE = (t) => t * t * (3 - 2 * t)
+
+function hashSeed(text) {
+  let h = 7
+  for (let i = 0; i < text.length; i += 1) h = (h * 31 + text.charCodeAt(i)) % 100003
+  return h
+}
+
+/** 轮廓采样失败时的兜底摆位（网格）。 */
+function fallbackSpot(index, count) {
+  const cols = Math.min(Math.max(2, Math.ceil(Math.sqrt(count))), 4)
+  return {
+    x: ((index % cols) - (cols - 1) / 2) * 3.6,
+    z: (Math.floor(index / cols) - Math.ceil(count / cols) / 2 + 0.5) * 4
+  }
+}
 
 function skyTexture() {
   const c = document.createElement('canvas')
@@ -127,23 +158,34 @@ export class ZooScene {
 
   #buildZoo() {
     const P = this.palette
-    this.groundGroup = buildZooGround(P, 34)
+    const halfX = TOTAL_W / 2 + 16
+    const halfZ = TOTAL_D / 2 + 16
+    this.groundGroup = buildZooGround(P, halfX, halfZ)
     this.scene.add(this.groundGroup)
 
     for (const habitat of HABITATS) {
       const layout = ZOO_LAYOUT[habitat.id]
       if (!layout) continue
-      const zone = buildEnclosure(habitat, P, 15, 12)
-      zone.position.set(layout.qx * 13.5, 0, layout.qz * (layout.slot === 0 ? 11 : 26))
+      const zone = buildEnclosure(habitat, P, ZONE_SIZE)
+      const x = layout.gx * GRID_SPACING_X
+      const z = layout.gy * GRID_SPACING_Z
+      zone.position.set(x, 0, z)
       this.scene.add(zone)
-      const animals = []
+
+      // 动物落在洲轮廓内部：离边界留出余量，边缘留给地形，避免被山挡住
+      const poly = zone.userData.poly
       const count = habitat.animals.length
-      const cols = Math.ceil(count / 2)
+      const spots = poly
+        ? scatterInside(poly, count, { margin: 2.3, minEdge: 1.9, seed: hashSeed(habitat.id) })
+        : []
+
+      const animals = []
       habitat.animals.forEach((animal, index) => {
         const mesh = critter(animal.shape, animal.color, animal.id)
         mesh.scale.setScalar(0.92)
-        const lx = ((index % cols) - (cols - 1) / 2) * 3.8
-        const lz = (Math.floor(index / cols) - 0.5) * 4.4
+        const spot = spots[index] || fallbackSpot(index, count)
+        const lx = spot.x
+        const lz = spot.z
         mesh.position.set(lx, 0.16, lz)
         mesh.rotation.y = 0.35 + (index % 3) * 0.2
         mesh.traverse((o) => { o.userData.fromCreatureCache = true })
@@ -265,6 +307,11 @@ export class ZooScene {
 
   setReduced(value) { this.reduced = !!value }
 
+  /** canvas 从隐藏切到可见时重新测量尺寸。 */
+  refresh() {
+    this.#resize()
+  }
+
   setHour(hour) {
     this.hour = hour
     const night = hour < 5 || hour >= 19
@@ -337,6 +384,17 @@ export class ZooScene {
           selected: entry.id === this.focusedId
         })
       }
+      // 标签防重叠：屏幕上挨太近就往上错开
+      out.sort((a, b) => a.y - b.y)
+      for (let i = 1; i < out.length; i += 1) {
+        for (let j = 0; j < i; j += 1) {
+          const dx = Math.abs(out[i].x - out[j].x)
+          if (dx > 74) continue
+          const dy = out[i].y - out[j].y
+          if (Math.abs(dy) >= 21) continue
+          out[i].y = out[j].y + (dy >= 0 ? 21 : -21)
+        }
+      }
     }
     this.onLabels(out)
   }
@@ -348,6 +406,7 @@ export class ZooScene {
       const dt = Math.min(0.05, this.clock.getDelta())
       const t = this.clock.elapsedTime
       if (!this.reduced) {
+        for (const item of this.zones.values()) item.zone.userData.climateFx?.animate?.(t, dt)
         for (const entry of this.entries) {
           if (entry.mesh.visible) entry.mesh.userData.animate?.(t, entry.local.x)
         }

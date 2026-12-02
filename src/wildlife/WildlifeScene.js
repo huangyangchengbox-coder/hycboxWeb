@@ -3,6 +3,7 @@
  */
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { REGION_OUTLINES } from './regionShapes.js'
 import { HABITATS } from './habitats.js'
 import { MIGRATIONS, SPECIALS } from './features.js'
 import { bubbleField, clearCreatureCaches, critter, portraitAnimal } from './creatures.js'
@@ -32,25 +33,114 @@ function latLon(lat, lon, radius) {
   )
 }
 
+/** 用 canvas 手绘七大洲四大洋的简化轮廓。
+ * 投影是等距圆柱投影 (Equirectangular)，经度 0-360 对应 x=0-512，纬度 -90~90 对应 y=0-256。
+ * 这只是示意图，不是精确地图。
+ */
 function earthTexture() {
+  const W = 2048
+  const H = 1024
   const c = document.createElement('canvas')
-  c.width = 512
-  c.height = 256
+  c.width = W
+  c.height = H
   const ctx = c.getContext('2d')
-  ctx.fillStyle = '#1a5f8a'
-  ctx.fillRect(0, 0, 512, 256)
-  ctx.fillStyle = '#2f7a45'
-  const lands = [[80, 70, 50, 36], [150, 90, 70, 50], [230, 60, 40, 28], [300, 110, 80, 40], [390, 80, 46, 34], [120, 160, 60, 24]]
-  for (const [x, y, w, h] of lands) {
+
+  ctx.fillStyle = '#0a4070'
+  ctx.fillRect(0, 0, W, H)
+  const oceanGrad = ctx.createRadialGradient(W * 0.5, H * 0.45, 80, W * 0.5, H * 0.45, 1100)
+  oceanGrad.addColorStop(0, 'rgba(34, 88, 140, 0.32)')
+  oceanGrad.addColorStop(1, 'rgba(8, 44, 84, 0.62)')
+  ctx.fillStyle = oceanGrad
+  ctx.fillRect(0, 0, W, H)
+
+  const xy = (lon, lat) => [((lon + 180) / 360) * W, ((90 - lat) / 180) * H]
+
+  for (const outline of Object.values(REGION_OUTLINES)) {
+    if (!outline.sea) continue
+    const [cx, cy] = xy(outline.sea.cx, outline.sea.cy)
+    const rx = (outline.sea.rx / 360) * W
+    const ry = (outline.sea.ry / 180) * H
     ctx.beginPath()
-    ctx.ellipse(x, y, w, h, 0.2, 0, Math.PI * 2)
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(72, 150, 205, 0.32)'
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(150, 210, 245, 0.4)'
+    ctx.lineWidth = 2
+    ctx.stroke()
+  }
+
+  const landColors = {
+    asia: '#3d7a48',
+    africa: '#4a8a52',
+    europe: '#5d8f68',
+    'north-america': '#4a8058',
+    'south-america': '#3d9050',
+    oceania: '#7a9a5a',
+    antarctica: '#e8eff2'
+  }
+
+  for (const [id, outline] of Object.entries(REGION_OUTLINES)) {
+    if (outline.kind !== 'continent') continue
+    const shapes = [outline.points]
+    if (outline.islands) shapes.push(...outline.islands.map((i) => i.points))
+    for (const pts of shapes) {
+      ctx.beginPath()
+      pts.forEach(([lon, lat], index) => {
+        const [x, y] = xy(lon, lat)
+        if (index === 0) ctx.moveTo(x, y)
+        else ctx.lineTo(x, y)
+      })
+      ctx.closePath()
+      ctx.fillStyle = landColors[id] || '#3d7a48'
+      ctx.fill()
+      ctx.strokeStyle = id === 'antarctica' ? '#b9cdd6' : '#2a5a32'
+      ctx.lineWidth = 2
+      ctx.stroke()
+    }
+  }
+
+  ctx.fillStyle = 'rgba(232, 242, 250, 0.92)'
+  ctx.beginPath()
+  ctx.moveTo(0, 0)
+  ctx.lineTo(W, 0)
+  ctx.lineTo(W, 46)
+  ctx.lineTo(1600, 62)
+  ctx.lineTo(1024, 56)
+  ctx.lineTo(448, 62)
+  ctx.lineTo(0, 46)
+  ctx.closePath()
+  ctx.fill()
+
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  for (const outline of Object.values(REGION_OUTLINES)) {
+    const [x, y] = xy(outline.label[0], outline.label[1])
+    const isOcean = outline.kind === 'ocean'
+    ctx.font = isOcean
+      ? 'italic 600 26px "PingFang SC", "Microsoft YaHei", sans-serif'
+      : '700 30px "PingFang SC", "Microsoft YaHei", sans-serif'
+    ctx.lineWidth = 5
+    ctx.strokeStyle = 'rgba(6, 26, 44, 0.72)'
+    ctx.strokeText(outline.name, x, y)
+    ctx.fillStyle = isOcean ? '#bfe4ff' : '#f3f8ec'
+    ctx.fillText(outline.name, x, y)
+  }
+
+  ctx.fillStyle = 'rgba(255,255,255,0.045)'
+  for (let i = 0; i < 260; i += 1) {
+    const x = Math.random() * W
+    const y = Math.random() * (H * 0.86) + H * 0.05
+    const r = Math.random() * 70 + 10
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
     ctx.fill()
   }
-  ctx.fillStyle = 'rgba(255,255,255,0.85)'
-  ctx.fillRect(0, 0, 512, 18)
-  ctx.fillRect(0, 238, 512, 18)
+
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
+  // 贴图本身已经是完整的 360° 经纬度地图，不能再 repeat：
+  // 重复会把洲名和陆地压成两遍，并与按真实经纬度放置的光球错位。
+  tex.anisotropy = 8
   return tex
 }
 
@@ -147,7 +237,7 @@ export class WildlifeScene {
     this.renderer.setClearColor(0x07140f, 1)
     this.selectedId = null
     this.onSelect?.(null)
-    this.#fly(new THREE.Vector3(0, 1.1, 6.2), new THREE.Vector3(0, 0, 0), instant)
+    this.#fly(new THREE.Vector3(0.5, 1.35, 7.4), new THREE.Vector3(0.5, -0.2, 0), instant)
   }
 
   showHabitat(id, instant = false) {
@@ -414,20 +504,26 @@ export class WildlifeScene {
     this.earth = new THREE.Group()
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(2, 48, 32),
-      new THREE.MeshStandardMaterial({ map: earthTexture(), roughness: 0.85 })
+      new THREE.MeshStandardMaterial({ map: earthTexture(), roughness: 0.88, metalness: 0 })
     )
     const cloud = new THREE.Mesh(
       new THREE.SphereGeometry(2.04, 32, 24),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.10, depthWrite: false })
     )
     this.clouds = cloud
     this.earth.add(mesh, cloud)
     for (const habitat of HABITATS) {
+      const isContinent = habitat.kind === 'continent'
+      const pinColor = isContinent ? 0xfff4c0 : 0x80d0ff
+      const pinSize = isContinent ? 0.075 : 0.06
       const pin = new THREE.Mesh(
-        new THREE.SphereGeometry(0.06, 10, 8),
-        new THREE.MeshBasicMaterial({ color: 0xf0d7a2 })
+        new THREE.SphereGeometry(pinSize, 12, 10),
+        new THREE.MeshBasicMaterial({ color: pinColor })
       )
-      pin.position.copy(latLon(habitat.lat, habitat.lon, 2.08))
+      // 四大洋的光球落在真实海域位置，七大洲用区域中心
+      const outline = REGION_OUTLINES[habitat.id]
+      const anchor = outline?.pin || [habitat.lon, habitat.lat]
+      pin.position.copy(latLon(anchor[1], anchor[0], 2.08))
       pin.userData = { id: habitat.id, kind: 'habitat' }
       this.earth.add(pin)
       this.bodies.push({ id: habitat.id, kind: 'habitat', anchor: pin, hit: pin, meta: habitat })
@@ -446,7 +542,7 @@ export class WildlifeScene {
       )
       ground.rotation.x = -Math.PI / 2
       group.add(ground)
-      if (habitat.id === 'ocean') {
+      if (habitat.kind === 'ocean') {
         const bubbles = bubbleField()
         group.add(bubbles)
         group.userData.bubbles = bubbles

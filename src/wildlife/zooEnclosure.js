@@ -1,9 +1,10 @@
 /**
  * 动物园场景的低多边形积木。
- * 参考 animal_zoo_argon.html：草地底座 + 十字石板路 + 四个分区 + 木质围栏，
- * 这里扩展到 8 个生态区，动物世界和大陆上的代表动物共用同一套造型语言。
+ * 园区地面直接用七大洲四大洋的真实轮廓（regionShapes.js），
+ * 地形道具由该区域的「地形特征」描述自动生成，围栏沿洲边缘摆放。
  */
 import * as THREE from 'three'
+import { REGION_OUTLINES, outlineToLocal, scatterInside } from './regionShapes.js'
 
 const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({
   color,
@@ -35,17 +36,24 @@ export function createZooPalette() {
     reed: mat(0x8bc34a),
     white: mat(0xfff8f0),
     dark: mat(0x222222),
+    reef: mat(0xff8a65),
+    current: mat(0x4fc3f7, { transparent: true, opacity: 0.62 }),
     zone: {}
   }
   const zoneColors = {
-    ocean: 0x8ec7d8,
-    savanna: 0xd4b44a,
-    rainforest: 0x2f8f4e,
-    polar: 0xdbeaf2,
-    forest: 0x4f8a42,
-    desert: 0xe0bb75,
-    wetland: 0x6fae7a,
-    mountain: 0x9aa8b2
+    // 七大洲
+    asia:         0x3a6b4a,
+    africa:       0xd4b44a,
+    europe:       0x6b8a78,
+    'north-america': 0x8a9a58,
+    'south-america': 0x2f8f4e,
+    oceania:      0xb8a058,
+    antarctica:   0xdbeaf2,
+    // 四大洋
+    pacific:      0x8ec7d8,
+    atlantic:     0x6da0c0,
+    indian:       0x5a8db0,
+    arctic:       0xb9dce9
   }
   for (const [id, color] of Object.entries(zoneColors)) P.zone[id] = mat(color)
   return P
@@ -190,18 +198,18 @@ export function buildSign(group, habitat, P) {
 }
 
 /** 底座与十字石板路。 */
-export function buildZooGround(P, half = 34) {
+export function buildZooGround(P, halfX = 34, halfZ = 34) {
   const group = new THREE.Group()
-  const base = zooBox(half * 2, 1, half * 2, P.grass, 0, -0.5, 0)
+  const base = zooBox(halfX * 2, 1, halfZ * 2, P.grass, 0, -0.5, 0)
   base.castShadow = false
   group.add(base)
-  group.add(zooBox(6, 0.14, half * 2, P.path, 0, 0.07, 0))
-  group.add(zooBox(half * 2, 0.14, 6, P.path, 0, 0.07, 0))
+  group.add(zooBox(6, 0.14, halfZ * 2, P.path, 0, 0.07, 0))
+  group.add(zooBox(halfX * 2, 0.14, 6, P.path, 0, 0.07, 0))
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       for (let i = 0; i < 3; i += 1) {
-        const x = sx * (5 + i * 10)
-        const z = sz * (half - 2)
+        const x = sx * (halfX - 4 - i * 9)
+        const z = sz * (halfZ - 3)
         pine(group, P, x, z, 2.6 + i * 0.35)
       }
     }
@@ -209,100 +217,433 @@ export function buildZooGround(P, half = 34) {
   return group
 }
 
-/** 一个生态园区：地面、围栏、牌子、主题道具。 */
-export function buildEnclosure(habitat, P, w = 15, d = 13) {
-  const group = new THREE.Group()
-  const patch = zooBox(w, 0.2, d, P.zone[habitat.id], 0, 0.1, 0)
-  patch.castShadow = false
-  group.add(patch)
-  buildFence(group, P, w, d, 'front')
+/* ============================================================
+ * 气候与地形标注：让园区里直接看得到地理知识
+ * ========================================================== */
 
+const CLIMATE_META = {
+  polar: { label: '极地寒冷', accent: '#4a90b8', particle: 0xffffff },
+  arid: { label: '干旱少雨', accent: '#b8862c', particle: 0xe8c98a },
+  humid: { label: '湿热多雨', accent: '#2e8b57', particle: 0x9fd8ff },
+  rainy: { label: '湿润多雨', accent: '#3a86b8', particle: 0x9fd8ff },
+  marine: { label: '温和湿润', accent: '#3a9bb5', particle: 0xbfe4ff },
+  temperate: { label: '四季分明', accent: '#6b8a4a', particle: 0xdcecc8 }
+}
+
+/** 以该区域第一条（最重要的）气候描述判定视觉风格。 */
+function climateKind(habitat) {
+  const text = String((habitat.climate || [])[0] || '')
+  if (/极地|酷寒|冰原|严寒/.test(text)) return 'polar'
+  if (/沙漠|干旱|干燥/.test(text)) return 'arid'
+  if (/热带雨林|高温多雨|湿热/.test(text)) return 'humid'
+  if (/季风|多雨|台风|飓风|气旋|湿润/.test(text)) return 'rainy'
+  if (/海洋|温和/.test(text)) return 'marine'
+  return 'temperate'
+}
+
+/** 长描述截成适合立在地形旁的短牌文字。 */
+function shortLabel(text, max = 7) {
+  const head = String(text || '').split(/[（(，,。]/)[0].trim()
+  return head.length > max ? `${head.slice(0, max)}…` : head
+}
+
+/** 找到该地形类别对应的原始描述，作为标牌文字。 */
+function terrainLabel(habitat, kind) {
+  const rule = TERRAIN_RULES.find((item) => item.kind === kind)
+  const text = (habitat.terrain || []).find((item) => rule?.test.test(item))
+  return shortLabel(text || kind, 7)
+}
+
+/** 立一块始终朝向镜头的木牌。 */
+function labelSprite(text, accent = '#8a6a3a', width = 2.8, height = 0.86) {
+  const c = document.createElement('canvas')
+  c.width = 320
+  c.height = 96
+  const ctx = c.getContext('2d')
+  ctx.fillStyle = 'rgba(255, 251, 240, 0.95)'
+  ctx.fillRect(0, 0, c.width, c.height)
+  ctx.fillStyle = accent
+  ctx.fillRect(0, 0, 10, c.height)
+  ctx.strokeStyle = 'rgba(90, 70, 40, 0.38)'
+  ctx.lineWidth = 3
+  ctx.strokeRect(2, 2, c.width - 4, c.height - 4)
+  ctx.font = 'bold 42px "Microsoft YaHei", sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = '#2d3b40'
+  ctx.fillText(text, c.width / 2 + 5, c.height / 2 + 2, c.width - 28)
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tex, transparent: true, depthWrite: false
+  }))
+  sprite.scale.set(width, height, 1)
+  return sprite
+}
+
+/** 气候粒子：雪、沙尘、雨、海雾，按区域轮廓范围飘落。 */
+function climateParticles(poly, kind) {
+  const meta = CLIMATE_META[kind]
+  const xs = poly.map((p) => p[0])
+  const zs = poly.map((p) => p[1])
+  const minX = Math.min(...xs), maxX = Math.max(...xs)
+  const minZ = Math.min(...zs), maxZ = Math.max(...zs)
+  const count = 96
+  const positions = new Float32Array(count * 3)
+  const phases = new Float32Array(count)
+  for (let i = 0; i < count; i += 1) {
+    positions[i * 3] = minX + Math.random() * (maxX - minX)
+    positions[i * 3 + 1] = Math.random() * 5.5
+    positions[i * 3 + 2] = minZ + Math.random() * (maxZ - minZ)
+    phases[i] = Math.random()
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  const points = new THREE.Points(geo, new THREE.PointsMaterial({
+    color: meta.particle,
+    size: kind === 'arid' ? 0.09 : 0.13,
+    transparent: true,
+    opacity: kind === 'arid' ? 0.42 : 0.52,
+    depthWrite: false
+  }))
+  const fall = kind === 'polar' ? 0.45
+    : kind === 'arid' ? 0.1
+      : kind === 'humid' || kind === 'rainy' ? 2.4 : 0.2
+  const drift = kind === 'arid' ? 1.1 : 0.25
+  const animate = (t, dt) => {
+    const arr = geo.attributes.position.array
+    for (let i = 0; i < count; i += 1) {
+      arr[i * 3 + 1] -= fall * dt
+      arr[i * 3] += drift * dt * (phases[i] > 0.5 ? 1 : -1)
+      if (arr[i * 3 + 1] < 0) arr[i * 3 + 1] = 5.5
+      if (arr[i * 3] < minX) arr[i * 3] = maxX
+      else if (arr[i * 3] > maxX) arr[i * 3] = minX
+    }
+    geo.attributes.position.needsUpdate = true
+  }
+  return { points, animate }
+}
+
+/* ============================================================
+ * 地形分类：把「地形特征」描述翻译成可搭建的地形块
+ * ========================================================== */
+
+const TERRAIN_RULES = [
+  { kind: 'peak', test: /山脉|山|屋脊|高原|峰|岭/ },
+  { kind: 'dune', test: /沙漠|荒漠|戈壁|沙/ },
+  { kind: 'jungle', test: /雨林|丛林|热带/ },
+  { kind: 'taiga', test: /森林|泰加|针叶|林区/ },
+  { kind: 'plain', test: /平原|草原|稀树|莽原|草/ },
+  { kind: 'icefield', test: /冰盖|冰原|冰川|极地|冰雪|海冰/ },
+  { kind: 'basin', test: /盆地|湖|河谷|三角洲|湾|湿地|沼/ },
+  { kind: 'seafloor', test: /海沟|海隆|海岭|海台|海山|海底|洋中脊|海盆|洋盆/ },
+  { kind: 'islands', test: /群岛|岛|半岛|礁/ },
+  { kind: 'canyon', test: /瀑布|峡谷|裂谷/ },
+  { kind: 'current', test: /洋流|海流/ }
+]
+
+/** 依据地形描述，算出这块园区该搭哪些地形。 */
+export function terrainPlan(habitat) {
+  // 「白令海」「罗斯海」这类描述没有陆地关键词，
+  // 不能落到 plain（会长出热带稀树草原的金合欢）。
+  const polar = habitat.id === 'arctic' || /南极|北极|极地/.test(habitat.name || '')
+  const fallbackFor = (text) => {
+    if (habitat.kind === 'ocean' || /海|洋/.test(text)) return polar ? 'icefield' : 'seafloor'
+    return 'plain'
+  }
+  const plan = []
+  for (const text of habitat.terrain || []) {
+    const hit = TERRAIN_RULES.filter((rule) => rule.test.test(text)).map((rule) => rule.kind)
+    if (hit.length) plan.push(...hit)
+    else plan.push(fallbackFor(text))
+  }
+  // 去重但保持数量感
+  const seen = new Set()
+  const kinds = []
+  for (const kind of plan) {
+    if (seen.has(kind)) continue
+    seen.add(kind)
+    kinds.push(kind)
+  }
+  return kinds.length ? kinds : ['plain']
+}
+
+/** 单个地形块。 */
+function terrainPiece(group, P, kind, x, z, scale = 1) {
+  if (kind === 'peak') {
+    const height = 2.8 * scale
+    const peak = new THREE.Mesh(new THREE.ConeGeometry(1.7 * scale, height, 5), P.rockDark)
+    peak.position.set(x, height / 2, z)
+    peak.castShadow = true
+    peak.receiveShadow = true
+    group.add(peak)
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.68 * scale, height * 0.38, 5), P.snow)
+    cap.position.set(x, height * 0.79, z)
+    group.add(cap)
+    const spur = new THREE.Mesh(new THREE.ConeGeometry(1.0 * scale, height * 0.55, 5), P.rock)
+    spur.position.set(x + 1.9 * scale, height * 0.27, z + 0.8 * scale)
+    spur.castShadow = true
+    group.add(spur)
+  } else if (kind === 'dune') {
+    for (let i = 0; i < 3; i += 1) {
+      const dune = new THREE.Mesh(new THREE.SphereGeometry(1.9 * scale, 7, 4), P.sand)
+      dune.position.set(x + i * 1.9 * scale - 1.9 * scale, 0.12, z + (i % 2) * 1.5)
+      dune.scale.set(1.35, 0.17, 0.72)
+      dune.receiveShadow = true
+      group.add(dune)
+    }
+  } else if (kind === 'jungle') {
+    palm(group, P, x, z, 4.4 * scale)
+    palm(group, P, x + 2.2 * scale, z + 1.1 * scale, 3.6 * scale)
+    for (let i = 0; i < 3; i += 1) {
+      const bush = new THREE.Mesh(new THREE.SphereGeometry(0.72 * scale, 6, 4), P.leavesLight)
+      bush.position.set(x - 1.6 * scale + i * 1.7 * scale, 0.42 * scale, z + 1.9 * scale)
+      bush.scale.y = 0.62
+      bush.castShadow = true
+      group.add(bush)
+    }
+  } else if (kind === 'taiga') {
+    pine(group, P, x, z, 4.2 * scale)
+    pine(group, P, x + 1.9 * scale, z + 0.9 * scale, 3.4 * scale)
+    pine(group, P, x - 1.7 * scale, z + 1.3 * scale, 3.0 * scale)
+  } else if (kind === 'plain') {
+    acacia(group, P, x, z)
+    for (let i = 0; i < 6; i += 1) {
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.26 * scale, 0.85 * scale, 4), P.sand)
+      tuft.position.set(x - 2.4 * scale + (i % 3) * 1.6 * scale, 0.42 * scale, z - 1.4 * scale + Math.floor(i / 3) * 2.2 * scale)
+      group.add(tuft)
+    }
+  } else if (kind === 'icefield') {
+    const berg = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5 * scale, 0), P.snow)
+    berg.position.set(x, 1.15 * scale, z)
+    berg.rotation.set(0.3, x, 0.15)
+    berg.scale.set(1, 1.25, 0.9)
+    berg.castShadow = true
+    group.add(berg)
+    for (let i = 0; i < 3; i += 1) {
+      const mound = new THREE.Mesh(new THREE.SphereGeometry(1.05 * scale, 6, 4), P.snow)
+      mound.position.set(x - 2.2 * scale + i * 2.2 * scale, 0.22 * scale, z + 1.7 * scale)
+      mound.scale.y = 0.34
+      mound.receiveShadow = true
+      group.add(mound)
+    }
+  } else if (kind === 'basin') {
+    const lake = new THREE.Mesh(new THREE.CylinderGeometry(2.3 * scale, 2.3 * scale, 0.12, 14), P.water)
+    lake.position.set(x, 0.24, z)
+    lake.receiveShadow = true
+    group.add(lake)
+    for (let i = 0; i < 6; i += 1) {
+      const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.4 + (i % 3) * 0.4, 5), P.reed)
+      reed.position.set(x - 2 * scale + (i % 3) * 1.7 * scale, 0.7 * scale, z + 1.9 * scale + Math.floor(i / 3) * 1.2 * scale)
+      group.add(reed)
+    }
+  } else if (kind === 'seafloor') {
+    const ridge = new THREE.Mesh(new THREE.ConeGeometry(2.3 * scale, 1.9 * scale, 5), P.rockDark)
+    ridge.position.set(x, 0.7 * scale, z)
+    ridge.castShadow = true
+    group.add(ridge)
+    const trench = new THREE.Mesh(new THREE.CylinderGeometry(1.1 * scale, 1.5 * scale, 0.6, 10), P.deepWater)
+    trench.position.set(x + 3.4 * scale, 0.18 * scale, z + 1.4 * scale)
+    group.add(trench)
+  } else if (kind === 'islands') {
+    for (let i = 0; i < 3; i += 1) {
+      const isle = new THREE.Mesh(new THREE.CylinderGeometry(1.0 * scale, 1.25 * scale, 0.5, 8), P.sand)
+      isle.position.set(x + i * 2.3 * scale - 2.3 * scale, 0.22 * scale, z + (i % 2) * 1.6 * scale)
+      isle.castShadow = true
+      group.add(isle)
+      rock(group, P, x + i * 2.3 * scale - 2.3 * scale, z + (i % 2) * 1.6 * scale, 0.6 * scale)
+    }
+  } else if (kind === 'canyon') {
+    const gap = new THREE.Mesh(new THREE.BoxGeometry(4.2 * scale, 0.5, 1.5 * scale), P.rockDark)
+    gap.position.set(x, 0.16, z)
+    group.add(gap)
+    for (const side of [-1, 1]) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(4.4 * scale, 1.5 * scale, 1.0 * scale), P.rock)
+      wall.position.set(x, 0.72 * scale, z + side * 1.3 * scale)
+      wall.castShadow = true
+      group.add(wall)
+    }
+  } else if (kind === 'current') {
+    for (let i = 0; i < 3; i += 1) {
+      const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.52 * scale, 1.5 * scale, 4), P.current)
+      arrow.rotation.z = -Math.PI / 2
+      arrow.position.set(x + i * 2.1 * scale - 2.1 * scale, 0.34 * scale, z)
+      group.add(arrow)
+    }
+  }
+}
+
+/* ============================================================
+ * 园区：轮廓地面 + 轮廓围栏 + 自动地形
+ * ========================================================== */
+
+/** 沿轮廓边缘围栏：在每条边上放立柱与横杆。 */
+function fenceAlongOutline(group, P, poly) {
+  for (let i = 0; i < poly.length; i += 1) {
+    const [x1, z1] = poly[i]
+    const [x2, z2] = poly[(i + 1) % poly.length]
+    const len = Math.hypot(x2 - x1, z2 - z1)
+    if (len < 0.8) continue
+    group.add(zooBox(0.24, 1.05, 0.24, P.wood, x1, 0.53, z1))
+    const angle = -Math.atan2(z2 - z1, x2 - x1)
+    for (const y of [0.42, 0.82]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.12, 0.12), P.woodLight)
+      rail.position.set((x1 + x2) / 2, y, (z1 + z2) / 2)
+      rail.rotation.y = angle
+      rail.castShadow = true
+      group.add(rail)
+    }
+  }
+}
+
+/** 用轮廓点生成水平地面。 */
+function shapeGround(poly, material) {
+  const shape = new THREE.Shape()
+  poly.forEach(([x, z], index) => {
+    if (index === 0) shape.moveTo(x, -z)
+    else shape.lineTo(x, -z)
+  })
+  shape.closePath()
+  const geo = new THREE.ShapeGeometry(shape)
+  geo.rotateX(-Math.PI / 2)
+  const mesh = new THREE.Mesh(geo, material)
+  mesh.position.y = 0.12
+  mesh.receiveShadow = true
+  return mesh
+}
+
+/**
+ * 一个地理区域园区：轮廓地面 + 轮廓围栏 + 牌子 + 自动地形。
+ * 返回的 group 上带 userData.poly（局部坐标多边形），供动物摆位使用。
+ */
+export function buildEnclosure(habitat, P, size = 20) {
+  const group = new THREE.Group()
+  const outline = REGION_OUTLINES[habitat.id]
+  const isOcean = habitat.kind === 'ocean'
+
+  if (!outline) {
+    // 没有轮廓数据时退回矩形园区
+    const patch = zooBox(size * 0.9, 0.2, size * 0.7, P.zone[habitat.id], 0, 0.1, 0)
+    patch.castShadow = false
+    group.add(patch)
+    buildFence(group, P, size * 0.9, size * 0.7, 'front')
+    group.userData.poly = null
+    return group
+  }
+
+  const { poly, width, depth } = outlineToLocal(outline.points, size)
+  const radius = Math.max(width, depth) / 2
+  group.userData.poly = poly
+  group.userData.width = width
+  group.userData.depth = depth
+  group.userData.radius = radius
+
+  // 底座垫在轮廓下方并略微外扩，让洲的形状边界一眼可辨
+  const basePoly = poly.map(([x, z]) => [x * 1.06, z * 1.06])
+  const base = new THREE.Mesh(
+    new THREE.ShapeGeometry(makeShape(basePoly)),
+    P.rockDark
+  )
+  base.geometry.rotateX(-Math.PI / 2)
+  base.position.y = -0.06
+  base.receiveShadow = true
+  group.add(base)
+
+  group.add(shapeGround(poly, P.zone[habitat.id] || P.grass))
+
+  // 海洋区域加一层水面
+  if (isOcean) {
+    const sea = new THREE.Mesh(
+      new THREE.ShapeGeometry(makeShape(poly)),
+      P.water
+    )
+    sea.geometry.rotateX(-Math.PI / 2)
+    sea.position.y = 0.2
+    sea.receiveShadow = true
+    group.add(sea)
+    const deep = new THREE.Mesh(new THREE.SphereGeometry(1.6, 8, 5), P.deepWater)
+    deep.scale.set(1.5, 0.12, 1.2)
+    deep.position.y = 0.3
+    group.add(deep)
+  }
+
+  fenceAlongOutline(group, P, poly)
+
+  // 牌子放在轮廓上方（北侧）
+  const signZ = -Math.max(depth / 2 + 1.1, 2)
   const sign = new THREE.Group()
-  sign.position.set(0, 0, -d / 2 - 0.25)
+  sign.position.set(0, 0, signZ)
   buildSign(sign, habitat, P)
   group.add(sign)
 
-  const id = habitat.id
-  if (id === 'ocean') {
-    group.add(zooBox(w - 3.4, 0.22, d - 3.4, P.deepWater, 0, 0.24, 0))
-    group.add(zooBox(w - 5, 0.1, d - 5, P.water, 0, 0.36, 0))
-    rock(group, P, -6.2, -4.8, 1.1)
-    rock(group, P, 6.2, 4.8, 0.9)
-    for (let i = 0; i < 5; i += 1) {
-      const weed = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.3 + (i % 2) * 0.5, 5), P.leaves)
-      weed.position.set(-3 + i * 1.5, 0.9, 5.1)
-      group.add(weed)
-    }
-  } else if (id === 'savanna') {
-    acacia(group, P, -6.2, -4.9)
-    acacia(group, P, 6.2, 4.9)
-    rock(group, P, 6.3, -4.9, 0.8)
-    for (let i = 0; i < 10; i += 1) {
-      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 4), P.sand)
-      tuft.position.set(-6 + (i % 5) * 2.8, 0.45, -5 + Math.floor(i / 5) * 10)
-      group.add(tuft)
-    }
-  } else if (id === 'rainforest') {
-    palm(group, P, -6.3, -4.9, 4.2)
-    palm(group, P, 6.2, -4.9, 3.8)
-    palm(group, P, -6.2, 4.9, 3.4)
-    pine(group, P, 6.2, 4.9, 2.8)
-    for (let i = 0; i < 8; i += 1) {
-      const bush = new THREE.Mesh(new THREE.SphereGeometry(0.6, 6, 4), P.leavesLight)
-      bush.position.set(-5 + (i % 4) * 3.2, 0.5, -5 + Math.floor(i / 4) * 10)
-      bush.scale.y = 0.6
-      group.add(bush)
-    }
-  } else if (id === 'polar') {
-    group.add(zooBox(w - 3, 0.18, 3.4, P.ice, 0, 0.3, 4.4))
-    rock(group, P, -6.2, -4.8, 1.2, true)
-    rock(group, P, 6.2, -4.8, 0.9, true)
-    for (let i = 0; i < 4; i += 1) {
-      const mound = new THREE.Mesh(new THREE.SphereGeometry(0.8, 6, 4), P.snow)
-      mound.position.set(-4 + i * 2.7, 0.24, -4.4)
-      mound.scale.y = 0.35
-      group.add(mound)
-    }
-  } else if (id === 'forest') {
-    pine(group, P, -6.3, -4.9, 4)
-    pine(group, P, 6.2, -4.9, 3.6)
-    pine(group, P, -6.2, 4.9, 3.2)
-    rock(group, P, 6.2, 4.9, 1)
-  } else if (id === 'desert') {
-    cactus(group, P, -6.3, -4.9, 2.2)
-    cactus(group, P, 6.2, -4.9, 1.7)
-    rock(group, P, 6.2, 4.9, 1.1)
-    for (let i = 0; i < 3; i += 1) {
-      const dune = new THREE.Mesh(new THREE.SphereGeometry(2.2, 7, 4), P.sand)
-      dune.position.set(-4 + i * 4.2, 0.05, 4.8)
-      dune.scale.set(1.3, 0.16, 0.7)
-      group.add(dune)
-    }
-  } else if (id === 'wetland') {
-    group.add(zooBox(w - 4, 0.16, d - 4, P.water, 0, 0.3, 0))
-    for (let i = 0; i < 12; i += 1) {
-      const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.2 + (i % 3) * 0.3, 5), P.reed)
-      reed.position.set(-5.6 + (i % 6) * 2.1, 0.8, 4.8 - Math.floor(i / 6) * 9.6)
-      group.add(reed)
-    }
-    for (let i = 0; i < 4; i += 1) {
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.06, 8), P.leavesLight)
-      pad.position.set(-3.4 + i * 2.2, 0.42, -5 + (i % 2) * 10)
-      group.add(pad)
-    }
-  } else if (id === 'mountain') {
-    rock(group, P, -6.2, -4.8, 1.8)
-    rock(group, P, 6.2, -4.8, 1.5)
-    rock(group, P, 6.2, 4.8, 1.2)
-    for (let i = 0; i < 3; i += 1) {
-      const peak = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.8, 5), P.rockDark)
-      peak.position.set(-3.8 + i * 3.8, 1.5, -5)
-      peak.castShadow = true
-      group.add(peak)
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.1, 5), P.snow)
-      cap.position.set(-3.8 + i * 3.8, 2.6, -5)
-      group.add(cap)
-    }
+  // 气候牌 + 气候粒子：不用打开右侧面板也能看出这片园区的气候
+  const climate = climateKind(habitat)
+  const climateMeta = CLIMATE_META[climate]
+  const climateText = habitat.kind === 'ocean'
+    ? `气候 · ${climateMeta.label}`
+    : `气候 · ${shortLabel((habitat.climate || [])[0] || climateMeta.label, 8)}`
+  const banner = labelSprite(climateText, climateMeta.accent, 3.6, 1.06)
+  banner.position.set(0, 2.86, signZ - 0.1)
+  group.add(banner)
+
+  // ---- 自动地形：贴着洲的外圈摆，把中心留给动物 ----
+  const kinds = terrainPlan(habitat)
+  const spots = scatterInside(poly, kinds.length * 2, {
+    margin: 2.4,
+    minEdge: 0.4,
+    maxEdge: 3.4,
+    seed: hashSeed(habitat.id)
+  })
+  kinds.forEach((kind, index) => {
+    const spot = spots[index % Math.max(spots.length, 1)]
+    if (!spot) return
+    terrainPiece(group, P, kind, spot.x, spot.z, isOcean ? 0.9 : 1)
+    // 每种地形立一块名牌（雨林/泰加林较高，牌子相应抬高）
+    const tag = labelSprite(terrainLabel(habitat, kind), habitat.color, 2.5, 0.76)
+    tag.position.set(spot.x, kind === 'jungle' || kind === 'taiga' ? 5.2 : 3.9, spot.z)
+    group.add(tag)
+    // 每种地形再补一块，形成地貌群
+    const extra = spots[(index + kinds.length) % Math.max(spots.length, 1)]
+    if (extra && extra !== spot) terrainPiece(group, P, kind, extra.x, extra.z, 0.8)
+  })
+
+  const fx = climateParticles(poly, climate)
+  if (fx) {
+    group.add(fx.points)
+    group.userData.climateFx = fx
   }
+
+  // 海洋补珊瑚
+  if (isOcean) {
+    const reefSpots = scatterInside(poly, 4, {
+      margin: 2.2,
+      minEdge: 1.2,
+      maxEdge: 4.5,
+      seed: hashSeed(habitat.id) + 7
+    })
+    reefSpots.slice(0, 3).forEach((spot) => {
+      const coral = new THREE.Mesh(new THREE.IcosahedronGeometry(0.75, 0), P.reef)
+      coral.position.set(spot.x, 0.55, spot.z)
+      coral.castShadow = true
+      group.add(coral)
+    })
+  }
+
   return group
+}
+
+function makeShape(poly) {
+  const shape = new THREE.Shape()
+  poly.forEach(([x, z], index) => {
+    if (index === 0) shape.moveTo(x, -z)
+    else shape.lineTo(x, -z)
+  })
+  shape.closePath()
+  return shape
+}
+
+function hashSeed(text) {
+  let h = 7
+  for (let i = 0; i < text.length; i += 1) h = (h * 31 + text.charCodeAt(i)) % 100003
+  return h
 }

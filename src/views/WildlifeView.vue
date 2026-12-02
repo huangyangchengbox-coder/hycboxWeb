@@ -4,7 +4,7 @@
     <canvas ref="zooCanvasRef" class="wild-canvas" v-show="zooMode"></canvas>
     <WorldMenu>
       <button v-if="zooMode" type="button" class="wm-link ghost" @click="showZooOverview">全景鸟瞰</button>
-      <button v-else type="button" class="wm-link ghost" @click="openSection('world')">返回地球</button>
+      <button v-else type="button" class="wm-link ghost" @click="openSection('world')">{{ section === 'world' ? '重置地球' : '返回地球' }}</button>
       <button type="button" class="wm-link ghost" @click="toggleRoam">{{ freeRoam ? '退出漫游' : '自由漫游' }}</button>
       <button type="button" class="wm-link ghost" @click="toggleMotion">{{ reduced ? '恢复动效' : '减少动效' }}</button>
     </WorldMenu>
@@ -16,7 +16,7 @@
       </div>
       <p>{{ subtitle }}</p>
       <div class="stats">
-        <span>{{ habitats.length }} 个生态区</span>
+        <span>{{ habitats.length }} 个地理区域</span>
         <span>{{ animals.length }} 个物种</span>
         <span>示意图，非摄影</span>
       </div>
@@ -27,8 +27,33 @@
     </select>
 
     <nav class="wild-nav">
+      <div class="nav-group-label">🌍 七大洲</div>
       <button
-        v-for="item in sections"
+        v-for="item in continents"
+        :key="item.id"
+        type="button"
+        class="nav-item"
+        :class="{ active: section === 'habitats' && view === item.id }"
+        @click="openHabitat(item.id)"
+      >
+        <span class="nav-en">{{ item.en }}</span>
+        <span class="nav-zh">{{ item.emoji }} {{ item.name }}</span>
+      </button>
+      <div class="nav-group-label">🌊 四大洋</div>
+      <button
+        v-for="item in oceans"
+        :key="item.id"
+        type="button"
+        class="nav-item"
+        :class="{ active: section === 'habitats' && view === item.id }"
+        @click="openHabitat(item.id)"
+      >
+        <span class="nav-en">{{ item.en }}</span>
+        <span class="nav-zh">{{ item.emoji }} {{ item.name }}</span>
+      </button>
+      <div class="nav-group-label">🧭 探索</div>
+      <button
+        v-for="item in exploreSections"
         :key="item.id"
         type="button"
         class="nav-item"
@@ -40,7 +65,7 @@
       </button>
     </nav>
 
-    <nav v-if="zooMode" class="zoo-nav">
+    <nav v-if="zooMode || section === 'world'" class="zoo-nav">
       <button
         type="button"
         class="zoo-nav-btn"
@@ -264,17 +289,60 @@
         <p>{{ panel.summary }}</p>
         <dl>
           <dt>分类</dt><dd>{{ categoryName(panel.category) }}</dd>
-          <dt>栖息地</dt><dd>{{ panel.habitatName }} · {{ panel.sub }}</dd>
+          <dt>所在区域</dt><dd>{{ panel.habitatName }}</dd>
           <dt>分布</dt><dd>{{ panel.range }}</dd>
           <dt>食性</dt><dd>{{ dietName(panel.diet) }} · {{ panel.activity }}</dd>
           <dt>体型</dt><dd>{{ panel.size }}</dd>
           <dt>寿命</dt><dd>{{ panel.lifespan }}</dd>
           <dt>保护</dt><dd>{{ panel.status }}</dd>
           <dt>来源</dt><dd>{{ panel.source }}。{{ panel.fact }}</dd>
-          <dt>图片</dt><dd>{{ panel.credit }}</dd>
         </dl>
         <p class="warn">{{ zooMode ? '园区里这一只是低多边形示意，不是照片，也不是精确解剖。' : '台上这一只是单品示意，不是照片。栖息地里仍是轻量模型。' }}</p>
-        <button type="button" class="solid" @click="backToHabitat">{{ zooMode ? '回到园区' : '回到栖息地' }}</button>
+        <button type="button" class="solid" @click="backToHabitat">{{ zooMode ? '回到区域' : '回到区域' }}</button>
+      </template>
+      <template v-else-if="panel.type === 'habitat'">
+        <div class="continent-header">
+          <span class="continent-emoji" aria-hidden="true">{{ panel.emoji || '🌍' }}</span>
+          <div class="continent-badge" :class="panel.kind">{{ panel.kind === 'ocean' ? '四大洋' : '七大洲' }}</div>
+        </div>
+        <div class="en">{{ panel.en }}</div>
+        <h2>{{ panel.name }}</h2>
+        <p class="region-summary">{{ panel.summary }}</p>
+
+        <!-- 地形特征 -->
+        <div v-if="panel.terrain && panel.terrain.length" class="geo-section">
+          <div class="geo-title">🏔️ 地形特征</div>
+          <ul class="geo-list">
+            <li v-for="(item, idx) in panel.terrain" :key="idx">{{ item }}</li>
+          </ul>
+        </div>
+
+        <!-- 气候类型 -->
+        <div v-if="panel.climate && panel.climate.length" class="geo-section">
+          <div class="geo-title">🌡️ 气候类型</div>
+          <ul class="geo-list">
+            <li v-for="(item, idx) in panel.climate" :key="idx">{{ item }}</li>
+          </ul>
+        </div>
+
+        <!-- 代表动物预览 -->
+        <div class="geo-section">
+          <div class="geo-title">🐾 代表动物</div>
+          <div class="animal-preview-grid">
+            <button
+              v-for="(animal, idx) in (panel.animals || []).slice(0, 8)"
+              :key="animal.id"
+              type="button"
+              class="animal-preview"
+              :title="animal.name"
+              @click="openAnimal(animal)"
+            >
+              <span class="ap-emoji">{{ animalEmoji(animal) }}</span>
+              <span class="ap-name">{{ animal.name }}</span>
+            </button>
+          </div>
+          <p class="geo-hint">点击任意动物查看详情，共收录 {{ (panel.animals || []).length }} 个物种</p>
+        </div>
       </template>
       <template v-else>
         <div class="en">{{ panel.en }}</div>
@@ -342,7 +410,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import WorldMenu from '../components/WorldMenu.vue'
 import { CATEGORIES, DIETS, HABITATS, allAnimals } from '../wildlife/habitats.js'
@@ -354,11 +422,15 @@ import { ZooScene } from '../wildlife/ZooScene.js'
 import { animalEmoji } from '../wildlife/animalEmoji.js'
 
 const HABITAT_EMOJI = {
-  ocean: '🌊', savanna: '🦁', rainforest: '🌴', polar: '❄️',
-  forest: '🌲', desert: '🏜️', wetland: '🦆', mountain: '⛰️'
+  asia: '🐘', africa: '🦁', europe: '🦅', 'north-america': '🦅',
+  'south-america': '🦜', oceania: '🐨', antarctica: '🐧',
+  pacific: '🐋', atlantic: '🐟', indian: '🐠', arctic: '❄️'
 }
 
 const habitats = HABITATS
+const continents = computed(() => habitats.filter((h) => h.kind === 'continent'))
+const oceans = computed(() => habitats.filter((h) => h.kind === 'ocean'))
+const exploreSections = computed(() => sections.filter((s) => !['world', 'habitats', 'animals'].includes(s.id)))
 const animals = allAnimals()
 const categories = CATEGORIES
 const diets = DIETS
@@ -412,22 +484,27 @@ const taxonomyRanks = TAXONOMY_RANKS
 const taxonomyClasses = TAXONOMY_CLASSES
 
 const moduleSection = computed(() => moduleIds.includes(section.value))
-const zooMode = computed(() => ['world', 'habitats', 'animals'].includes(section.value))
+// 地球栏目渲染 WildlifeScene 的地球，其余三个走动物园的洲形状园区
+const zooMode = computed(() => ['habitats', 'animals'].includes(section.value))
 const zooOverview = computed(() => zooMode.value && !zoneId.value && !panel.value)
-const habitatZones = computed(() => habitats.map((item) => ({ ...item, emoji: HABITAT_EMOJI[item.id] || '🐾' })))
+const habitatZones = computed(() => habitats.map((item) => ({ ...item, emoji: HABITAT_EMOJI[item.id] || '🌍' })))
 const showGallery = computed(() => !moduleSection.value && section.value !== 'prehistoric' && section.value !== 'insect')
 const sectionMeta = computed(() => sections.find((item) => item.id === section.value))
-const title = computed(() => (zooMode.value ? '奇妙 3D 动物园' : sectionMeta.value?.name || '探索地球 · 发现生命'))
+const title = computed(() => {
+  if (section.value === 'world') return '地球家园'
+  if (zooMode.value) return '奇妙 3D 动物园'
+  return sectionMeta.value?.name || '探索地球 · 发现生命'
+})
 const subtitle = computed(() => {
-  if (zooMode.value) return '🖱️ 拖拽旋转视角 · 滚轮缩放 · 点击任意动物，单独看它和它的园区。'
-  if (section.value === 'world') return '从地球进入海洋、草原、雨林、极地等区域。时刻滑杆可以切到黄昏和夜晚。'
-  if (section.value === 'night') return '夜间观察打开手电。北极熊在北极，帝企鹅在南极，两个区域不要混在一起。'
+  if (section.value === 'world') return '🌍 拖拽旋转地球，点击七大洲或四大洋的光球，进入该洲的形状园区，看它的地形、气候和动物。'
+  if (zooMode.value) return '🖱️ 拖拽旋转视角 · 滚轮缩放 · 园区就是该洲的真实形状，点动物看它的档案。'
+  if (section.value === 'night') return '夜间观察打开手电，在北冰洋寻找北极熊。帝企鹅在南极洲，两个区域不要混在一起。'
   if (section.value === 'deep') return SPECIALS.deep.summary
   if (section.value === 'prehistoric') return SPECIALS.prehistoric.summary
   if (section.value === 'insect') return SPECIALS.insect.summary
   if (section.value === 'snakes') return '辨认不可靠，靠近和捕捉都不要做。被咬后尽快就医。模型和分布都是示意。'
   if (SPECIALS[section.value]) return SPECIALS[section.value].summary
-  return '单击动物打开百科。体型和距离是艺术化示意。保护等级以 iucnredlist.org 最新评估为准。'
+  return '单击区域探索地理知识，单击动物打开百科。体型和距离是艺术化示意。保护等级以 iucnredlist.org 最新评估为准。'
 })
 const foodActive = computed(() => {
   const seen = new Set()
@@ -484,8 +561,15 @@ function openSection(id) {
   section.value = id
   panel.value = null
   scene?.setNightSafari(false)
-  if (['world', 'habitats', 'animals'].includes(id)) {
+  if (id === 'world') {
     zoneId.value = ''
+    view.value = 'earth'
+    scene?.showEarth(false)
+    return
+  }
+  if (id === 'habitats' || id === 'animals') {
+    zoneId.value = ''
+    view.value = ''
     zooScene?.showOverview()
     return
   }
@@ -501,7 +585,8 @@ function openSection(id) {
     return
   }
   if (id === 'food' || id === 'night' || id === 'lab') {
-    const habitat = id === 'lab' ? 'forest' : 'savanna'
+    // 旧生态 id 已换成地理区域，这里改用对应的大洲
+    const habitat = id === 'lab' ? 'europe' : id === 'night' ? 'arctic' : 'africa'
     view.value = habitat
     scene?.showHabitat(habitat, false)
     if (id === 'night') {
@@ -521,9 +606,13 @@ function openSection(id) {
 }
 
 function showZooOverview() {
-  if (!zooMode.value) section.value = 'world'
   zoneId.value = ''
   panel.value = null
+  if (zooMode.value) {
+    zooScene?.showOverview()
+    return
+  }
+  section.value = 'habitats'
   zooScene?.showOverview()
 }
 
@@ -533,29 +622,20 @@ function showZooToast(text) {
   toastTimer = setTimeout(() => { zooToast.value = '' }, 2600)
 }
 
+/** 进入某个区域的洲形状园区（地球光球、左侧导航、底栏都走这里）。 */
 function openHabitat(id) {
-  if (zooMode.value) {
-    zoneId.value = id
-    panel.value = null
-    zooScene?.focusZone(id)
-    return
-  }
   section.value = 'habitats'
   view.value = id
-  scene?.setNightSafari(false)
-  scene?.showHabitat(id, false)
+  zoneId.value = id
+  panel.value = null
+  zooScene?.focusZone(id)
 }
 
 function openAnimal(item, instant = false) {
-  if (zooMode.value) {
-    zoneId.value = item.habitatId || ''
-    zooScene?.focusAnimal(item.id, instant === true)
-    return
-  }
   section.value = 'animals'
   view.value = item.habitatId
-  scene?.setNightSafari(false)
-  scene?.focusAnimal(item.id)
+  zoneId.value = item.habitatId || ''
+  zooScene?.focusAnimal(item.id, instant === true)
 }
 
 function onLabel(lab) {
@@ -599,6 +679,12 @@ function syncSnake() {
 
 watch([snakeId, snakePose, snakeHood, snakeThermal, snakeTab, fangId], () => {
   if (section.value === 'snakes') syncSnake()
+})
+
+// 切换到动物园 canvas 后重新测量尺寸，避免相机比例失真
+watch(section, () => {
+  if (!zooMode.value) return
+  nextTick(() => zooScene?.refresh())
 })
 
 function onHour() {
@@ -665,12 +751,18 @@ onMounted(() => {
   if (qSection && sections.some((s) => s.id === qSection)) section.value = qSection
   scene = new WildlifeScene(canvasRef.value, {
     onSelect: (meta) => {
-      if (!zooMode.value) panel.value = meta
-      if (moduleIds.includes(section.value) && meta?.type === 'habitat') return
       if (meta?.type === 'habitat') {
+        if (section.value === 'world') {
+          // 地球 → 点击洲光球 → 进入该洲的形状园区，同时打开地理面板
+          openHabitat(meta.id)
+          panel.value = meta
+          return
+        }
+        panel.value = meta
         view.value = meta.id
-        if (section.value === 'world' || section.value === 'animals') section.value = 'habitats'
+        return
       }
+      if (!zooMode.value) panel.value = meta
       if (meta?.type === 'animal') view.value = meta.habitatId
       if (!meta && section.value === 'world') view.value = 'earth'
     },
@@ -701,6 +793,8 @@ onMounted(() => {
     // 深链首屏直接落到聚焦视角；用户手动点击仍保留平滑飞行
     if (item) openAnimal(item, true)
   }
+  const qRegion = typeof route.query.region === 'string' ? route.query.region : ''
+  if (!qAnimal && qRegion && habitatIds.has(qRegion)) openHabitat(qRegion)
 })
 
 onUnmounted(() => {
@@ -739,14 +833,24 @@ onUnmounted(() => {
   z-index: 2;
 }
 
+/* 标题与统计同一行、说明另起一行，避免三者挤在窄区域里互相折行 */
 .wild-top {
   top: 56px;
   left: 196px;
-  right: 340px;
-  display: flex;
-  align-items: flex-end;
-  gap: 1rem;
+  right: 356px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    'heading stats'
+    'desc desc';
+  align-items: end;
+  gap: 5px 1rem;
   pointer-events: none;
+}
+
+.wild-top > div:first-child {
+  grid-area: heading;
+  min-width: 0;
 }
 
 .kicker {
@@ -759,18 +863,23 @@ onUnmounted(() => {
   margin: 0;
   font-size: 26px;
   font-weight: 560;
+  white-space: nowrap;
 }
 
 .wild-top p {
-  margin: 0 0 0.2rem;
+  grid-area: desc;
+  margin: 0;
   color: rgba(231, 242, 234, 0.7);
   font-size: 13px;
+  min-width: 0;
 }
 
 .stats {
-  margin-left: auto;
+  grid-area: stats;
+  justify-self: end;
   display: flex;
   gap: 0.7rem;
+  white-space: nowrap;
   font-size: 12px;
   color: #d4b483;
 }
@@ -804,6 +913,15 @@ onUnmounted(() => {
 .nav-item.active {
   border-left-color: #d4b483;
   background: rgba(212, 180, 131, 0.1);
+}
+
+.nav-group-label {
+  font-size: 11px;
+  color: #d4b483;
+  letter-spacing: 0.1em;
+  padding: 0.5rem 0.6rem 0.2rem;
+  margin-top: 0.3rem;
+  border-top: 1px solid rgba(212, 180, 131, 0.18);
 }
 
 .nav-en {
@@ -866,7 +984,7 @@ onUnmounted(() => {
   z-index: 3;
   left: 196px;
   right: 360px;
-  bottom: 176px;
+  bottom: 232px;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -903,7 +1021,6 @@ onUnmounted(() => {
 }
 
 .wild.zoo-mode .dock {
-  bottom: 228px;
   color: #2b3b45;
 }
 
@@ -998,6 +1115,124 @@ onUnmounted(() => {
 
 .dossier dd {
   margin: 0;
+}
+
+/* 区域（大洲/大洋）详情面板 */
+.continent-header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.3rem;
+}
+
+.continent-emoji {
+  font-size: 36px;
+  line-height: 1;
+}
+
+.continent-badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+}
+
+.continent-badge.continent {
+  background: rgba(212, 180, 131, 0.25);
+  color: #d4b483;
+  border: 1px solid rgba(212, 180, 131, 0.45);
+}
+
+.continent-badge.ocean {
+  background: rgba(128, 180, 240, 0.2);
+  color: #80b4f0;
+  border: 1px solid rgba(128, 180, 240, 0.4);
+}
+
+.region-summary {
+  font-size: 13px;
+  line-height: 1.6;
+  color: rgba(231, 242, 234, 0.9);
+  margin: 0.4rem 0 0.8rem;
+  padding: 0.6rem 0.7rem;
+  background: rgba(212, 180, 131, 0.08);
+  border-left: 2px solid #d4b483;
+  border-radius: 0 6px 6px 0;
+}
+
+.geo-section {
+  margin-top: 0.85rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgba(212, 180, 131, 0.15);
+}
+
+.geo-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #d4b483;
+  margin-bottom: 0.4rem;
+}
+
+.geo-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+
+.geo-list li {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: rgba(231, 242, 234, 0.85);
+  margin-bottom: 0.2rem;
+}
+
+.geo-hint {
+  font-size: 11px;
+  color: rgba(231, 242, 234, 0.5);
+  margin: 0.5rem 0 0;
+}
+
+.animal-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 0.3rem;
+}
+
+.animal-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 2px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: inherit;
+}
+
+.animal-preview:hover {
+  background: rgba(212, 180, 131, 0.2);
+  border-color: rgba(212, 180, 131, 0.5);
+  transform: translateY(-2px);
+}
+
+.ap-emoji {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.ap-name {
+  font-size: 10.5px;
+  color: rgba(231, 242, 234, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .chips {
@@ -1104,7 +1339,7 @@ onUnmounted(() => {
   z-index: 2;
   left: 196px;
   right: 360px;
-  bottom: 176px;
+  bottom: 196px;
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
@@ -1221,11 +1456,15 @@ onUnmounted(() => {
   }
 
   .wild.zoo-mode .dock {
-    bottom: 240px;
+    bottom: 196px;
   }
 
+  /* 小屏改成单行横向滚动，避免导览胶囊长高再次盖住时刻/天气 */
   .zoo-nav {
-    bottom: 176px;
+    bottom: 232px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: flex-start;
     border-radius: 18px;
   }
 
