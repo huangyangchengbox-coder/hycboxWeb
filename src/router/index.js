@@ -145,6 +145,12 @@ const routes = [
         meta: { public: true, immersive: true }
       },
       {
+        path: 'portal',
+        name: 'portal',
+        component: () => import('../views/PortalView.vue'),
+        meta: { public: true, immersive: true }
+      },
+      {
         path: 'home',
         name: 'home',
         component: () => import('../views/HomeGlobeView.vue'),
