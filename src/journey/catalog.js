@@ -649,13 +649,26 @@ export const MODULE_STELES = [
     id: 'cosmos', name: '宇宙', en: 'COSMOS', icon: '🌌', symbol: 'cosmos',
     route: '/cosmos', color: '#8b7bff', note: '天体 · 引力 · 光',
     desc: '从星云到黑洞，从大爆炸到遥远的系外行星。人类仰望星空，探索宇宙的起源与终局。',
-    tags: ['星系', '恒星', '黑洞']
+    tags: ['星系', '恒星', '黑洞'],
+    children: [
+      { id: 'cosmos', name: '宇宙探索', icon: '🪐', route: '/cosmos', desc: '程序化天体、轨道运动、镜头飞行' },
+      { id: 'solarsystem', name: '太阳系漫游', icon: '☀️', route: '/solarsystem', desc: '交互式 3D 太阳系：行星聚焦、比例切换、第一人称漫游' },
+      { id: 'kerr', name: '旋转黑洞', icon: '🕳️', route: '/kerr', desc: '克尔度规下的吸积盘与光线弯曲' },
+      { id: 'spectra', name: '光谱', icon: '🌈', route: '/spectra', desc: '光的分解与色彩实验' },
+      { id: 'formula', name: '公式像素', icon: '🧮', route: '/formula', desc: '从公式到像素的四个数值实验' }
+    ]
   },
   {
     id: 'life', name: '生命', en: 'LIFE', icon: '🧬', symbol: 'life',
-    route: '/micro', color: '#6ee27a', note: '微观 · 演化',
+    route: '/micro', color: '#6ee27a', note: '微观 · 38 亿年演化',
     desc: '从细胞到基因，从进化到生态。生命如何延续、适应，并不断演化。',
-    tags: ['细胞', '基因', '进化']
+    tags: ['细胞', '基因', '进化'],
+    children: [
+      { id: 'micro', name: '微观奇境', icon: '🔬', route: '/micro', desc: '原子、分子、DNA、细胞、病毒' },
+      { id: 'life', name: '演化长河', icon: '🌳', route: '/life', desc: '38 亿年 12 个关键节点，3D 时间轴' },
+      { id: 'life-mechanism', name: '演化机制', icon: '🧬', route: '/life?view=mechanism', desc: '自然选择、遗传漂变、内共生、同源与趋同' },
+      { id: 'life-extinction', name: '大灭绝', icon: '☄️', route: '/life?view=extinction', desc: '五次大灭绝与复苏，含常见误区' }
+    ]
   },
   {
     id: 'knowledge', name: '知识', en: 'KNOWLEDGE', icon: '📚', symbol: 'books',
@@ -671,21 +684,39 @@ export const MODULE_STELES = [
   },
   {
     id: 'sport', name: '运动', en: 'SPORTS', icon: '🏃', symbol: 'sports',
-    route: '/tennis', color: '#ff8c42', note: '网球 · 滑板 · 力学',
+    route: '/sports', color: '#ff8c42', note: '七大项目 · 网球 · 滑板 · 运动数学',
     desc: '突破身体的极限，追求速度、力量与协作，在竞技中认识自己。',
-    tags: ['体能', '竞技', '健康']
+    tags: ['体能', '竞技', '健康'],
+    children: [
+      { id: 'sports', name: '运动科学', icon: '🏟️', route: '/sports', desc: '网球/篮球/足球/羽毛球/乒乓球/游泳/田径，场地与物理对比' },
+      { id: 'tennis', name: '网球世界', icon: '🎾', route: '/tennis', desc: '发球角度计算、挥拍骨架、旋转对比、球场规则' },
+      { id: 'skateboard', name: '滑板世界', icon: '🛹', route: '/skateboard', desc: '拖重心看受力矢量、Ollie 四阶段、四板型对比' },
+      { id: 'sportmath', name: '运动数学', icon: '📐', route: '/sportmath', desc: '投篮抛体、任意球弧线、百米分段、心率区间' }
+    ]
   },
   {
     id: 'games', name: '游戏', en: 'GAMES', icon: '🎲', symbol: 'games',
-    route: '/games', color: '#ff5fa2', note: '3D 场景 · 小游戏',
+    route: '/games', color: '#ff5fa2', note: '3D 场景 · 小游戏 · 站内展馆',
     desc: '规则、策略与想象力的结合。在互动中学习，在挑战中成长。',
-    tags: ['策略', '创意', '互动']
+    tags: ['策略', '创意', '互动'],
+    children: [
+      { id: 'games', name: '游戏大厅', icon: '🕹️', route: '/games', desc: '三个 3D 小游戏与站内展馆合集' },
+      { id: 'terrain', name: '地形岛', icon: '🏝️', route: '/terrain', desc: '交互式地形生成与地貌观察' },
+      { id: 'saltline', name: '盐线港口', icon: '🚢', route: '/saltline', desc: '港口物流与盐线数据可视化' }
+    ]
   },
   {
     id: 'lab', name: '实验室', en: 'LABORATORY', icon: '🔬', symbol: 'lab',
     route: '/lab', color: '#2ee6d6', note: '五科交互实验',
     desc: '提出假设、动手验证、记录数据，把理论变成可以触摸的现实。',
-    tags: ['观察', '实验', '验证']
+    tags: ['观察', '实验', '验证'],
+    children: [
+      { id: 'lab-math', name: '数学实验室', icon: '📐', route: '/lab?lab=math', desc: '函数图像、动态几何、导数、积分、概率' },
+      { id: 'lab-physics', name: '物理实验室', icon: '⚡', route: '/lab?lab=physics', desc: '重力、抛体、电磁场、波动、光学、轨道' },
+      { id: 'lab-chem', name: '化学实验室', icon: '⚗️', route: '/lab?lab=chem', desc: '3D 分子、原子模型、化学反应、元素周期表' },
+      { id: 'lab-body', name: '人体实验室', icon: '🫀', route: '/lab?lab=body', desc: '肌肉、骨骼、心脏、呼吸与人体运动机制' },
+      { id: 'lab-nature', name: '自然实验室', icon: '🌍', route: '/lab?lab=nature', desc: '行星运行、食物链、生态系统、动物分布' }
+    ]
   }
 ]
 

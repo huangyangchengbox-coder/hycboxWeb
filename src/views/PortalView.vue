@@ -178,7 +178,7 @@ const steps = [
   { key: 'universe', name: '宇宙', icon: '🪐', color: '#7aa2ff', x: 24, y: 80, route: '/cosmos' },
   { key: 'life', name: '生命', icon: '🌱', color: '#6be08a', x: 37, y: 89, route: '/micro' },
   { key: 'knowledge', name: '知识', icon: '📚', color: '#ffd166', x: 50, y: 80, route: '/library' },
-  { key: 'sport', name: '运动', icon: '🏃', color: '#ff8a5c', x: 63, y: 89, route: '/tennis' },
+  { key: 'sport', name: '运动', icon: '🏃', color: '#ff8a5c', x: 63, y: 89, route: '/sports' },
   { key: 'game', name: '游戏', icon: '🎮', color: '#c58bff', x: 76, y: 80, route: '/games' },
   { key: 'lab', name: '实验室', icon: '🔬', color: '#5fe3e0', x: 89, y: 89, route: '/lab' }
 ].map((m, i) => ({ ...m, delay: (i * 0.14).toFixed(2) }))

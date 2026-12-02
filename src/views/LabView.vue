@@ -182,6 +182,16 @@ onUnmounted(() => {
   destroyEngine(engine)
 })
 
+// 元素周期表选项（前 20 号）——必须在 CONTROL_DEFS 之前定义，
+// 否则 CONTROL_DEFS.periodic 初始化时访问 ELEMENT_OPTIONS 会触发 const 暂时性死区报错。
+const ELEMENTS = [
+  ['H', '氢'], ['He', '氦'], ['Li', '锂'], ['Be', '铍'], ['B', '硼'],
+  ['C', '碳'], ['N', '氮'], ['O', '氧'], ['F', '氟'], ['Ne', '氖'],
+  ['Na', '钠'], ['Mg', '镁'], ['Al', '铝'], ['Si', '硅'], ['P', '磷'],
+  ['S', '硫'], ['Cl', '氯'], ['Ar', '氩'], ['K', '钾'], ['Ca', '钙']
+]
+const ELEMENT_OPTIONS = ELEMENTS.map(([sym, name]) => ({ v: sym, label: `${sym} ${name}` }))
+
 // —— 控件元数据表 ——
 const CONTROL_DEFS = {
   // 数学
@@ -292,15 +302,6 @@ const CONTROL_DEFS = {
     { key: 'gen', type: 'range', label: '代际推进', min: 0, max: 30, step: 1 }
   ]
 }
-
-// 元素周期表选项（前 20 号）
-const ELEMENTS = [
-  ['H', '氢'], ['He', '氦'], ['Li', '锂'], ['Be', '铍'], ['B', '硼'],
-  ['C', '碳'], ['N', '氮'], ['O', '氧'], ['F', '氟'], ['Ne', '氖'],
-  ['Na', '钠'], ['Mg', '镁'], ['Al', '铝'], ['Si', '硅'], ['P', '磷'],
-  ['S', '硫'], ['Cl', '氯'], ['Ar', '氩'], ['K', '钾'], ['Ca', '钙']
-]
-const ELEMENT_OPTIONS = ELEMENTS.map(([sym, name]) => ({ v: sym, label: `${sym} ${name}` }))
 </script>
 
 <style scoped>
