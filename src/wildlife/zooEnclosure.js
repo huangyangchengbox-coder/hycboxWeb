@@ -278,6 +278,7 @@ function labelSprite(text, accent = '#8a6a3a', width = 2.8, height = 0.86) {
     map: tex, transparent: true, depthWrite: false
   }))
   sprite.scale.set(width, height, 1)
+  sprite.userData.isGeoSprite = true
   return sprite
 }
 

@@ -219,3 +219,29 @@ export const SNAKES = [
 export function snakeById(id) {
   return SNAKES.find((item) => item.id === id) || SNAKES[0]
 }
+
+/**
+ * 蛇在园区里出现在哪个区域。点园区里的蛇就直接进蛇族图鉴，
+ * 所以这里的分配按「这条蛇分布在哪」来定，而不是按名录顺序。
+ * 青环海蛇是海蛇，放进印度洋；黑曼巴和翡翠树蚺分别对应非洲和南美。
+ */
+export const SNAKE_ZONES = {
+  'king-cobra': 'asia',
+  'naja-atra': 'asia',
+  'banded-krait': 'asia',
+  'golden-krait': 'asia',
+  acutus: 'asia',
+  bamboo: 'asia',
+  python: 'asia',
+  'green-snake': 'asia',
+  brevicaudus: 'europe',
+  'king-rat': 'europe',
+  'beauty-rat': 'europe',
+  'sea-krait': 'indian',
+  'black-mamba': 'africa',
+  'tree-boa': 'south-america'
+}
+
+export function snakesForZone(zoneId) {
+  return SNAKES.filter((item) => SNAKE_ZONES[item.id] === zoneId)
+}

@@ -5,6 +5,7 @@
     <WorldMenu>
       <button v-if="zooMode" type="button" class="wm-link ghost" @click="showZooOverview">全景鸟瞰</button>
       <button v-else type="button" class="wm-link ghost" @click="openSection('world')">{{ section === 'world' ? '重置地球' : '返回地球' }}</button>
+      <button v-if="returnTo" type="button" class="wm-link ghost" @click="backToRegion">← 返回{{ regionName(returnTo) }}</button>
       <button type="button" class="wm-link ghost" @click="toggleRoam">{{ freeRoam ? '退出漫游' : '自由漫游' }}</button>
       <button type="button" class="wm-link ghost" @click="toggleMotion">{{ reduced ? '恢复动效' : '减少动效' }}</button>
     </WorldMenu>
@@ -17,13 +18,13 @@
       <p>{{ subtitle }}</p>
       <div class="stats">
         <span>{{ habitats.length }} 个地理区域</span>
-        <span>{{ animals.length }} 个物种</span>
+        <span>{{ animals.length }} 种动物 · {{ plants.length }} 种植物</span>
         <span>示意图，非摄影</span>
       </div>
     </header>
 
     <select class="section-select" :value="section" @change="openSection($event.target.value)">
-      <option v-for="item in sections" :key="item.id" :value="item.id">{{ item.name }}</option>
+      <option v-for="item in navSections" :key="item.id" :value="item.id">{{ item.name }}</option>
     </select>
 
     <nav class="wild-nav">
@@ -51,17 +52,12 @@
         <span class="nav-en">{{ item.en }}</span>
         <span class="nav-zh">{{ item.emoji }} {{ item.name }}</span>
       </button>
-      <div class="nav-group-label">🧭 探索</div>
-      <button
-        v-for="item in exploreSections"
-        :key="item.id"
-        type="button"
-        class="nav-item"
-        :class="{ active: section === item.id }"
-        @click="openSection(item.id)"
-      >
-        <span class="nav-en">{{ item.en }}</span>
-        <span class="nav-zh">{{ item.name }}</span>
+      <div class="nav-group-label">📖 图鉴</div>
+      <button type="button" class="nav-item" :class="{ active: section === 'animals' }" @click="openSection('animals')">
+        <span class="nav-en">ANIMALS</span><span class="nav-zh">🐾 动物百科</span>
+      </button>
+      <button type="button" class="nav-item" :class="{ active: section === 'plants' }" @click="openSection('plants')">
+        <span class="nav-en">PLANTS</span><span class="nav-zh">🌿 植物图鉴</span>
       </button>
     </nav>
 
@@ -99,65 +95,18 @@
     </div>
 
     <aside v-if="moduleSection" class="dossier">
-      <template v-if="section === 'food'">
-        <div class="en">FOOD WEB</div>
-        <h2>草原食物网</h2>
-        <p>点一个物种，高亮它吃什么。这是示意关系，不是完整生态调查。</p>
-        <button
-          v-for="node in foodLinks"
-          :key="node.id"
-          type="button"
-          class="chain"
-          :class="{ on: foodActive.has(node.id) }"
-          @click="foodFocus = node.id"
-        >
-          <strong>{{ node.name }}</strong>
-          <span>{{ node.role }}</span>
-          <em v-if="node.eats.length">吃 {{ eatenNames(node) }}</em>
-        </button>
-      </template>
-      <template v-else-if="section === 'sounds'">
-        <div class="en">SOUNDS</div>
-        <h2>声音示意</h2>
-        <p>下面的声音由浏览器合成，用来区分高低和节奏，不是野外录音。</p>
-        <button v-for="item in sounds" :key="item.id" type="button" class="chain" @click="playSound(item)">
-          <strong>{{ item.name }}</strong>
-          <span>{{ item.note }}</span>
-        </button>
-      </template>
-      <template v-else-if="section === 'lifecycle'">
-        <div class="en">LIFE CYCLE</div>
-        <h2>绿海龟</h2>
-        <p>{{ lifeStages[stage].text }}</p>
-        <div class="chips">
-          <button v-for="(item, index) in lifeStages" :key="item.id" type="button" class="chip-btn" :class="{ on: stage === index }" @click="stage = index">{{ item.name }}</button>
-        </div>
-      </template>
-      <template v-else-if="section === 'conservation'">
-        <div class="en">IUCN</div>
-        <h2>保护专区</h2>
-        <p>等级取自公开类别，以 iucnredlist.org 最新评估为准。这里只列出本站已收录、且不是无危的物种。</p>
-        <button v-for="item in threatened" :key="item.id" type="button" class="chain" @click="openAnimal(item)">
-          <strong>{{ item.name }}</strong>
-          <span>{{ item.status }}</span>
-          <em>{{ threatText(item.status) }}</em>
-        </button>
-      </template>
-      <template v-else-if="section === 'lab'">
-        <div class="en">ECO LAB</div>
-        <h2>森林数量示意</h2>
-        <p>草、鹿、狼按简化规则互相影响。这不是预测模型。</p>
-        <label>狼 {{ wolves }}<input v-model.number="wolves" type="range" min="0" max="12" step="1" /></label>
-        <label>鹿 {{ deer }}<input v-model.number="deer" type="range" min="0" max="30" step="1" /></label>
-        <label>草 {{ grass }}<input v-model.number="grass" type="range" min="0" max="100" step="1" /></label>
-        <button type="button" class="solid" @click="stepLab">推演一步</button>
-        <p>{{ labNote }}</p>
-      </template>
-      <template v-else-if="section === 'migration'">
+      <template v-if="section === 'migration'">
         <div class="en">MIGRATION</div>
         <h2>三条路线</h2>
         <p>拖动月份，光点沿路线移动。较短的路线在地球上被放大，方便看见走向，不是精确航迹。</p>
-        <button v-for="item in migrations" :key="item.id" type="button" class="chain">
+        <button
+          v-for="item in migrations"
+          :key="item.id"
+          type="button"
+          class="chain"
+          :class="{ on: migrationFocus === item.id }"
+          @click="migrationFocus = item.id"
+        >
           <strong>{{ item.name }}</strong>
           <span>{{ item.months }}</span>
           <em>{{ item.summary }} {{ item.risk }}</em>
@@ -259,26 +208,6 @@
           </template>
         </template>
       </template>
-      <template v-else-if="section === 'taxonomy'">
-        <div class="en">TAXONOMY</div>
-        <h2>分类速查</h2>
-        <p>生物分类用「界门纲目科属种」七个等级，从宽到窄。这是整理的速查，不是完整分类学教程。</p>
-        <h2>七个等级</h2>
-        <div class="rank-list">
-          <div v-for="item in taxonomyRanks" :key="item.id" class="rank-row">
-            <span class="rank-name">{{ item.rank }}<em>{{ item.en }}</em></span>
-            <span class="rank-example">{{ item.example }}</span>
-            <span class="rank-note">{{ item.note }}</span>
-          </div>
-        </div>
-        <h2>六大类特征</h2>
-        <button v-for="item in taxonomyClasses" :key="item.id" type="button" class="chain">
-          <strong>{{ item.name }}</strong>
-          <span>{{ item.key }}</span>
-          <em>{{ item.feat }}</em>
-        </button>
-        <p class="note">「种」是分类的基本单位；同种个体能自然交配产生可育后代。传统分类与现代分子系统学会有出入，这里采用通俗口径。</p>
-      </template>
     </aside>
     <aside v-else-if="panel" class="dossier">
       <template v-if="panel.type === 'animal'">
@@ -288,17 +217,46 @@
         <div class="latin">{{ panel.scientificName }}</div>
         <p>{{ panel.summary }}</p>
         <dl>
-          <dt>分类</dt><dd>{{ categoryName(panel.category) }}</dd>
+          <dt>分类</dt>
+          <dd><button type="button" class="dt-link" @click="openTaxonomy(panel)">{{ categoryName(panel.category) }} ›</button></dd>
           <dt>所在区域</dt><dd>{{ panel.habitatName }}</dd>
           <dt>分布</dt><dd>{{ panel.range }}</dd>
           <dt>食性</dt><dd>{{ dietName(panel.diet) }} · {{ panel.activity }}</dd>
           <dt>体型</dt><dd>{{ panel.size }}</dd>
           <dt>寿命</dt><dd>{{ panel.lifespan }}</dd>
-          <dt>保护</dt><dd>{{ panel.status }}</dd>
+          <dt>保护</dt>
+          <dd><button type="button" class="dt-link" @click="openConservation(panel)">{{ panel.status }} ›</button></dd>
           <dt>来源</dt><dd>{{ panel.source }}。{{ panel.fact }}</dd>
         </dl>
+        <div v-if="soundFor(panel) || panel.id === 'green-sea-turtle'" class="dt-actions">
+          <button v-if="soundFor(panel)" type="button" class="solid" @click="playSound(soundFor(panel))">
+            🔊 听{{ soundFor(panel).name }}
+          </button>
+          <button v-if="panel.id === 'green-sea-turtle'" type="button" class="solid" @click="openLifecycle(panel)">
+            🥚 看生命周期
+          </button>
+        </div>
         <p class="warn">{{ zooMode ? '园区里这一只是低多边形示意，不是照片，也不是精确解剖。' : '台上这一只是单品示意，不是照片。栖息地里仍是轻量模型。' }}</p>
-        <button type="button" class="solid" @click="backToHabitat">{{ zooMode ? '回到区域' : '回到区域' }}</button>
+        <button type="button" class="solid" @click="backToHabitat">回到区域</button>
+      </template>
+      <template v-else-if="panel.type === 'plant'">
+        <div class="portrait" aria-hidden="true">{{ panel.emoji || '🌿' }}</div>
+        <div class="en">{{ panel.nameEn }}</div>
+        <h2>{{ panel.name }}</h2>
+        <div class="latin">{{ panel.scientificName }}</div>
+        <p>{{ panel.summary }}</p>
+        <dl>
+          <dt>分类</dt><dd>{{ plantCategoryName(panel.category) }}</dd>
+          <dt>所在区域</dt><dd>{{ panel.habitatName }}</dd>
+          <dt>生境</dt><dd>{{ panel.sub }}</dd>
+          <dt>分布</dt><dd>{{ panel.range }}</dd>
+          <dt>形态</dt><dd>{{ panel.size }}</dd>
+          <dt>生长</dt><dd>{{ panel.lifespan }}</dd>
+          <dt>适应</dt><dd>{{ panel.fact }}</dd>
+          <dt>来源</dt><dd>{{ panel.source }}</dd>
+        </dl>
+        <p class="warn">园区里这一株是方块积木示意，不是照片，也不是精确植物学解剖。</p>
+        <button type="button" class="solid" @click="backToHabitat">回到区域</button>
       </template>
       <template v-else-if="panel.type === 'habitat'">
         <div class="continent-header">
@@ -343,6 +301,108 @@
           </div>
           <p class="geo-hint">点击任意动物查看详情，共收录 {{ (panel.animals || []).length }} 个物种</p>
         </div>
+
+        <!-- 代表植物预览 -->
+        <div class="geo-section">
+          <div class="geo-title">🌿 代表植物</div>
+          <div class="animal-preview-grid">
+            <button
+              v-for="item in (PLANTS_BY_REGION[panel.id] || []).slice(0, 8)"
+              :key="item.id"
+              type="button"
+              class="animal-preview"
+              :title="item.name"
+              @click="openPlant(item)"
+            >
+              <span class="ap-emoji">{{ item.emoji }}</span>
+              <span class="ap-name">{{ item.name }}</span>
+            </button>
+          </div>
+          <p class="geo-hint">点击任意植物查看详情，共收录 {{ (PLANTS_BY_REGION[panel.id] || []).length }} 种植物</p>
+        </div>
+      </template>
+      <template v-else-if="panel.type === 'food'">
+        <div class="en">FOOD WEB</div>
+        <h2>草原食物网</h2>
+        <p>点一个物种，高亮它吃什么。这是示意关系，不是完整生态调查。</p>
+        <button
+          v-for="node in foodLinks"
+          :key="node.id"
+          type="button"
+          class="chain"
+          :class="{ on: foodActive.has(node.id) }"
+          @click="foodFocus = node.id"
+        >
+          <strong>{{ node.name }}</strong>
+          <span>{{ node.role }}</span>
+          <em v-if="node.eats.length">吃 {{ eatenNames(node) }}</em>
+        </button>
+        <p class="note">真实的草原食物网比这复杂得多，这里只画一条能看懂的链。</p>
+        <button type="button" class="solid" @click="backToHabitat">回到区域</button>
+      </template>
+      <template v-else-if="panel.type === 'lab'">
+        <div class="en">ECO LAB</div>
+        <h2>森林数量示意</h2>
+        <p>草、鹿、狼按简化规则互相影响。这不是预测模型，只能用来看「一环变了，别处会跟着变」。</p>
+        <label>狼 {{ wolves }}<input v-model.number="wolves" type="range" min="0" max="12" step="1" /></label>
+        <label>鹿 {{ deer }}<input v-model.number="deer" type="range" min="0" max="30" step="1" /></label>
+        <label>草 {{ grass }}<input v-model.number="grass" type="range" min="0" max="100" step="1" /></label>
+        <button type="button" class="solid" @click="stepLab">推演一步</button>
+        <p>{{ labNote }}</p>
+        <button type="button" class="solid" @click="backToHabitat">回到区域</button>
+      </template>
+      <template v-else-if="panel.type === 'lifecycle'">
+        <div class="en">LIFE CYCLE</div>
+        <h2>绿海龟的一生</h2>
+        <p>{{ lifeStages[stage].text }}</p>
+        <div class="chips">
+          <button v-for="(item, index) in lifeStages" :key="item.id" type="button" class="chip-btn" :class="{ on: stage === index }" @click="stage = index">{{ item.name }}</button>
+        </div>
+        <p class="note">四个阶段是通俗分法。从破壳到性成熟还要经过十几年，中间大部分时间在远海漂流。</p>
+        <button type="button" class="solid" @click="backToHabitat">回到区域</button>
+      </template>
+      <template v-else-if="panel.type === 'night'">
+        <div class="en">NIGHT SAFARI</div>
+        <h2>夜间观察</h2>
+        <p>园区调暗了，昼行动物停下来。下面是{{ zoneId ? '这个区域' : '全园' }}还会活动的物种。</p>
+        <div class="dt-actions">
+          <button type="button" class="solid" @click="toggleTorch">{{ torchOn ? '关闭手电' : '打开手电' }}</button>
+          <button type="button" class="solid" @click="exitNight">回到白天</button>
+        </div>
+        <button v-for="item in nocturnal" :key="item.id" type="button" class="chain" @click="openAnimal(item)">
+          <strong>{{ item.name }}</strong>
+          <span>{{ item.activity }}</span>
+          <em>{{ item.habitatName }} · {{ item.status }}</em>
+        </button>
+        <p v-if="!nocturnal.length" class="note">这个区域暂时没有收录夜行物种，换一个洲看看。</p>
+        <p class="warn">手电是示意光源。真实观察野生动物要避免直射眼睛，也不要用强光长时间照射。</p>
+      </template>
+      <template v-else-if="panel.type === 'taxonomy'">
+        <div class="en">TAXONOMY</div>
+        <h2>{{ panel.name }} 的分类</h2>
+        <p>生物分类用「界门纲目科属种」七个等级，从宽到窄。这是速查口径，不是完整分类学教程。</p>
+        <div class="rank-list">
+          <div v-for="item in taxonomyRanks" :key="item.id" class="rank-row" :class="{ on: item.id === 'class' }">
+            <span class="rank-name">{{ item.rank }}<em>{{ item.en }}</em></span>
+            <span class="rank-example">{{ item.id === 'class' ? panel.className : item.example }}</span>
+            <span class="rank-note">{{ item.note }}</span>
+          </div>
+        </div>
+        <p class="note">「种」是分类的基本单位；同种个体能自然交配产生可育后代。传统分类与现代分子系统学会有出入，这里采用通俗口径。</p>
+        <button type="button" class="solid" @click="backToPanel">返回 {{ panel.name }}</button>
+      </template>
+      <template v-else-if="panel.type === 'conservation'">
+        <div class="en">IUCN</div>
+        <h2>{{ panel.status }}</h2>
+        <p>{{ threatText(panel.status) }}</p>
+        <p class="note">等级以 iucnredlist.org 最新评估为准。本站只是把公开类别抄过来，不做二次判断。</p>
+        <h2>同一等级的其他物种</h2>
+        <button v-for="item in sameRank" :key="item.id" type="button" class="chain" @click="openAnimal(item)">
+          <strong>{{ item.name }}</strong>
+          <span>{{ item.status }}</span>
+          <em>{{ item.habitatName }}</em>
+        </button>
+        <button type="button" class="solid" @click="backToPanel">返回 {{ panel.name }}</button>
       </template>
       <template v-else>
         <div class="en">{{ panel.en }}</div>
@@ -381,12 +441,12 @@
           :class="{ on: view === item.id }"
           @click="openHabitat(item.id)"
         >{{ item.name }}</button>
-        <input v-model="keyword" type="search" placeholder="搜索中文名、英文名或学名" />
+        <input v-model="keyword" type="search" :placeholder="section === 'plants' ? '搜索植物中文名、英文名或学名' : '搜索中文名、英文名或学名'" />
         <select v-model="category">
           <option value="">全部类别</option>
-          <option v-for="item in categories" :key="item.id" :value="item.id">{{ item.name }}</option>
+          <option v-for="item in (section === 'plants' ? plantCategories : categories)" :key="item.id" :value="item.id">{{ item.name }}</option>
         </select>
-        <select v-model="diet">
+        <select v-if="section !== 'plants'" v-model="diet">
           <option value="">全部食性</option>
           <option v-for="item in diets" :key="item.id" :value="item.id">{{ item.name }}</option>
         </select>
@@ -397,12 +457,12 @@
           :key="item.id"
           type="button"
           class="card"
-          @click="openAnimal(item)"
+          @click="section === 'plants' ? openPlant(item) : openAnimal(item)"
         >
-          <div class="thumb" aria-hidden="true">{{ animalEmoji(item) }}</div>
+          <div class="thumb" aria-hidden="true">{{ section === 'plants' ? item.emoji : animalEmoji(item) }}</div>
           <strong>{{ item.name }}</strong>
           <span>{{ item.nameEn }}</span>
-          <em>{{ item.habitatName }} · {{ categoryName(item.category) }}</em>
+          <em>{{ item.habitatName }} · {{ section === 'plants' ? plantCategoryName(item.category) : categoryName(item.category) }}</em>
         </button>
       </div>
     </section>
@@ -414,11 +474,13 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import WorldMenu from '../components/WorldMenu.vue'
 import { CATEGORIES, DIETS, HABITATS, allAnimals } from '../wildlife/habitats.js'
-import { FOOD_LINKS, LIFE_STAGES, MIGRATIONS, SECTIONS, SOUNDS, SPECIALS, TAXONOMY_CLASSES, TAXONOMY_RANKS, THREATS } from '../wildlife/features.js'
+import { PLANT_CATEGORIES, PLANTS_BY_REGION, allPlants, plantCategoryName } from '../wildlife/plants.js'
+import { FOOD_LINKS, LIFE_STAGES, MIGRATIONS, SECTIONS, SOUNDS, SOUND_BY_ANIMAL, SPECIALS, TAXONOMY_CLASSES, TAXONOMY_RANKS, THREATS } from '../wildlife/features.js'
 import { AID_RIGHT, AID_WRONG, FANG_TYPES, MOVES, SNAKE_TABS, SNAKES, VENOM_KINDS, snakeById } from '../wildlife/snakes.js'
 import { REALMS, provincesForSpecies, speciesInRealm } from '../wildlife/snakeMapData.js'
 import { WildlifeScene } from '../wildlife/WildlifeScene.js'
 import { ZooScene } from '../wildlife/ZooScene.js'
+import { LANDMARKS } from '../wildlife/landmarks.js'
 import { animalEmoji } from '../wildlife/animalEmoji.js'
 
 const HABITAT_EMOJI = {
@@ -430,9 +492,10 @@ const HABITAT_EMOJI = {
 const habitats = HABITATS
 const continents = computed(() => habitats.filter((h) => h.kind === 'continent'))
 const oceans = computed(() => habitats.filter((h) => h.kind === 'ocean'))
-const exploreSections = computed(() => sections.filter((s) => !['world', 'habitats', 'animals'].includes(s.id)))
 const animals = allAnimals()
+const plants = allPlants()
 const categories = CATEGORIES
+const plantCategories = PLANT_CATEGORIES
 const diets = DIETS
 const sections = SECTIONS
 const route = useRoute()
@@ -479,26 +542,34 @@ const deer = ref(10)
 const grass = ref(70)
 const labNote = ref('草长出来，鹿吃草，狼吃鹿。数量到 0 就表示这条链断了。')
 const habitatIds = new Set(HABITATS.map((item) => item.id))
-const moduleIds = ['food', 'sounds', 'lifecycle', 'conservation', 'lab', 'migration', 'snakes', 'taxonomy']
+// 只剩两个模块还需要整块场景：迁徙路线和蛇族图鉴。其余都嵌进园区和档案里了。
+const moduleIds = ['migration', 'snakes']
 const taxonomyRanks = TAXONOMY_RANKS
 const taxonomyClasses = TAXONOMY_CLASSES
+// 从地标进入的模块，记下出发的区域，好让「返回」能回到那片园区
+const returnTo = ref('')
+const migrationFocus = ref('')
+const torchOn = ref(false)
+const panelBack = ref(null)
 
 const moduleSection = computed(() => moduleIds.includes(section.value))
+const navSections = computed(() => sections.filter((item) => !item.hidden))
 // 地球栏目渲染 WildlifeScene 的地球，其余三个走动物园的洲形状园区
-const zooMode = computed(() => ['habitats', 'animals'].includes(section.value))
+const zooMode = computed(() => ['habitats', 'animals', 'plants'].includes(section.value))
 const zooOverview = computed(() => zooMode.value && !zoneId.value && !panel.value)
 const habitatZones = computed(() => habitats.map((item) => ({ ...item, emoji: HABITAT_EMOJI[item.id] || '🌍' })))
 const showGallery = computed(() => !moduleSection.value && section.value !== 'prehistoric' && section.value !== 'insect')
 const sectionMeta = computed(() => sections.find((item) => item.id === section.value))
 const title = computed(() => {
   if (section.value === 'world') return '地球家园'
+  if (section.value === 'plants') return '奇妙 3D 植物园'
   if (zooMode.value) return '奇妙 3D 动物园'
   return sectionMeta.value?.name || '探索地球 · 发现生命'
 })
 const subtitle = computed(() => {
   if (section.value === 'world') return '🌍 拖拽旋转地球，点击七大洲或四大洋的光球，进入该洲的形状园区，看它的地形、气候和动物。'
-  if (zooMode.value) return '🖱️ 拖拽旋转视角 · 滚轮缩放 · 园区就是该洲的真实形状，点动物看它的档案。'
-  if (section.value === 'night') return '夜间观察打开手电，在北冰洋寻找北极熊。帝企鹅在南极洲，两个区域不要混在一起。'
+  if (section.value === 'plants') return '🖱️ 拖拽旋转视角 · 滚轮缩放 · 每个园区都有该洲的代表植物，点植物看它的档案。'
+  if (zooMode.value) return '🖱️ 拖拽旋转视角 · 滚轮缩放 · 点动物看档案，点园区里的海沟、化石、蚁丘、路标能进对应的专题。'
   if (section.value === 'deep') return SPECIALS.deep.summary
   if (section.value === 'prehistoric') return SPECIALS.prehistoric.summary
   if (section.value === 'insect') return SPECIALS.insect.summary
@@ -518,16 +589,29 @@ const foodActive = computed(() => {
   return seen
 })
 const threatened = computed(() => animals.filter((item) => ['CR', 'EN', 'VU', 'NT'].includes(rankOf(item.status))))
+/** 同一保护等级的其他物种，用于档案里「保护」下钻。 */
+const sameRank = computed(() => {
+  const rank = rankOf(panel.value?.status || '')
+  if (!rank) return []
+  return threatened.value.filter((item) => rankOf(item.status) === rank && item.id !== panel.value?.id).slice(0, 8)
+})
+/** 夜间观察列出当前区域（没选区就是全园）还会活动的物种。 */
+const nocturnal = computed(() => {
+  const pool = zoneId.value ? animals.filter((item) => item.habitatId === zoneId.value) : animals
+  return pool.filter((item) => /夜行|夜间|晨昏/.test(item.activity || '')).slice(0, 12)
+})
 const currentSnake = computed(() => snakeById(snakeId.value))
 const snakeProvinces = computed(() => provincesForSpecies(snakeId.value))
 const realmSnakes = computed(() => speciesInRealm(realmId.value))
 
 const filtered = computed(() => {
   const q = keyword.value.trim().toLowerCase()
-  return animals.filter((item) => {
-    if (section.value !== 'animals' && habitatIds.has(view.value) && item.habitatId !== view.value) return false
+  const isPlant = section.value === 'plants'
+  const source = isPlant ? plants : animals
+  return source.filter((item) => {
+    if (!isPlant && section.value !== 'animals' && habitatIds.has(view.value) && item.habitatId !== view.value) return false
     if (category.value && item.category !== category.value) return false
-    if (diet.value && item.diet !== diet.value) return false
+    if (!isPlant && diet.value && item.diet !== diet.value) return false
     if (!q) return true
     return [item.name, item.nameEn, item.scientificName].join(' ').toLowerCase().includes(q)
   })
@@ -560,6 +644,10 @@ function eatenNames(node) {
 function openSection(id) {
   section.value = id
   panel.value = null
+  category.value = ''
+  diet.value = ''
+  keyword.value = ''
+  returnTo.value = ''
   scene?.setNightSafari(false)
   if (id === 'world') {
     zoneId.value = ''
@@ -567,7 +655,7 @@ function openSection(id) {
     scene?.showEarth(false)
     return
   }
-  if (id === 'habitats' || id === 'animals') {
+  if (id === 'habitats' || id === 'animals' || id === 'plants') {
     zoneId.value = ''
     view.value = ''
     zooScene?.showOverview()
@@ -584,17 +672,6 @@ function openSection(id) {
     scene?.showSpecial(id)
     return
   }
-  if (id === 'food' || id === 'night' || id === 'lab') {
-    // 旧生态 id 已换成地理区域，这里改用对应的大洲
-    const habitat = id === 'lab' ? 'europe' : id === 'night' ? 'arctic' : 'africa'
-    view.value = habitat
-    scene?.showHabitat(habitat, false)
-    if (id === 'night') {
-      hour.value = 22
-      scene?.setNightSafari(true)
-    }
-    return
-  }
   if (id === 'snakes') {
     view.value = 'snakes'
     scene?.showSnakes()
@@ -603,6 +680,108 @@ function openSection(id) {
   }
   view.value = 'earth'
   scene?.showEarth(false)
+}
+
+/** 区域名，用在「返回 XX 洲」这类按钮上。 */
+function regionName(id) {
+  return habitats.find((item) => item.id === id)?.name || '园区'
+}
+
+/** 从地标、蛇、月亮进入模块后，回到出发的那片园区。 */
+function backToRegion() {
+  const id = returnTo.value
+  returnTo.value = ''
+  torchOn.value = false
+  zooScene?.setNightFocus(false)
+  if (id && habitatIds.has(id)) {
+    openHabitat(id)
+    return
+  }
+  section.value = 'habitats'
+  zooScene?.showOverview()
+}
+
+/**
+ * 地标入口。三类去向：
+ * 1) 需要整块场景的模块（深海 / 史前 / 昆虫 / 迁徙）切到地球画布，并记下回来的区域；
+ * 2) 园区内的模块（食物网 / 沙盘 / 生命周期）不换画布，只把镜头推到那片园区再开面板；
+ * 3) 蛇直接进蛇族图鉴。
+ */
+function openLandmark(lm) {
+  returnTo.value = lm.region
+  zoneId.value = lm.region
+  if (lm.target === 'deep' || lm.target === 'prehistoric' || lm.target === 'insect') {
+    openSection(lm.target)
+    returnTo.value = lm.region
+    if (lm.target === 'prehistoric' && lm.focus) {
+      const creature = SPECIALS.prehistoric.creatures.find((item) => item.id === lm.focus)
+      if (creature) panel.value = { type: 'special', ...creature, sectionName: SPECIALS.prehistoric.name }
+    }
+    return
+  }
+  if (lm.target === 'migration') {
+    migrationFocus.value = lm.focus || ''
+    openSection('migration')
+    returnTo.value = lm.region
+    return
+  }
+  zooScene?.focusLandmark(lm.id)
+  if (lm.target === 'food') panel.value = { type: 'food' }
+  else if (lm.target === 'lab') panel.value = { type: 'lab' }
+  else if (lm.target === 'lifecycle') panel.value = { type: 'lifecycle', habitatId: lm.region }
+}
+
+/** 档案里点「分类」：展开界门纲目科属种，并标出这一纲。 */
+function openTaxonomy(item) {
+  panelBack.value = panel.value
+  panel.value = {
+    type: 'taxonomy',
+    name: item.name,
+    className: categoryName(item.category),
+    habitatId: item.habitatId
+  }
+}
+
+/** 档案里点「保护」：解释等级，并列出同一等级的其他物种。 */
+function openConservation(item) {
+  panelBack.value = panel.value
+  panel.value = {
+    type: 'conservation',
+    name: item.name,
+    status: item.status,
+    habitatId: item.habitatId
+  }
+}
+
+function openLifecycle(item) {
+  panelBack.value = panel.value
+  stage.value = 0
+  panel.value = { type: 'lifecycle', name: item.name, habitatId: item.habitatId }
+}
+
+function backToPanel() {
+  panel.value = panelBack.value
+  panelBack.value = null
+}
+
+/** 哪些动物有可试听的合成音。 */
+function soundFor(item) {
+  const id = SOUND_BY_ANIMAL[item?.id]
+  if (!id) return null
+  return sounds.find((sound) => sound.id === id) || null
+}
+
+function toggleTorch() {
+  torchOn.value = !torchOn.value
+  zooScene?.setNightFocus(torchOn.value)
+}
+
+function exitNight() {
+  torchOn.value = false
+  zooScene?.setNightFocus(false)
+  hour.value = 14
+  onHour()
+  panel.value = null
 }
 
 function showZooOverview() {
@@ -628,6 +807,7 @@ function openHabitat(id) {
   view.value = id
   zoneId.value = id
   panel.value = null
+  returnTo.value = ''
   zooScene?.focusZone(id)
 }
 
@@ -638,11 +818,27 @@ function openAnimal(item, instant = false) {
   zooScene?.focusAnimal(item.id, instant === true)
 }
 
+function openPlant(item, instant = false) {
+  section.value = 'plants'
+  view.value = item.habitatId
+  zoneId.value = item.habitatId || ''
+  zooScene?.focusPlant(item.id, instant === true)
+}
+
 function onLabel(lab) {
   if (lab.kind === 'zoozone') openHabitat(lab.id)
   else if (lab.kind === 'zooanimal') {
     const item = animals.find((animal) => animal.id === lab.id)
     if (item) openAnimal(item)
+  } else if (lab.kind === 'zooplant') {
+    const item = plants.find((plant) => plant.id === lab.id)
+    if (item) openPlant(item)
+  } else if (lab.kind === 'zoosnake') {
+    returnTo.value = zoneId.value
+    pickSnake(lab.id)
+  } else if (lab.kind === 'zoolandmark') {
+    const item = LANDMARKS.find((mark) => mark.id === lab.id)
+    if (item) openLandmark(item)
   } else if (lab.kind === 'habitat') openHabitat(lab.id)
   else if (lab.kind === 'animal') {
     const item = animals.find((animal) => animal.id === lab.id)
@@ -663,7 +859,19 @@ function pickSnake(id) {
   snakePose.value = item.pose
   snakeHood.value = false
   snakeThermal.value = false
+  // openSection 会清掉 returnTo，这里先存下来再放回去
+  const back = returnTo.value
   if (section.value !== 'snakes') openSection('snakes')
+  returnTo.value = back
+}
+
+/** 点月亮：园区调暗，开手电，列出还醒着的物种。 */
+function enterNight() {
+  hour.value = 22
+  torchOn.value = true
+  zooScene?.setNightFocus(true)
+  panel.value = { type: 'night' }
+  showZooToast('月亮出来了：下面是还醒着的物种')
 }
 
 function syncSnake() {
@@ -688,8 +896,15 @@ watch(section, () => {
 })
 
 function onHour() {
-  scene?.setHour(Number(hour.value))
-  zooScene?.setHour(Number(hour.value))
+  const h = Number(hour.value)
+  scene?.setHour(h)
+  zooScene?.setHour(h)
+  // 拖回白天就自动关掉夜间观察，免得画面还压着一层暗色
+  const night = h < 5 || h >= 19
+  if (!night && torchOn.value) {
+    torchOn.value = false
+    zooScene?.setNightFocus(false)
+  }
 }
 
 function onWeather() {
@@ -774,8 +989,22 @@ onMounted(() => {
   zooScene = new ZooScene(zooCanvasRef.value, {
     onSelect: (meta) => {
       if (!meta) return
+      // 蛇、地标、月亮是模块入口，不是展品，先分流再谈面板
+      if (meta.type === 'snake') {
+        returnTo.value = meta.habitatId || zoneId.value
+        pickSnake(meta.id)
+        return
+      }
+      if (meta.type === 'landmark') {
+        openLandmark(meta)
+        return
+      }
+      if (meta.type === 'moon') {
+        enterNight()
+        return
+      }
       panel.value = meta
-      if (meta.type === 'animal') {
+      if (meta.type === 'animal' || meta.type === 'plant') {
         zoneId.value = meta.habitatId || ''
         showZooToast(`${meta.name}：${meta.summary || meta.fact || ''}`.slice(0, 56))
       } else if (meta.type === 'habitat') {
@@ -793,8 +1022,13 @@ onMounted(() => {
     // 深链首屏直接落到聚焦视角；用户手动点击仍保留平滑飞行
     if (item) openAnimal(item, true)
   }
+  const qPlant = typeof route.query.plant === 'string' ? route.query.plant : ''
+  if (!qAnimal && qPlant) {
+    const item = plants.find((plant) => plant.id === qPlant)
+    if (item) openPlant(item, true)
+  }
   const qRegion = typeof route.query.region === 'string' ? route.query.region : ''
-  if (!qAnimal && qRegion && habitatIds.has(qRegion)) openHabitat(qRegion)
+  if (!qAnimal && !qPlant && qRegion && habitatIds.has(qRegion)) openHabitat(qRegion)
 })
 
 onUnmounted(() => {
@@ -953,7 +1187,8 @@ onUnmounted(() => {
 /* 动物园是明亮天空，顶部文字和导航换成深色才看得清 */
 .wild.zoo-mode .wild-top {
   color: #1e3440;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+  /* 聚焦单品时背景可能是深色地面，白描边保证深色标题仍可读 */
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 12px rgba(255, 255, 255, 0.65);
 }
 
 .wild.zoo-mode .wild-top p,
@@ -1115,6 +1350,30 @@ onUnmounted(() => {
 
 .dossier dd {
   margin: 0;
+}
+
+/* 档案里可以下钻的字段：分类、保护 */
+.dt-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #d4b483;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+
+.dt-link:hover {
+  color: #f0d9a8;
+}
+
+.dt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0.2rem;
 }
 
 /* 区域（大洲/大洋）详情面板 */
@@ -1302,6 +1561,12 @@ onUnmounted(() => {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.1);
   font-size: 12.5px;
+}
+
+/* 当前物种所在的「纲」高亮，其余等级做对照 */
+.rank-row.on {
+  background: rgba(212, 180, 131, 0.16);
+  border-color: rgba(212, 180, 131, 0.45);
 }
 
 .rank-name {

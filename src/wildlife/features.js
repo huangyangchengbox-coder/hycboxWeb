@@ -1,19 +1,24 @@
+/**
+ * 栏目清单。hidden 的条目不再出现在导航和下拉里，只作为场景 id 存在：
+ * 它们由园区里的地标（landmarks.js）、蛇、月亮或档案下钻进入。
+ */
 export const SECTIONS = [
   { id: 'world', en: 'WORLD', name: '地球探索' },
   { id: 'habitats', en: 'HABITATS', name: '生态区域' },
   { id: 'animals', en: 'ANIMALS', name: '动物百科' },
-  { id: 'deep', en: 'DEEP OCEAN', name: '深海探索' },
-  { id: 'migration', en: 'MIGRATION', name: '迁徙路线' },
-  { id: 'food', en: 'FOOD WEB', name: '食物网' },
-  { id: 'night', en: 'NIGHT SAFARI', name: '夜间观察' },
-  { id: 'sounds', en: 'SOUNDS', name: '声音示意' },
-  { id: 'lifecycle', en: 'LIFE CYCLE', name: '生命周期' },
-  { id: 'conservation', en: 'IUCN', name: '保护专区' },
-  { id: 'prehistoric', en: 'PREHISTORIC', name: '史前世界' },
-  { id: 'insect', en: 'INSECTS', name: '昆虫视界' },
-  { id: 'lab', en: 'ECO LAB', name: '生态实验室' },
-  { id: 'snakes', en: 'SNAKES', name: '蛇族图鉴' },
-  { id: 'taxonomy', en: 'TAXONOMY', name: '分类速查' }
+  { id: 'plants', en: 'PLANTS', name: '植物图鉴' },
+  { id: 'deep', en: 'DEEP OCEAN', name: '深海探索', hidden: true },
+  { id: 'migration', en: 'MIGRATION', name: '迁徙路线', hidden: true },
+  { id: 'food', en: 'FOOD WEB', name: '食物网', hidden: true },
+  { id: 'night', en: 'NIGHT SAFARI', name: '夜间观察', hidden: true },
+  { id: 'sounds', en: 'SOUNDS', name: '声音示意', hidden: true },
+  { id: 'lifecycle', en: 'LIFE CYCLE', name: '生命周期', hidden: true },
+  { id: 'conservation', en: 'IUCN', name: '保护专区', hidden: true },
+  { id: 'prehistoric', en: 'PREHISTORIC', name: '史前世界', hidden: true },
+  { id: 'insect', en: 'INSECTS', name: '昆虫视界', hidden: true },
+  { id: 'lab', en: 'ECO LAB', name: '生态实验室', hidden: true },
+  { id: 'snakes', en: 'SNAKES', name: '蛇族图鉴', hidden: true },
+  { id: 'taxonomy', en: 'TAXONOMY', name: '分类速查', hidden: true }
 ]
 
 export const MIGRATIONS = [
@@ -66,6 +71,17 @@ export const SOUNDS = [
   { id: 'owl', name: '夜间鸟鸣', note: '合成示意，不是野外录音', freq: 440, type: 'triangle' }
 ]
 
+/** 动物 id → 可试听的合成音。没有列在这里的动物，档案里不出现试听按钮。 */
+export const SOUND_BY_ANIMAL = {
+  'african-lion': 'lion',
+  'asian-elephant': 'elephant',
+  'african-elephant': 'elephant',
+  'blue-whale': 'whale',
+  'humpback-whale-pac': 'whale',
+  'bottlenose-dolphin': 'dolphin',
+  'eurasian-eagle-owl': 'owl'
+}
+
 export const THREATS = {
   CR: '种群极小，盗猎、栖息地丧失或干旱都可能造成不可逆下降。',
   EN: '数量明显下降，常见压力包括盗猎、航运和栖息地破碎。',
@@ -93,7 +109,9 @@ export const SPECIALS = {
       { id: 'trex', name: '暴龙', shape: 'tall', color: '#8a5a3a', text: '白垩纪晚期的大型兽脚类，不是和猛犸象同时代。' },
       { id: 'mammoth', name: '真猛犸象', shape: 'quad', color: '#6a5344', text: '更新世冰河时期的长鼻类。' },
       { id: 'saber', name: '剑齿虎', shape: 'quad', color: '#c4a06a', text: '更新世的猫科动物，以长犬齿著称。' },
-      { id: 'meg', name: '巨齿鲨', shape: 'shark', color: '#7a8794', text: '中新世到上新世的巨型鲨鱼，早已灭绝。' }
+      { id: 'meg', name: '巨齿鲨', shape: 'shark', color: '#7a8794', text: '中新世到上新世的巨型鲨鱼，早已灭绝。' },
+      { id: 'archaeopteryx', name: '始祖鸟', shape: 'bird', color: '#8a7a5a', text: '侏罗纪晚期，长着羽毛却还有牙齿和长尾。化石出自德国索伦霍芬石灰岩。' },
+      { id: 'sinosauropteryx', name: '中华龙鸟', shape: 'quad', color: '#b08a5a', text: '白垩纪早期的小型兽脚类，化石出自辽宁西部，是第一批确认带羽毛的恐龙之一。' }
     ]
   },
   insect: {
