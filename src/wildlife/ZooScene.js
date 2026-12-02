@@ -9,44 +9,31 @@ import { PLANTS_BY_REGION } from './plants.js'
 import { critter } from './creatures.js'
 import { plantModel } from './plantModels.js'
 import { createZooPalette, buildZooGround, buildEnclosure } from './zooEnclosure.js'
-import { scatterInside } from './regionShapes.js'
+import { scatterInside, pointInPolygon, distanceToEdge } from './regionShapes.js'
 import { edgeSpots, landmarksFor } from './landmarks.js'
 import { landmarkModel } from './landmarkModels.js'
 import { snakesForZone } from './snakes.js'
 import { buildAtlasSnake } from './snakeBuilder.js'
 
-const ZOO_LAYOUT = {
-  // 七大洲（7个）
-  asia:           { gx: -1, gy: -1 },
-  africa:         { gx:  0, gy: -1 },
-  europe:         { gx:  1, gy: -1 },
-  'north-america':{ gx: -1, gy:  0 },
-  'south-america':{ gx:  0, gy:  0 },
-  oceania:        { gx:  1, gy:  0 },
-  antarctica:     { gx:  2, gy:  0 },
-  // 四大洋（4个）
-  pacific:        { gx: -1, gy:  1 },
-  atlantic:       { gx:  0, gy:  1 },
-  indian:         { gx:  1, gy:  1 },
-  arctic:         { gx:  2, gy:  1 }
-}
-
 const CAM = {
-  overview: { pos: new THREE.Vector3(0, 94, 118), target: new THREE.Vector3(0, 0, 12) },
-  // 园区视角要能看全整个洲，洲最长边 22 单位
-  zone: { pos: new THREE.Vector3(0, 15, 29), target: new THREE.Vector3(0, 0.8, 0) },
+  // 一次只显示一个园区，镜头直接框住它（园区放大后最长边约 38 单位）。
+  // 视点压到地面以下：画面整体上移，园区才不会落到底部导览栏后面。
+  fit: { pos: new THREE.Vector3(0, 30, 42), target: new THREE.Vector3(0, -9, 0) },
   // 斜俯视、略拉远：方块动物整体入镜，不会被顶部标题或底部导览栏裁切
-  focus: { pos: new THREE.Vector3(2.2, 2.6, 5.4), target: new THREE.Vector3(0, 0.3, 0) }
+  focus: { pos: new THREE.Vector3(3.4, 4.2, 8.4), target: new THREE.Vector3(0, -0.6, 0) }
 }
 
-// 园区最长边：洲轮廓投影后的实际尺寸
+// 园区按 22 单位建，再整体放大：围栏、地形、标牌等比变大，不会显得空荡。
 const ZONE_SIZE = 22
-const GRID_COLS = 4
-const GRID_ROWS = 3
-const GRID_SPACING_X = 28
-const GRID_SPACING_Z = 26
-const TOTAL_W = (GRID_COLS - 1) * GRID_SPACING_X
-const TOTAL_D = (GRID_ROWS - 1) * GRID_SPACING_Z
+const ZONE_SCALE = 1.75
+const ZONE_SPAN = ZONE_SIZE * ZONE_SCALE
+// 动物/植物/蛇的间距倍率：比园区放大的倍数再多一点，才叫「分散」
+const SPREAD = ZONE_SCALE * 1.22
+// 生物模型自己的放大倍数：比园区小，于是园区更空、更像一片生境
+const ANIMAL_SCALE = 1.35
+const PLANT_SCALE = 1.25
+const SNAKE_SCALE = 0.8
+const LANDMARK_SCALE = 1.4
 
 const EASE = (t) => t * t * (3 - 2 * t)
 
@@ -63,6 +50,27 @@ function fallbackSpot(index, count) {
     x: ((index % cols) - (cols - 1) / 2) * 3.6,
     z: (Math.floor(index / cols) - Math.ceil(count / cols) / 2 + 0.5) * 4
   }
+}
+
+/**
+ * 植物挨着某只动物摆：一棵树旁边站一两只动物，比「动物区 + 植物区」更像一片生境。
+ * 找不到合适位置（出界或贴边）就返回 null，交给网格兜底。
+ */
+function plantSpotFor(poly, animalSpots, item, index, total) {
+  if (!poly || !animalSpots.length) return null
+  const host = animalSpots[Math.floor((index * animalSpots.length) / Math.max(1, total))] || animalSpots[0]
+  const base = (hashSeed(item.id) % 360) * (Math.PI / 180)
+  for (const dist of [3.2, 4.4, 2.6]) {
+    for (const turn of [0, Math.PI, Math.PI / 2, -Math.PI / 2, Math.PI / 4, -Math.PI / 4]) {
+      const angle = base + turn
+      const x = host.x + Math.cos(angle) * dist
+      const z = host.z + Math.sin(angle) * dist
+      if (!pointInPolygon(x, z, poly)) continue
+      if (distanceToEdge(x, z, poly) < 1.8) continue
+      return { x, z }
+    }
+  }
+  return null
 }
 
 function skyTexture() {
@@ -179,16 +187,17 @@ export class ZooScene {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
 
     this.scene = new THREE.Scene()
-    this.scene.fog = new THREE.Fog(0xcceeff, 55, 150)
+    // 单园区视角下相机离地面约 45 单位，雾要推远，否则围栏远端会被糊成一片白
+    this.scene.fog = new THREE.Fog(0xcceeff, 70, 210)
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400)
-    this.camera.position.copy(CAM.overview.pos)
+    this.camera.position.copy(CAM.fit.pos)
     this.controls = new OrbitControls(this.camera, this.canvas)
     this.controls.enableDamping = true
     this.controls.dampingFactor = 0.06
     this.controls.maxPolarAngle = Math.PI / 2 - 0.04
     this.controls.minDistance = 3
     this.controls.maxDistance = 110
-    this.controls.target.copy(CAM.overview.target)
+    this.controls.target.copy(CAM.fit.target)
     this.controls.update()
 
     const sky = new THREE.Mesh(
@@ -247,46 +256,54 @@ export class ZooScene {
 
   #buildZoo() {
     const P = this.palette
-    const halfX = TOTAL_W / 2 + 16
-    const halfZ = TOTAL_D / 2 + 16
-    this.groundGroup = buildZooGround(P, halfX, halfZ)
+    const half = ZONE_SPAN / 2 + 14
+    this.groundGroup = buildZooGround(P, half, half)
     this.scene.add(this.groundGroup)
 
+    // 生物和地标挂在单独的组里，不跟着园区一起放大：
+    // 园区变大、动物不变大，中间的空地才是「分散」。
+    this.occupants = new THREE.Group()
+    this.scene.add(this.occupants)
+
     for (const habitat of HABITATS) {
-      const layout = ZOO_LAYOUT[habitat.id]
-      if (!layout) continue
       const zone = buildEnclosure(habitat, P, ZONE_SIZE)
-      const x = layout.gx * GRID_SPACING_X
-      const z = layout.gy * GRID_SPACING_Z
-      zone.position.set(x, 0, z)
+      zone.position.set(0, 0, 0)
+      zone.scale.setScalar(ZONE_SCALE)
+      zone.visible = false
       this.scene.add(zone)
 
-      // 动物落在洲轮廓内部：离边界留出余量，边缘留给地形，避免被山挡住
-      const poly = zone.userData.poly
-      const count = habitat.animals.length
-      const spots = poly
-        ? scatterInside(poly, count, { margin: 2.3, minEdge: 1.9, seed: hashSeed(habitat.id) })
-        : []
+      // 摆位用的轮廓：和放大后的园区对齐
+      const basePoly = zone.userData.poly
+      const poly = basePoly ? basePoly.map(([x, z]) => [x * ZONE_SCALE, z * ZONE_SCALE]) : null
 
       const occupants = []
-      habitat.animals.forEach((animal, index) => {
+      const push = (entry) => {
+        this.entries.push(entry)
+        occupants.push(entry)
+        this.occupants.add(entry.mesh, entry.hit)
+      }
+
+      // 动物：轮廓内撒开，间距比园区放大倍数再宽一点
+      const animals = habitat.animals
+      const animalSpots = poly
+        ? scatterInside(poly, animals.length, {
+          margin: 2.3 * SPREAD, minEdge: 1.9 * ZONE_SCALE, seed: hashSeed(habitat.id)
+        })
+        : []
+      animals.forEach((animal, index) => {
         const mesh = critter(animal.shape, animal.color, animal.id)
-        mesh.scale.setScalar(0.92)
-        const spot = spots[index] || fallbackSpot(index, count)
-        const lx = spot.x
-        const lz = spot.z
-        mesh.position.set(lx, 0.16, lz)
+        mesh.scale.setScalar(ANIMAL_SCALE)
+        const spot = animalSpots[index] || fallbackSpot(index, animals.length)
+        mesh.position.set(spot.x, 0.16, spot.z)
         mesh.rotation.y = 0.35 + (index % 3) * 0.2
         mesh.traverse((o) => { o.userData.fromCreatureCache = true })
-        zone.add(mesh)
         const hit = new THREE.Mesh(
-          new THREE.SphereGeometry(0.95, 8, 8),
+          new THREE.SphereGeometry(0.95 * ANIMAL_SCALE, 8, 8),
           new THREE.MeshBasicMaterial({ visible: false })
         )
-        hit.position.set(lx, 1.1, lz)
+        hit.position.set(spot.x, 1.1 * ANIMAL_SCALE, spot.z)
         hit.userData = { kind: 'zooanimal', id: animal.id }
-        zone.add(hit)
-        const entry = {
+        push({
           id: animal.id,
           kind: 'animal',
           meta: { type: 'animal', ...animal, habitatId: habitat.id, habitatName: habitat.name },
@@ -294,34 +311,26 @@ export class ZooScene {
           hit,
           zone,
           habitatId: habitat.id,
-          local: new THREE.Vector3(lx, 1.1, lz)
-        }
-        this.entries.push(entry)
-        occupants.push(entry)
+          local: new THREE.Vector3(spot.x, 1.1 * ANIMAL_SCALE, spot.z)
+        })
       })
 
-      // 植物与动物同款：轮廓内撒点、独立模型、独立点击热区
+      // 植物贴着动物摆：树旁边站一两只动物，比各摆各的更像一片生境
       const plants = PLANTS_BY_REGION[habitat.id] || []
-      const plantSpots = poly
-        ? scatterInside(poly, plants.length, {
-          margin: 1.8, minEdge: 1.0, maxEdge: 5.5, seed: hashSeed(habitat.id) + 41
-        })
-        : []
       plants.forEach((item, index) => {
         const mesh = plantModel(item.form, item.color)
-        mesh.scale.setScalar(0.82)
-        const spot = plantSpots[index] || fallbackSpot(index, plants.length)
+        mesh.scale.setScalar(PLANT_SCALE)
+        const spot = plantSpotFor(poly, animalSpots, item, index, plants.length)
+          || fallbackSpot(index, plants.length)
         mesh.position.set(spot.x, 0.14, spot.z)
         mesh.rotation.y = index * 0.9
-        zone.add(mesh)
         const hit = new THREE.Mesh(
-          new THREE.SphereGeometry(0.85, 8, 8),
+          new THREE.SphereGeometry(0.85 * PLANT_SCALE, 8, 8),
           new THREE.MeshBasicMaterial({ visible: false })
         )
-        hit.position.set(spot.x, 1.0, spot.z)
+        hit.position.set(spot.x, 1.0 * PLANT_SCALE, spot.z)
         hit.userData = { kind: 'zooplant', id: item.id }
-        zone.add(hit)
-        const entry = {
+        push({
           id: item.id,
           kind: 'plant',
           meta: { type: 'plant', ...item, habitatId: habitat.id, habitatName: habitat.name },
@@ -329,33 +338,31 @@ export class ZooScene {
           hit,
           zone,
           habitatId: habitat.id,
-          local: new THREE.Vector3(spot.x, 1.0, spot.z)
-        }
-        this.entries.push(entry)
-        occupants.push(entry)
+          local: new THREE.Vector3(spot.x, 1.0 * PLANT_SCALE, spot.z)
+        })
       })
+
       // 蛇：园区里的蛇就是蛇族图鉴的入口。按分布放在对应区域，贴着地面爬。
       const snakes = snakesForZone(habitat.id)
       const snakeSpots = poly
         ? scatterInside(poly, snakes.length, {
-          margin: 2.4, minEdge: 1.3, maxEdge: 6.4, seed: hashSeed(habitat.id) + 137
+          margin: 2.4 * ZONE_SCALE, minEdge: 1.3 * ZONE_SCALE, maxEdge: 6.4 * ZONE_SCALE,
+          seed: hashSeed(habitat.id) + 137
         })
         : []
       snakes.forEach((spec, index) => {
         const mesh = buildAtlasSnake(spec)
-        mesh.scale.setScalar(0.5)
+        mesh.scale.setScalar(SNAKE_SCALE)
         const spot = snakeSpots[index] || fallbackSpot(index, snakes.length)
         mesh.position.set(spot.x, 0.02, spot.z)
         mesh.rotation.y = index * 1.1
-        zone.add(mesh)
         const hit = new THREE.Mesh(
-          new THREE.SphereGeometry(0.72, 8, 8),
+          new THREE.SphereGeometry(0.72 * SNAKE_SCALE, 8, 8),
           new THREE.MeshBasicMaterial({ visible: false })
         )
-        hit.position.set(spot.x, 0.34, spot.z)
+        hit.position.set(spot.x, 0.34 * SNAKE_SCALE, spot.z)
         hit.userData = { kind: 'zoosnake', id: spec.id }
-        zone.add(hit)
-        const entry = {
+        push({
           id: spec.id,
           kind: 'snake',
           meta: { type: 'snake', ...spec, habitatId: habitat.id, habitatName: habitat.name },
@@ -363,29 +370,26 @@ export class ZooScene {
           hit,
           zone,
           habitatId: habitat.id,
-          local: new THREE.Vector3(spot.x, 0.34, spot.z)
-        }
-        this.entries.push(entry)
-        occupants.push(entry)
+          local: new THREE.Vector3(spot.x, 0.34 * SNAKE_SCALE, spot.z)
+        })
       })
 
       // 地标：探索模块的入口，沿围栏内侧等距摆放，不和动物抢位置
       const marks = landmarksFor(habitat.id)
-      const markSpots = poly ? edgeSpots(poly, marks.length, 1.9) : []
+      const markSpots = poly ? edgeSpots(poly, marks.length, 1.9 * ZONE_SCALE) : []
       marks.forEach((lm, index) => {
         const mesh = landmarkModel(lm.kind, {})
+        mesh.scale.setScalar(LANDMARK_SCALE)
         const spot = markSpots[index] || fallbackSpot(index, marks.length)
         mesh.position.set(spot.x, 0.02, spot.z)
         mesh.rotation.y = (hashSeed(lm.id) % 63) / 10
-        zone.add(mesh)
         const hit = new THREE.Mesh(
-          new THREE.SphereGeometry(1.0, 8, 8),
+          new THREE.SphereGeometry(1.0 * LANDMARK_SCALE, 8, 8),
           new THREE.MeshBasicMaterial({ visible: false })
         )
-        hit.position.set(spot.x, 1.05, spot.z)
+        hit.position.set(spot.x, 1.05 * LANDMARK_SCALE, spot.z)
         hit.userData = { kind: 'zoolandmark', id: lm.id }
-        zone.add(hit)
-        const entry = {
+        push({
           id: lm.id,
           kind: 'landmark',
           meta: { type: 'landmark', ...lm, habitatId: habitat.id, habitatName: habitat.name },
@@ -393,13 +397,11 @@ export class ZooScene {
           hit,
           zone,
           habitatId: habitat.id,
-          local: new THREE.Vector3(spot.x, 1.05, spot.z)
-        }
-        this.entries.push(entry)
-        occupants.push(entry)
+          local: new THREE.Vector3(spot.x, 1.05 * LANDMARK_SCALE, spot.z)
+        })
       })
 
-      this.zones.set(habitat.id, { habitat, zone, occupants, layout })
+      this.zones.set(habitat.id, { habitat, zone, occupants })
     }
   }
 
@@ -420,51 +422,58 @@ export class ZooScene {
     }
   }
 
-  /** 地理标牌只在鸟瞰/园区视角显示，单品聚焦时会被相机放大挡住画面。 */
+  /** 地理标牌只在园区视角显示，单品聚焦时会被相机放大挡住画面。 */
   #setGeoSprites(zone, visible) {
     zone?.traverse((obj) => {
       if (obj.userData?.isGeoSprite) obj.visible = visible
     })
   }
 
-  /** 全景鸟瞰：所有园区和动物都可见。 */
-  showOverview(instant = false) {
-    this.mode = 'overview'
-    this.focusedId = null
-    this.zoneId = null
-    for (const { zone } of this.zones.values()) {
-      zone.visible = true
-      this.#setGeoSprites(zone, true)
-    }
-    for (const entry of this.entries) {
-      entry.mesh.visible = true
-      entry.hit.visible = true
-    }
-    this.#fly(CAM.overview.pos, CAM.overview.target, instant)
-    this.onSelect?.(null)
+  /** 山体/树林等地形装饰：看整片园区时保留，聚焦单只动物时收起来避免遮挡。 */
+  #setTerrain(zone, visible) {
+    if (zone?.userData?.terrain) zone.userData.terrain.visible = visible
   }
 
-  /** 只看一个园区里的全部动物。 */
-  focusZone(habitatId) {
+  /**
+   * 一次只显示一片园区：其余 10 片围栏连里面的生物全部隐藏。
+   * 园区被整体放大过，镜头直接框住这一片，动物才看得清、点得准。
+   */
+  showZone(habitatId, instant = false) {
     const item = this.zones.get(habitatId)
-    if (!item) return
+    if (!item) return false
     this.mode = 'zone'
     this.zoneId = habitatId
     this.focusedId = null
     for (const [id, zoneItem] of this.zones) {
-      zoneItem.zone.visible = id === habitatId
-      this.#setGeoSprites(zoneItem.zone, true)
+      const on = id === habitatId
+      zoneItem.zone.visible = on
+      if (on) {
+        this.#setGeoSprites(zoneItem.zone, true)
+        this.#setTerrain(zoneItem.zone, true)
+      }
     }
     for (const entry of this.entries) {
-      entry.mesh.visible = entry.habitatId === habitatId
-      entry.hit.visible = entry.habitatId === habitatId
+      const on = entry.habitatId === habitatId
+      entry.mesh.visible = on
+      entry.hit.visible = on
     }
-    const p = item.zone.position
-    this.#fly(
-      new THREE.Vector3(p.x + CAM.zone.pos.x, CAM.zone.pos.y, p.z + CAM.zone.pos.z),
-      new THREE.Vector3(p.x, CAM.zone.target.y, p.z)
-    )
-    this.onSelect?.({ type: 'habitat', ...item.habitat })
+    this.#fly(CAM.fit.pos, CAM.fit.target, instant)
+    return true
+  }
+
+  /**
+   * 「看全园区」：镜头退回整片围栏，园区里的动物全部露出来。
+   * 已经没有「11 片一起鸟瞰」了，所以这里只是重框当前园区，不动面板。
+   */
+  showOverview(instant = false) {
+    const id = this.zones.has(this.zoneId) ? this.zoneId : HABITATS[0].id
+    return this.showZone(id, instant)
+  }
+
+  /** 从地球光球 / 左侧导航进入某个洲：只显示这个洲的园区。 */
+  focusZone(habitatId) {
+    if (!this.showZone(habitatId)) return
+    this.onSelect?.({ type: 'habitat', ...this.zones.get(habitatId).habitat })
   }
 
   /** 点击动物或植物：只显示它和它所在的园区。instant 用于深链首屏直接到位。 */
@@ -477,14 +486,20 @@ export class ZooScene {
     this.focusedId = id
     this.zoneId = entry.habitatId
     for (const [zoneId, item] of this.zones) {
-      item.zone.visible = zoneId === entry.habitatId
-      this.#setGeoSprites(item.zone, zoneId !== entry.habitatId)
+      const on = zoneId === entry.habitatId
+      item.zone.visible = on
+      // 聚焦单个物种时，地理标牌和放大后的山体树林都会挡住主体
+      if (on) {
+        this.#setGeoSprites(item.zone, false)
+        this.#setTerrain(item.zone, false)
+      }
     }
     for (const item of this.entries) {
       item.mesh.visible = item.id === id
       item.hit.visible = item.id === id
     }
-    const world = entry.local.clone().add(entry.zone.position)
+    // 园区都摆在原点、生物也不跟着园区缩放，entry.local 就是世界坐标
+    const world = entry.local.clone()
     this.#fly(
       world.clone().add(CAM.focus.pos),
       world.clone().add(CAM.focus.target),
@@ -508,22 +523,11 @@ export class ZooScene {
   focusLandmark(id) {
     const entry = this.entries.find((item) => item.id === id && item.kind === 'landmark')
     if (!entry) return
-    this.mode = 'zone'
-    this.zoneId = entry.habitatId
-    this.focusedId = null
-    for (const [zoneId, item] of this.zones) {
-      item.zone.visible = zoneId === entry.habitatId
-      this.#setGeoSprites(item.zone, true)
-    }
-    for (const item of this.entries) {
-      const on = item.habitatId === entry.habitatId
-      item.mesh.visible = on
-      item.hit.visible = on
-    }
-    const world = entry.local.clone().add(entry.zone.position)
+    this.showZone(entry.habitatId)
+    const world = entry.local.clone()
     this.#fly(
-      world.clone().add(new THREE.Vector3(3.6, 3.2, 6.4)),
-      world.clone().add(new THREE.Vector3(0, 0.7, 0))
+      world.clone().add(new THREE.Vector3(3.6, 3.4, 6.6)),
+      world.clone().add(new THREE.Vector3(0, 0.8, 0))
     )
   }
 
@@ -627,58 +631,44 @@ export class ZooScene {
     const height = parent?.clientHeight || window.innerHeight
     const out = []
     const world = new THREE.Vector3()
-    if (this.mode === 'overview') {
-      for (const { habitat, zone } of this.zones.values()) {
-        if (!zone.visible) continue
-        world.set(zone.position.x, 2.2, zone.position.z).project(this.camera)
-        if (world.z > 1) continue
-        out.push({
-          id: habitat.id,
-          name: habitat.name,
-          kind: 'zoozone',
-          x: (world.x * 0.5 + 0.5) * width,
-          y: (-world.y * 0.5 + 0.5) * height
-        })
-      }
-    } else {
-      // 亚洲园区会有 20 多个可点对象，蛇的标签一多就糊成一片。
-      // 蛇超过 4 条的区域只留模型不留标签，靠看地面找；少量蛇的区域仍然标出来。
-      const snakeCount = this.entries.filter((e) => e.mesh.visible && e.kind === 'snake').length
-      const showSnakeLabels = snakeCount <= 4
-      for (const entry of this.entries) {
-        if (!entry.mesh.visible) continue
-        if (entry.kind === 'snake' && !showSnakeLabels) continue
-        entry.mesh.getWorldPosition(world)
-        world.y += entry.kind === 'snake' ? 0.9 : 1.7
-        world.project(this.camera)
-        if (world.z > 1) continue
-        out.push({
-          id: entry.id,
-          name: entry.meta.name,
-          kind: LABEL_KIND[entry.kind] || 'zooanimal',
-          x: (world.x * 0.5 + 0.5) * width,
-          y: (-world.y * 0.5 + 0.5) * height,
-          selected: entry.id === this.focusedId
-        })
-      }
-      // 标签防重叠：地标先占位，其余标签再依次避开已经放好的
-      const placed = []
-      const spread = (list) => {
-        for (const item of list) {
-          for (const other of placed) {
-            const dx = Math.abs(item.x - other.x)
-            if (dx > 86) continue
-            const dy = item.y - other.y
-            if (Math.abs(dy) >= 24) continue
-            item.y = other.y + (dy >= 0 ? 24 : -24)
-          }
-          placed.push(item)
-        }
-      }
-      out.sort((a, b) => a.y - b.y)
-      spread(out.filter((item) => item.kind === 'zoolandmark'))
-      spread(out.filter((item) => item.kind !== 'zoolandmark'))
+    // 一次只显示一片园区，标签全部来自可见展品；园区名交给页面标题，不再重复标。
+    // 亚洲园区会有 20 多个可点对象，蛇的标签一多就糊成一片：
+    // 蛇超过 4 条的区域只留模型不留标签，少量蛇的区域仍然标出来。
+    const snakeCount = this.entries.filter((e) => e.mesh.visible && e.kind === 'snake').length
+    const showSnakeLabels = snakeCount <= 4
+    for (const entry of this.entries) {
+      if (!entry.mesh.visible) continue
+      if (entry.kind === 'snake' && !showSnakeLabels) continue
+      entry.mesh.getWorldPosition(world)
+      world.y += entry.kind === 'snake' ? 0.9 : 1.7
+      world.project(this.camera)
+      if (world.z > 1) continue
+      out.push({
+        id: entry.id,
+        name: entry.meta.name,
+        kind: LABEL_KIND[entry.kind] || 'zooanimal',
+        x: (world.x * 0.5 + 0.5) * width,
+        y: (-world.y * 0.5 + 0.5) * height,
+        selected: entry.id === this.focusedId
+      })
     }
+    // 标签防重叠：地标先占位，其余标签再依次避开已经放好的
+    const placed = []
+    const spread = (list) => {
+      for (const item of list) {
+        for (const other of placed) {
+          const dx = Math.abs(item.x - other.x)
+          if (dx > 86) continue
+          const dy = item.y - other.y
+          if (Math.abs(dy) >= 24) continue
+          item.y = other.y + (dy >= 0 ? 24 : -24)
+        }
+        placed.push(item)
+      }
+    }
+    out.sort((a, b) => a.y - b.y)
+    spread(out.filter((item) => item.kind === 'zoolandmark'))
+    spread(out.filter((item) => item.kind !== 'zoolandmark'))
     this.onLabels(out)
   }
 
@@ -703,7 +693,10 @@ export class ZooScene {
       const dt = Math.min(0.05, this.clock.getDelta())
       const t = this.clock.elapsedTime
       if (!this.reduced) {
-        for (const item of this.zones.values()) item.zone.userData.climateFx?.animate?.(t, dt)
+        for (const item of this.zones.values()) {
+          if (!item.zone.visible) continue
+          item.zone.userData.climateFx?.animate?.(t, dt)
+        }
         for (const entry of this.entries) {
           if (!entry.mesh.visible) continue
           // 夜间观察时，昼行动物停下来，只剩夜行的还在动

@@ -1,7 +1,10 @@
 /**
  * 站点一级导航。
  * children 里的 route 都对应 router 里已注册的页面。
- * 新增页面时在这里挂一条，顶部导航会自动同步。
+ * 新增页面时在这里挂一条，顶部导航与搜索索引会自动同步。
+ *
+ * 一级模块：宇宙 / 生命 / 知识 / 运动 / 游戏 / 实验室。
+ * 天文、数学、化学都是「知识」的二级入口；城市只留在管理员页面。
  */
 export const SITE_MODULES = [
   {
@@ -35,27 +38,8 @@ export const SITE_MODULES = [
       { name: '旋转黑洞', route: '/kerr', desc: '克尔度规下的吸积盘与光线弯曲' },
       { name: '光谱', route: '/spectra', desc: '光的分解与色彩实验' },
       { name: '公式像素', route: '/formula', desc: '从公式到像素的四个数值实验' },
-      { name: '天象', route: '/sky', desc: '地日月三球仪：月相、日食、四季、二十四节气' },
       { name: '太阳系漫游', route: '/solarsystem', desc: '交互式 3D 太阳系：行星聚焦、比例切换、第一人称漫游' }
     ]
-  },
-  {
-    id: 'math',
-    name: '数学',
-    en: 'MATH',
-    icon: '📐',
-    route: '/math',
-    hint: '分形 · 曲面 · 变换',
-    children: []
-  },
-  {
-    id: 'chem',
-    name: '化学',
-    en: 'CHEM',
-    icon: '⚗️',
-    route: '/chem',
-    hint: '元素 · 成键 · 反应',
-    children: []
   },
   {
     id: 'life',
@@ -97,23 +81,17 @@ export const SITE_MODULES = [
     ]
   },
   {
-    id: 'city',
-    name: '城市',
-    en: 'CITY',
-    icon: '🏙️',
-    route: '/city',
-    hint: '六张网 · 3D 数字孪生',
-    children: []
-  },
-  {
-    id: 'library',
-    name: '图书文献',
-    en: 'LIBRARY',
+    id: 'knowledge',
+    name: '知识',
+    en: 'KNOWLEDGE',
     icon: '📚',
     route: '/library',
-    hint: '书架 · 诗词古文 · PDF/EPUB',
+    hint: '典籍 · 天文 · 数理化',
     children: [
-      { name: '图书文献', route: '/library', desc: '本地书库在线阅读：蜻蜓图鉴、动物百科、网球、历史漫画；诗词古文沉浸式卷轴阅读' }
+      { name: '图书文献', route: '/library', desc: '本地书库在线阅读：蜻蜓图鉴、动物百科、网球、历史漫画；诗词古文沉浸式卷轴阅读' },
+      { name: '天文', route: '/sky', desc: '地日月三球仪：月相、日食、四季、二十四节气' },
+      { name: '数学', route: '/math', desc: '分形、曲面、变换与概率的交互可视化' },
+      { name: '化学', route: '/chem', desc: '元素周期表、分子结构、成键与反应' }
     ]
   },
   {

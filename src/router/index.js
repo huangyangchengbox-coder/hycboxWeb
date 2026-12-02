@@ -50,10 +50,11 @@ const routes = [
         meta: { public: true, immersive: true }
       },
       {
+        // 城市模块只在管理员页面开放，公开导航与知识大陆都不再入口
         path: 'city',
         name: 'city',
         component: () => import('../views/CityView.vue'),
-        meta: { public: true, immersive: true }
+        meta: { immersive: true }
       },
       {
         path: 'tennis',

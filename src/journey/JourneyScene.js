@@ -702,18 +702,11 @@ export class JourneyScene {
     }
 
     // 4) 知识碑：沿一段弧错落排开，一根碑就是一个模块
-    const STELES_POS = [
-      [-18, -9],
-      [-13, -15],
-      [-8, -20],
-      [-3, -23],
-      [3, -23],
-      [8, -20],
-      [13, -15],
-      [18, -9]
-    ]
+    // 石碑沿营地后侧排成一道弧线，数量变化（现在是 6 块）也能自动均布
+    const count = MODULE_STELES.length
     MODULE_STELES.forEach((mod, i) => {
-      const pos = STELES_POS[i % STELES_POS.length]
+      const t = count > 1 ? i / (count - 1) : 0.5
+      const pos = [(t - 0.5) * 36, -9 - Math.sin(t * Math.PI) * 14]
       const stele = this.#buildStele(mod)
       // 石碑要在远景里看清碑文和图案，整体放大到营地尺寸的 2.2 倍
       stele.scale.setScalar(2.2)

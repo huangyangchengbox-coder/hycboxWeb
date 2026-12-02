@@ -3,7 +3,7 @@
     <canvas ref="canvasRef" class="wild-canvas" v-show="!zooMode"></canvas>
     <canvas ref="zooCanvasRef" class="wild-canvas" v-show="zooMode"></canvas>
     <WorldMenu>
-      <button v-if="zooMode" type="button" class="wm-link ghost" @click="showZooOverview">全景鸟瞰</button>
+      <button v-if="zooMode" type="button" class="wm-link ghost" @click="showZooOverview">看全园区</button>
       <button v-else type="button" class="wm-link ghost" @click="openSection('world')">{{ section === 'world' ? '重置地球' : '返回地球' }}</button>
       <button v-if="returnTo" type="button" class="wm-link ghost" @click="backToRegion">← 返回{{ regionName(returnTo) }}</button>
       <button type="button" class="wm-link ghost" @click="toggleRoam">{{ freeRoam ? '退出漫游' : '自由漫游' }}</button>
@@ -65,9 +65,8 @@
       <button
         type="button"
         class="zoo-nav-btn"
-        :class="{ active: zooOverview }"
         @click="showZooOverview"
-      >🗺️ 全景鸟瞰</button>
+      >🏞️ 看全园区</button>
       <button
         v-for="item in habitatZones"
         :key="item.id"
@@ -556,7 +555,6 @@ const moduleSection = computed(() => moduleIds.includes(section.value))
 const navSections = computed(() => sections.filter((item) => !item.hidden))
 // 地球栏目渲染 WildlifeScene 的地球，其余三个走动物园的洲形状园区
 const zooMode = computed(() => ['habitats', 'animals', 'plants'].includes(section.value))
-const zooOverview = computed(() => zooMode.value && !zoneId.value && !panel.value)
 const habitatZones = computed(() => habitats.map((item) => ({ ...item, emoji: HABITAT_EMOJI[item.id] || '🌍' })))
 const showGallery = computed(() => !moduleSection.value && section.value !== 'prehistoric' && section.value !== 'insect')
 const sectionMeta = computed(() => sections.find((item) => item.id === section.value))
@@ -656,9 +654,11 @@ function openSection(id) {
     return
   }
   if (id === 'habitats' || id === 'animals' || id === 'plants') {
-    zoneId.value = ''
+    // 一次只显示一片园区，所以进来就落在「当前洲」或者第一片
     view.value = ''
-    zooScene?.showOverview()
+    const zone = habitatIds.has(zoneId.value) ? zoneId.value : habitats[0].id
+    zoneId.value = zone
+    zooScene?.showZone(zone)
     return
   }
   if (id === 'migration') {
@@ -784,11 +784,13 @@ function exitNight() {
   panel.value = null
 }
 
+/** 「看全园区」：从单个物种的聚焦视角退回整片围栏，园区里的动物全部露出来。 */
 function showZooOverview() {
-  zoneId.value = ''
   panel.value = null
   if (zooMode.value) {
-    zooScene?.showOverview()
+    const zone = habitatIds.has(zoneId.value) ? zoneId.value : habitats[0].id
+    zoneId.value = zone
+    zooScene?.showZone(zone)
     return
   }
   section.value = 'habitats'

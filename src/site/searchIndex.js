@@ -48,7 +48,6 @@ async function build() {
     skateboard,
     sports,
     games,
-    city,
     life,
     poetry,
     manifest,
@@ -64,7 +63,6 @@ async function build() {
     import('../skateboard/catalog.js'),
     import('../sports/catalog.js'),
     import('../games/catalog.js'),
-    import('../city/catalog.js'),
     import('../life/catalog.js'),
     import('../books/poetry.js'),
     import('../books/manifest.js'),
@@ -103,6 +101,7 @@ async function build() {
     { id: 'cameras', name: '摄像头监控', path: '/cameras', desc: '萤石摄像头实时预览' },
     { id: 'publish', name: '发布管理', path: '/publish', desc: '应用发布与上架' },
     { id: 'hub-entries', name: '首页入口', path: '/hub-entries', desc: '首页入口配置' },
+    { id: 'city', name: '城市数字孪生', path: '/city', desc: '六张网 · 3D 智慧城市（管理员页面）' },
     { id: 'ai-image', name: 'Agnes AI 图片', path: '/ai-image', desc: 'AI 图片生成' },
     { id: 'ai-video', name: 'Agnes AI 视频', path: '/ai-video', desc: 'AI 视频生成' }
   ]) {
@@ -150,11 +149,6 @@ async function build() {
   // 游戏大厅 8 个游戏
   for (const g of games.GAMES || []) {
     out.push(item(`game-${g.id}`, g.name, 'knowledge', g.route || `/games?play=${g.id}`, g.en || '', g.tag || ''))
-  }
-
-  // 城市 6 张网
-  for (const n of city.NETS || []) {
-    out.push(item(`city-net-${n.id}`, n.name, 'knowledge', '/city', n.en || '', n.tag || '', [n.icon]))
   }
 
   // 生命演化：里程碑 / 机制 / 大灭绝

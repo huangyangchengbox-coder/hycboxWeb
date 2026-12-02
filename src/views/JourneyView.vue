@@ -118,7 +118,7 @@
         <div class="jr-layer-en">{{ continent?.en }}</div>
         <h2>{{ continent?.name }}</h2>
         <p>{{ continent?.blurb }}</p>
-        <div class="jr-stele-hint">拖动旋转 · 点击石碑查看详情 · 底部可切换八大模块</div>
+        <div class="jr-stele-hint">拖动旋转 · 点击石碑查看详情 · 底部可切换{{ MODULE_STELES.length }}大模块</div>
       </div>
 
       <div class="jr-camp-layer">
@@ -139,7 +139,7 @@
         </button>
       </div>
 
-      <!-- 八块知识碑的模块导航 -->
+      <!-- 六块知识碑的模块导航 -->
       <nav class="jr-stele-nav">
         <button
           v-for="mod in MODULE_STELES"
@@ -161,7 +161,7 @@
         <span class="jr-tip-sep">·</span>
         <span><b>人物</b> 进他的领域</span>
         <span class="jr-tip-sep">·</span>
-        <span><b>城</b> 进城市</span>
+        <span><b>城</b> 仅管理员页面</span>
       </div>
     </div>
 
@@ -227,7 +227,24 @@
       <div class="jr-stele-tags">
         <span v-for="tag in selectedStele.tags" :key="tag">{{ tag }}</span>
       </div>
-      <button type="button" class="jr-stele-enter" @click="openModule(selectedStele.route)">
+      <!-- 「知识」下面还挂着图书文献 / 天文 / 数学 / 化学，直接列成入口 -->
+      <div v-if="selectedStele.children?.length" class="jr-stele-children">
+        <button
+          v-for="child in selectedStele.children"
+          :key="child.id"
+          type="button"
+          class="jr-stele-child"
+          @click="openModule(child.route)"
+        >
+          <span class="jr-child-icon">{{ child.icon }}</span>
+          <span class="jr-child-text">
+            <b>{{ child.name }}</b>
+            <small>{{ child.desc }}</small>
+          </span>
+          <span class="jr-child-arrow">→</span>
+        </button>
+      </div>
+      <button v-else type="button" class="jr-stele-enter" @click="openModule(selectedStele.route)">
         进入「{{ selectedStele.name }}」 <span>→</span>
       </button>
     </aside>
@@ -446,7 +463,7 @@ function handlePick(hit) {
     return
   }
   if (hit.kind === 'city') {
-    openModule('/city')
+    // 城市已移到管理员页面，知识大陆里的城市只作为大陆地标保留
     return
   }
   if (hit.kind === 'animal') {
@@ -594,7 +611,9 @@ function applyDeepLink() {
     stage.value = 'continent'
     scene?.setStage('continent', { accent: cont.accent, continent: cont })
     if (qStele) {
-      const mod = MODULE_STELES.find((item) => item.id === qStele)
+      // 旧链接里的图书/数学/化学/天文都落到新的「知识」碑上
+      const steleId = ['library', 'math', 'chem', 'astronomy', 'sky'].includes(qStele) ? 'knowledge' : qStele
+      const mod = MODULE_STELES.find((item) => item.id === steleId)
       if (mod) nextTick(() => selectStele(mod))
     }
     return
@@ -1299,6 +1318,66 @@ watch(
 .jr-stele-enter:hover {
   filter: brightness(1.12);
   transform: translateY(-1px);
+}
+
+.jr-stele-children {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.jr-stele-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #eef2ff;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.jr-stele-child:hover {
+  border-color: var(--c);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.jr-child-icon {
+  width: 26px;
+  font-size: 18px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.jr-child-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.jr-child-text b {
+  font-size: 13px;
+}
+
+.jr-child-text small {
+  overflow: hidden;
+  color: rgba(238, 242, 255, 0.6);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jr-child-arrow {
+  color: var(--c);
+  font-size: 16px;
 }
 
 /* ---------- 人物卡 ---------- */
