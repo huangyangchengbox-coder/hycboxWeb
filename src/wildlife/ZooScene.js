@@ -30,12 +30,49 @@ const ZONE_SPAN = ZONE_SIZE * ZONE_SCALE
 // 动物/植物/蛇的间距倍率：比园区放大的倍数再多一点，才叫「分散」
 const SPREAD = ZONE_SCALE * 1.22
 // 生物模型自己的放大倍数：比园区小，于是园区更空、更像一片生境
-const ANIMAL_SCALE = 1.35
+const ANIMAL_BASE_SCALE = 1.15
 const PLANT_SCALE = 1.25
 const SNAKE_SCALE = 0.8
 const LANDMARK_SCALE = 1.4
 
 const EASE = (t) => t * t * (3 - 2 * t)
+
+/**
+ * 把 habitats.js 的 size 字段解析成「米」为单位的体长/身高。
+ * 支持：体长、身高、肩高、甲长、翼展、壳长、足展、体长可达等。
+ * 体重会被忽略（返回 0）。
+ */
+function parseSizeMeters(sizeText) {
+  const text = String(sizeText || '')
+  if (/体重|kg|千克/.test(text)) return 0
+  const m = text.match(/([0-9]+(?:\.[0-9]+)?)\s*[–~〜-]\s*([0-9]+(?:\.[0-9]+)?)/)
+  if (m) {
+    const a = parseFloat(m[1])
+    const b = parseFloat(m[2])
+    const avg = (a + b) / 2
+    return /cm/.test(text) ? avg / 100 : avg
+  }
+  const single = text.match(/([0-9]+(?:\.[0-9]+)?)/)
+  if (single) {
+    const v = parseFloat(single[1])
+    return /cm/.test(text) ? v / 100 : v
+  }
+  return 0
+}
+
+/**
+ * 真实体长（米）→ 场景目标高度（米）。
+ * 用平方根压缩，避免蓝鲸 30m 与磷虾 5cm 差异过大；同时给最小可读尺寸。
+ */
+function sizeToSceneHeight(meters, isOcean = false) {
+  if (!meters || meters <= 0) return 1.6
+  // 海洋动物在水里可以稍微显大一点，否则鲸类也会显得过小
+  const base = isOcean ? 0.42 : 0.36
+  const h = base * Math.sqrt(meters)
+  const min = isOcean ? 0.35 : 0.32
+  const max = isOcean ? 3.6 : 2.8
+  return Math.max(min, Math.min(max, h))
+}
 
 function hashSeed(text) {
   let h = 7
@@ -283,7 +320,8 @@ export class ZooScene {
         this.occupants.add(entry.mesh, entry.hit)
       }
 
-      // 动物：轮廓内撒开，间距比园区放大倍数再宽一点
+      // 动物：轮廓内撒开，按真实体型决定模型高度
+      const isOcean = habitat.kind === 'ocean'
       const animals = habitat.animals
       const animalSpots = poly
         ? scatterInside(poly, animals.length, {
@@ -291,17 +329,22 @@ export class ZooScene {
         })
         : []
       animals.forEach((animal, index) => {
-        const mesh = critter(animal.shape, animal.color, animal.id)
-        mesh.scale.setScalar(ANIMAL_SCALE)
+        const realMeters = parseSizeMeters(animal.size)
+        const targetHeight = sizeToSceneHeight(realMeters, isOcean)
+        const mesh = critter(animal.shape, animal.color, animal.id, targetHeight)
+        mesh.scale.setScalar(ANIMAL_BASE_SCALE)
         const spot = animalSpots[index] || fallbackSpot(index, animals.length)
-        mesh.position.set(spot.x, 0.16, spot.z)
+        // 海洋动物略微下沉，更像在水里游动
+        mesh.position.set(spot.x, isOcean ? 0.45 : 0.16, spot.z)
         mesh.rotation.y = 0.35 + (index % 3) * 0.2
         mesh.traverse((o) => { o.userData.fromCreatureCache = true })
+        const hitRadius = Math.max(0.45, targetHeight * 0.55) * ANIMAL_BASE_SCALE
+        const hitY = Math.max(0.55, targetHeight * 0.55) * ANIMAL_BASE_SCALE
         const hit = new THREE.Mesh(
-          new THREE.SphereGeometry(0.95 * ANIMAL_SCALE, 8, 8),
+          new THREE.SphereGeometry(hitRadius, 8, 8),
           new THREE.MeshBasicMaterial({ visible: false })
         )
-        hit.position.set(spot.x, 1.1 * ANIMAL_SCALE, spot.z)
+        hit.position.set(spot.x, hitY, spot.z)
         hit.userData = { kind: 'zooanimal', id: animal.id }
         push({
           id: animal.id,
@@ -311,7 +354,8 @@ export class ZooScene {
           hit,
           zone,
           habitatId: habitat.id,
-          local: new THREE.Vector3(spot.x, 1.1 * ANIMAL_SCALE, spot.z)
+          local: new THREE.Vector3(spot.x, hitY, spot.z),
+          labelOffset: targetHeight * ANIMAL_BASE_SCALE + 0.35
         })
       })
 
@@ -636,40 +680,55 @@ export class ZooScene {
     // 蛇超过 4 条的区域只留模型不留标签，少量蛇的区域仍然标出来。
     const snakeCount = this.entries.filter((e) => e.mesh.visible && e.kind === 'snake').length
     const showSnakeLabels = snakeCount <= 4
+    // 标签优先级：动物 > 地标 > 植物 > 蛇；小动物在全景视角下隐藏标签
+    const priority = { zooanimal: 0, zoolandmark: 1, zooplant: 2, zoosnake: 3 }
+    const candidates = []
     for (const entry of this.entries) {
       if (!entry.mesh.visible) continue
       if (entry.kind === 'snake' && !showSnakeLabels) continue
+      // 全景视角下，特别小的动物先不标名字，聚焦或选中再显示
+      if (this.mode !== 'focus' && entry.kind === 'animal' && entry.labelOffset && entry.labelOffset < 0.85) continue
       entry.mesh.getWorldPosition(world)
-      world.y += entry.kind === 'snake' ? 0.9 : 1.7
+      // 标签高度按模型实际大小动态计算，避免穿头或飘太远
+      let lift = 1.7
+      if (entry.kind === 'snake') lift = 0.9
+      else if (entry.labelOffset) lift = entry.labelOffset
+      else if (entry.kind === 'plant') lift = 1.25 * PLANT_SCALE
+      else if (entry.kind === 'landmark') lift = 1.25 * LANDMARK_SCALE
+      world.y += lift
       world.project(this.camera)
       if (world.z > 1) continue
-      out.push({
+      candidates.push({
         id: entry.id,
         name: entry.meta.name,
         kind: LABEL_KIND[entry.kind] || 'zooanimal',
         x: (world.x * 0.5 + 0.5) * width,
         y: (-world.y * 0.5 + 0.5) * height,
-        selected: entry.id === this.focusedId
+        selected: entry.id === this.focusedId,
+        _prio: priority[LABEL_KIND[entry.kind]] || 9
       })
     }
-    // 标签防重叠：地标先占位，其余标签再依次避开已经放好的
+    // 标签防重叠：按优先级排序，近距离冲突时只保留高优先级
+    candidates.sort((a, b) => (a._prio - b._prio) || (a.y - b.y))
+    const minDist = 82
     const placed = []
-    const spread = (list) => {
-      for (const item of list) {
-        for (const other of placed) {
-          const dx = Math.abs(item.x - other.x)
-          if (dx > 86) continue
-          const dy = item.y - other.y
-          if (Math.abs(dy) >= 24) continue
-          item.y = other.y + (dy >= 0 ? 24 : -24)
+    for (const item of candidates) {
+      let clash = false
+      for (const other of placed) {
+        if (Math.hypot(item.x - other.x, item.y - other.y) < minDist) {
+          clash = true
+          break
         }
-        placed.push(item)
       }
+      if (!clash) placed.push(item)
     }
-    out.sort((a, b) => a.y - b.y)
-    spread(out.filter((item) => item.kind === 'zoolandmark'))
-    spread(out.filter((item) => item.kind !== 'zoolandmark'))
-    this.onLabels(out)
+    // 最终按 y 排序，让选中项始终保留
+    const selected = placed.find((p) => p.selected)
+    if (selected) {
+      const idx = placed.indexOf(selected)
+      if (idx > 0) placed.unshift(placed.splice(idx, 1)[0])
+    }
+    this.onLabels(placed.sort((a, b) => a.y - b.y))
   }
 
   /** 月亮挂在画面右上方的天空，手电跟着相机走。 */

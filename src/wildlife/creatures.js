@@ -8,9 +8,11 @@
 import * as THREE from 'three'
 import { boxCritter, clearBoxCaches } from './boxCreatures.js'
 
-/** 场景中按 shape/color/id 生成一只动物（已归一化，底部对齐 y=0）。 */
-export function critter(shape, color, id = '') {
-  return boxCritter(shape, color, id, { height: 2.0 })
+/** 场景中按 shape/color/id 生成一只动物（已归一化，底部对齐 y=0）。
+ *  @param {number} height 目标高度；默认 2.0，可按真实体型覆盖。
+ */
+export function critter(shape, color, id = '', height = 2.0) {
+  return boxCritter(shape, color, id, { height })
 }
 
 /** 图鉴 / 肖像展台里的放大单品。 */

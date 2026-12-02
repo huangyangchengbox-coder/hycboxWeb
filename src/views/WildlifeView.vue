@@ -1134,6 +1134,21 @@ onUnmounted(() => {
   background: linear-gradient(90deg, rgba(7, 20, 15, 0.86), rgba(7, 20, 15, 0.2));
 }
 
+/* 动物园模式下左侧导航收窄、更透明，少挡 3D 场景 */
+.wild.zoo-mode .wild-nav {
+  width: 150px;
+  padding: 0.5rem 0.45rem;
+  background: linear-gradient(90deg, rgba(7, 20, 15, 0.72), rgba(7, 20, 15, 0.05));
+}
+
+.wild.zoo-mode .nav-item {
+  padding: 0.35rem 0.45rem;
+}
+
+.wild.zoo-mode .nav-zh {
+  font-size: 13px;
+}
+
 .nav-item {
   display: block;
   width: 100%;
@@ -1180,6 +1195,16 @@ onUnmounted(() => {
   padding: 0.12rem 0.45rem;
   font-size: 11px;
   cursor: pointer;
+  max-width: 110px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wild.zoo-mode .pin {
+  background: rgba(30, 52, 64, 0.72);
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 .pin.selected {
@@ -1188,6 +1213,8 @@ onUnmounted(() => {
 
 /* 动物园是明亮天空，顶部文字和导航换成深色才看得清 */
 .wild.zoo-mode .wild-top {
+  left: 166px;
+  right: 340px;
   color: #1e3440;
   /* 聚焦单品时背景可能是深色地面，白描边保证深色标题仍可读 */
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 12px rgba(255, 255, 255, 0.65);
@@ -1225,8 +1252,8 @@ onUnmounted(() => {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 7px;
-  padding: 8px 14px;
+  gap: 6px;
+  padding: 7px 12px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.86);
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.18);
@@ -1237,9 +1264,9 @@ onUnmounted(() => {
   border: 0;
   background: #f0f4f8;
   color: #33404a;
-  padding: 7px 13px;
+  padding: 6px 11px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
   transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
@@ -1258,7 +1285,16 @@ onUnmounted(() => {
 }
 
 .wild.zoo-mode .dock {
+  left: 166px;
+  right: 340px;
+  bottom: 150px;
   color: #2b3b45;
+}
+
+.wild.zoo-mode .zoo-nav {
+  left: 166px;
+  right: 340px;
+  bottom: 188px;
 }
 
 /* 园区切换已经放到底栏，图鉴里不再重复一排生态区按钮 */
@@ -1722,8 +1758,21 @@ onUnmounted(() => {
     display: none;
   }
 
+  .wild.zoo-mode .wild-top {
+    left: 0.6rem;
+    right: 0.6rem;
+  }
+
   .wild.zoo-mode .dock {
-    bottom: 196px;
+    left: 0.6rem;
+    right: 0.6rem;
+    bottom: 156px;
+  }
+
+  .wild.zoo-mode .zoo-nav {
+    left: 0.6rem;
+    right: 0.6rem;
+    bottom: 192px;
   }
 
   /* 小屏改成单行横向滚动，避免导览胶囊长高再次盖住时刻/天气 */
