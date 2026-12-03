@@ -16,26 +16,64 @@ import { snakesForZone } from './snakes.js'
 import { buildAtlasSnake } from './snakeBuilder.js'
 
 const CAM = {
-  // 一次只显示一个园区，镜头直接框住它（园区放大后最长边约 50 单位）。
+  // 一次只显示一个园区，镜头拉高拉远：整片围栏连同地形一起入镜，更有开阔感。
   // 视点压到地面以下：画面整体上移，园区才不会落到底部导览栏后面。
-  fit: { pos: new THREE.Vector3(0, 31, 44), target: new THREE.Vector3(0, -10, 0) },
+  fit: { pos: new THREE.Vector3(0, 42, 60), target: new THREE.Vector3(0, -13, 0) },
   // 斜俯视、略拉远：方块动物整体入镜，不会被顶部标题或底部导览栏裁切
   focus: { pos: new THREE.Vector3(3.4, 4.2, 8.4), target: new THREE.Vector3(0, -0.6, 0) }
 }
 
 // 园区按 30 单位建，再整体放大：围栏、地形、标牌等比变大，给动物留出更宽的活动范围。
-const ZONE_SIZE = 30
-const ZONE_SCALE = 1.75
+const ZONE_SIZE = 38
+const ZONE_SCALE = 1.8
 const ZONE_SPAN = ZONE_SIZE * ZONE_SCALE
 // 动物/植物/蛇的间距倍率：比园区放大的倍数再多一点，才叫「分散」
-const SPREAD = ZONE_SCALE * 1.35
+const SPREAD = ZONE_SCALE * 1.3
 // 生物模型自己的放大倍数：园区变大后同步放大，保证在整片围栏视角下仍看得清
-const ANIMAL_BASE_SCALE = 1.5
-const PLANT_SCALE = 1.45
-const SNAKE_SCALE = 1.0
-const LANDMARK_SCALE = 1.55
+const ANIMAL_BASE_SCALE = 2.35
+const PLANT_SCALE = 1.7
+const SNAKE_SCALE = 1.25
+const LANDMARK_SCALE = 1.85
 
 const EASE = (t) => t * t * (3 - 2 * t)
+
+/**
+ * 脚下的柔光接地阴影：一张径向渐变贴图 + 水平圆盘。
+ * 太阳投影是硬边阴影，补一层软阴影动物才显得"站"在地上。
+ */
+let contactShadowTex = null
+function getContactShadowTexture() {
+  if (contactShadowTex) return contactShadowTex
+  const size = 128
+  const c = document.createElement('canvas')
+  c.width = c.height = size
+  const ctx = c.getContext('2d')
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
+  g.addColorStop(0, 'rgba(0,0,0,0.42)')
+  g.addColorStop(0.55, 'rgba(0,0,0,0.2)')
+  g.addColorStop(1, 'rgba(0,0,0,0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, size, size)
+  contactShadowTex = new THREE.CanvasTexture(c)
+  return contactShadowTex
+}
+
+function contactShadow(radius) {
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({
+      map: getContactShadowTexture(),
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.9
+    })
+  )
+  mesh.rotation.x = -Math.PI / 2
+  mesh.scale.setScalar(radius * 2)
+  mesh.renderOrder = 1
+  return mesh
+}
+
 
 /**
  * 把 habitats.js 的 size 字段解析成「米」为单位的体长/身高。
@@ -252,13 +290,13 @@ export class ZooScene {
     this.sun.position.set(35, 55, 40)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(2048, 2048)
-    const d = 46
+    const d = 58
     this.sun.shadow.camera.left = -d
     this.sun.shadow.camera.right = d
     this.sun.shadow.camera.top = d
     this.sun.shadow.camera.bottom = -d
     this.sun.shadow.camera.near = 1
-    this.sun.shadow.camera.far = 150
+    this.sun.shadow.camera.far = 190
     this.sun.shadow.bias = -0.0006
     this.scene.add(this.hemi, this.sun)
 
@@ -340,6 +378,12 @@ export class ZooScene {
         mesh.position.set(spot.x, isOcean ? 0.45 : 0.16, spot.z)
         mesh.rotation.y = 0.35 + (index % 3) * 0.2
         mesh.traverse((o) => { o.userData.fromCreatureCache = true })
+        // 脚下的软阴影：半径跟着体型走，大动物影子大
+        const shadowRadius = Math.max(0.5, targetHeight * 0.72) * ANIMAL_BASE_SCALE * 0.85
+        const shadow = contactShadow(shadowRadius)
+        shadow.position.set(spot.x, (isOcean ? 0.45 : 0.16) + 0.03, spot.z)
+        zone.add(shadow)
+        mesh.userData.contactShadow = shadow
         const hitRadius = Math.max(0.45, targetHeight * 0.55) * ANIMAL_BASE_SCALE
         const hitY = Math.max(0.55, targetHeight * 0.55) * ANIMAL_BASE_SCALE
         const hit = new THREE.Mesh(

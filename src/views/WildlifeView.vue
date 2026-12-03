@@ -106,7 +106,8 @@
       </button>
     </div>
 
-    <aside v-if="moduleSection" class="dossier">
+    <aside v-if="moduleSection && !dossierCollapsed" class="dossier">
+      <button type="button" class="dossier-toggle" @click="dossierCollapsed = true" aria-label="收起信息面板">›</button>
       <template v-if="section === 'migration'">
         <div class="en">MIGRATION</div>
         <h2>三条路线</h2>
@@ -221,7 +222,11 @@
         </template>
       </template>
     </aside>
-    <aside v-else-if="panel" class="dossier">
+    <aside v-else-if="moduleSection && dossierCollapsed" class="dossier collapsed">
+      <button type="button" class="dossier-toggle" @click="dossierCollapsed = false" aria-label="展开信息面板">‹</button>
+    </aside>
+    <aside v-else-if="panel && !dossierCollapsed" class="dossier">
+      <button type="button" class="dossier-toggle" @click="dossierCollapsed = true" aria-label="收起信息面板">›</button>
       <template v-if="panel.type === 'animal'">
         <div class="portrait" aria-hidden="true">{{ animalEmoji(panel) }}</div>
         <div class="en">{{ panel.nameEn }}</div>
@@ -428,6 +433,9 @@
         <p v-if="panel.sectionName">{{ panel.sectionName }} · 示意模型</p>
       </template>
     </aside>
+    <aside v-else-if="panel && dossierCollapsed" class="dossier collapsed">
+      <button type="button" class="dossier-toggle" @click="dossierCollapsed = false" aria-label="展开信息面板">‹</button>
+    </aside>
 
     <div class="dock">
       <label>时刻 {{ hour }} 时<input v-model.number="hour" type="range" min="0" max="23" step="1" @input="onHour" /></label>
@@ -541,6 +549,7 @@ const hour = ref(14)
 const weather = ref('sunny')
 const month = ref(6)
 const freeRoam = ref(false)
+const dossierCollapsed = ref(false)
 const stage = ref(0)
 const foodFocus = ref('lion')
 const snakeTab = ref('atlas')
@@ -1102,7 +1111,7 @@ onUnmounted(() => {
 .wild-top {
   top: 56px;
   left: 196px;
-  right: 356px;
+  right: 330px;
   display: grid;
   grid-template-columns: auto 1fr;
   grid-template-areas:
@@ -1398,14 +1407,54 @@ onUnmounted(() => {
 
 .dossier {
   top: 108px;
-  right: 0.8rem;
-  width: min(340px, calc(100% - 1.6rem));
+  right: 0.6rem;
+  width: min(316px, calc(100% - 1.6rem));
   max-height: calc(100% - 250px);
   overflow: auto;
-  padding: 0.9rem;
-  background: rgba(8, 22, 16, 0.82);
-  border: 1px solid rgba(212, 180, 131, 0.28);
+  padding: 0.75rem;
+  background: rgba(8, 22, 16, 0.72);
+  border: 1px solid rgba(212, 180, 131, 0.25);
   border-radius: 14px;
+  backdrop-filter: blur(4px);
+}
+
+.dossier.collapsed {
+  width: 36px;
+  height: 58px;
+  min-height: auto;
+  max-height: none;
+  overflow: hidden;
+  padding: 0;
+  background: rgba(8, 22, 16, 0.55);
+  border-color: rgba(212, 180, 131, 0.18);
+  border-radius: 14px 0 0 14px;
+  cursor: pointer;
+}
+
+.dossier-toggle {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 48px;
+  border: 0;
+  border-radius: 0 10px 10px 0;
+  background: rgba(212, 180, 131, 0.55);
+  color: #fff;
+  font-size: 20px;
+  line-height: 48px;
+  text-align: center;
+  cursor: pointer;
+  z-index: 3;
+}
+
+.dossier.collapsed .dossier-toggle {
+  border-radius: 10px 0 0 10px;
+}
+
+.dossier-toggle:hover {
+  background: rgba(212, 180, 131, 0.8);
 }
 
 .portrait {

@@ -175,11 +175,11 @@ function signTexture(name, en, color) {
   ctx.fillRect(16, 14, 480, 14)
   ctx.fillStyle = '#2d2418'
   ctx.textAlign = 'center'
-  ctx.font = 'bold 74px "Microsoft YaHei", sans-serif'
-  ctx.fillText(name, 256, 108)
+  ctx.font = 'bold 86px "Microsoft YaHei", sans-serif'
+  ctx.fillText(name, 256, 118)
   ctx.fillStyle = '#6d5a43'
-  ctx.font = 'bold 30px Arial, sans-serif'
-  ctx.fillText(en, 256, 154)
+  ctx.font = 'bold 34px Arial, sans-serif'
+  ctx.fillText(en, 256, 166)
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
   return tex
@@ -188,23 +188,23 @@ function signTexture(name, en, color) {
 /** 一块园区牌子，站在围栏门口。 */
 export function buildSign(group, habitat, P) {
   const board = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.1, 1.16),
+    new THREE.PlaneGeometry(4.2, 1.6),
     new THREE.MeshBasicMaterial({ map: signTexture(habitat.name, habitat.en, habitat.color), side: THREE.DoubleSide })
   )
-  board.position.set(0, 1.55, -0.16)
-  const left = zooBox(0.16, 1.4, 0.16, P.wood, -1.4, 0.7, 0)
-  const right = zooBox(0.16, 1.4, 0.16, P.wood, 1.4, 0.7, 0)
+  board.position.set(0, 2.05, -0.22)
+  const left = zooBox(0.22, 1.9, 0.22, P.wood, -1.9, 0.95, 0)
+  const right = zooBox(0.22, 1.9, 0.22, P.wood, 1.9, 0.95, 0)
   group.add(board, left, right)
 }
 
 /** 底座与十字石板路。 */
-export function buildZooGround(P, halfX = 34, halfZ = 34) {
+export function buildZooGround(P, halfX = 44, halfZ = 44) {
   const group = new THREE.Group()
   const base = zooBox(halfX * 2, 1, halfZ * 2, P.grass, 0, -0.5, 0)
   base.castShadow = false
   group.add(base)
-  group.add(zooBox(6, 0.14, halfZ * 2, P.path, 0, 0.07, 0))
-  group.add(zooBox(halfX * 2, 0.14, 6, P.path, 0, 0.07, 0))
+  group.add(zooBox(8, 0.14, halfZ * 2, P.path, 0, 0.07, 0))
+  group.add(zooBox(halfX * 2, 0.14, 8, P.path, 0, 0.07, 0))
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       for (let i = 0; i < 3; i += 1) {
@@ -485,10 +485,10 @@ function fenceAlongOutline(group, P, poly) {
     const [x2, z2] = poly[(i + 1) % poly.length]
     const len = Math.hypot(x2 - x1, z2 - z1)
     if (len < 0.8) continue
-    group.add(zooBox(0.24, 1.05, 0.24, P.wood, x1, 0.53, z1))
+    group.add(zooBox(0.32, 1.35, 0.32, P.wood, x1, 0.68, z1))
     const angle = -Math.atan2(z2 - z1, x2 - x1)
-    for (const y of [0.42, 0.82]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.12, 0.12), P.woodLight)
+    for (const y of [0.54, 1.02]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.18, 0.18), P.woodLight)
       rail.position.set((x1 + x2) / 2, y, (z1 + z2) / 2)
       rail.rotation.y = angle
       rail.castShadow = true
