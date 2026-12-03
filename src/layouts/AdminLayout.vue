@@ -11,39 +11,34 @@
       <nav class="nav">
         <template v-if="isLoggedIn">
           <div
+            v-for="g in adminGroups"
+            :key="g.title"
             class="nav-dropdown"
-            :class="{ open: openMenu === 'cockpit', active: isCockpitActive }"
-            @mouseenter="openMenu = 'cockpit'"
-            @mouseleave="closeIf('cockpit')"
+            :class="{ open: openMenu === g.title, active: isGroupActive(g) }"
+            @mouseenter="openMenu = g.title"
+            @mouseleave="closeIf(g.title)"
           >
             <button
               type="button"
               class="nav-link nav-trigger"
-              :aria-expanded="openMenu === 'cockpit'"
-              @click.stop="openMenu = openMenu === 'cockpit' ? '' : 'cockpit'"
+              :aria-expanded="openMenu === g.title"
+              @click.stop="openMenu = openMenu === g.title ? '' : g.title"
             >
-              驾驶舱
+              {{ g.title }}
               <span class="caret">▾</span>
             </button>
             <div class="dropdown-panel">
               <router-link
-                v-for="item in cockpitLinks"
+                v-for="item in g.items"
                 :key="item.route"
                 :to="item.route"
                 class="dropdown-item"
+                :title="item.desc"
                 active-class="active"
                 @click="openMenu = ''"
               >{{ item.name }}</router-link>
             </div>
           </div>
-
-          <router-link
-            v-for="item in plainLinks"
-            :key="item.route"
-            :to="item.route"
-            class="nav-link"
-            active-class="active"
-          >{{ item.name }}</router-link>
         </template>
         <router-link v-else to="/login" class="nav-link nav-login">登录</router-link>
       </nav>
@@ -62,7 +57,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getAdminInfo, getToken, logout } from '../api/auth'
-import { ADMIN_MENU } from '../site/modules.js'
+import { ADMIN_MENU, sectionsOf } from '../site/modules.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -71,10 +66,12 @@ const isLoggedIn = computed(() => !!getToken())
 const displayName = computed(() => getAdminInfo().displayName || getAdminInfo().username || '管理员')
 const isWide = computed(() => route.name === 'cockpit' || route.name === 'nation-cockpit')
 const isImmersive = computed(() => route.meta.immersive === true || route.name === 'home')
-const isCockpitActive = computed(() => route.name === 'cockpit' || route.name === 'nation-cockpit')
-// 菜单项集中在 site/modules.js，这里只按位置取用
-const cockpitLinks = ADMIN_MENU.slice(0, 2)
-const plainLinks = ADMIN_MENU.slice(2)
+// 后台菜单集中在 site/modules.js，按 group 拆成下拉，避免顶部一排 7 个按钮
+const adminGroups = sectionsOf(ADMIN_MENU)
+
+function isGroupActive(g) {
+  return g.items.some((item) => route.path === item.route)
+}
 
 function closeIf(key) {
   if (openMenu.value === key) openMenu.value = ''

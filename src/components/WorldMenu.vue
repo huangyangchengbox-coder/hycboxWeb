@@ -9,6 +9,9 @@
       <span class="pc-label">穿越时空</span>
     </router-link>
     <div class="pc-tools">
+      <button type="button" class="pc-menu" title="模块导航：按模块查看全部页面" @click="openMenu">
+        <span aria-hidden="true">☰</span><span class="pc-label">模块</span>
+      </button>
       <button type="button" class="pc-search" title="全站搜索（⌘K / Ctrl+K）" @click="openSearch">
         <span aria-hidden="true">⌕</span><span class="pc-label">搜索</span>
       </button>
@@ -28,6 +31,11 @@ const backTo = { path: '/portal', query: { final: '1' } }
 // 与 SearchPalette 约定的全局事件，让全站搜索有可见入口，不必只靠快捷键
 function openSearch() {
   window.dispatchEvent(new CustomEvent('hyc:open-search'))
+}
+
+// 模块导航面板：不带 module 参数时，面板会按当前路由自动定位到所在模块
+function openMenu() {
+  window.dispatchEvent(new CustomEvent('hyc:open-menu'))
 }
 </script>
 
@@ -89,6 +97,7 @@ function openSearch() {
   pointer-events: none;
 }
 
+.pc-menu,
 .pc-search {
   pointer-events: auto;
   display: inline-flex;
@@ -107,6 +116,7 @@ function openSearch() {
   transition: background 0.12s, border-color 0.12s, color 0.12s;
 }
 
+.pc-menu:hover,
 .pc-search:hover {
   background: rgba(212, 180, 131, 0.22);
   border-color: rgba(212, 180, 131, 0.7);
@@ -135,11 +145,13 @@ function openSearch() {
 /* 窄屏：工具条容易挤爆，按钮只留图标/短字，并允许横向滚动 */
 @media (max-width: 720px) {
   .pc-back .pc-label,
+  .pc-menu .pc-label,
   .pc-search .pc-label {
     display: none;
   }
 
   .pc-back,
+  .pc-menu,
   .pc-search {
     padding: 0.3rem 0.55rem;
   }

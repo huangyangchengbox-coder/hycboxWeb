@@ -1,30 +1,27 @@
 /**
- * 站点一级导航。
- * children 里的 route 都对应 router 里已注册的页面。
- * 新增页面时在这里挂一条，顶部导航与搜索索引会自动同步。
+ * 站点一级导航 —— 全站唯一菜单数据源。
  *
- * 一级模块：宇宙 / 生命 / 知识 / 运动 / 游戏 / 实验室。
- * 天文、数学、化学都是「知识」的二级入口；城市只留在管理员页面。
+ * 信息架构（7 个一级模块，6 枚门户脚印）：
+ *   入口(星门/地球/知识穿越) · 宇宙 · 生命 · 知识 · 运动 · 游戏 · 实验
+ *
+ * children 里的每一项都带一个可选的 `group` 字段，用于在菜单面板里分组。
+ * 同一个 group 的项要写在相邻位置（sectionsOf 按出现顺序归组）。
+ *
+ * 新增页面时只在这里挂一条即可：门户脚印、模块菜单、搜索索引、后台导航都会自动同步。
  */
 export const SITE_MODULES = [
   {
     id: 'home',
-    name: '主页',
-    en: 'HOME',
-    icon: '🌍',
-    route: '/home',
-    hint: '经典地球',
-    // 主页就是经典地球本身，不再挂二级菜单；地形岛、盐线港口在「游戏大厅 · 站内展馆」里
-    children: []
-  },
-  {
-    id: 'journey',
-    name: '知识穿越',
-    en: 'JOURNEY',
-    icon: '🚀',
-    route: '/journey',
-    hint: '宇宙 → 地球 → 人',
-    children: []
+    name: '入口',
+    en: 'ENTRY',
+    icon: '🌌',
+    route: '/portal',
+    hint: '星门 · 地球 · 知识穿越',
+    children: [
+      { group: '门户', name: '星门门户', route: '/portal', desc: '月球静海基地，脚印入口总览' },
+      { group: '门户', name: '经典地球', route: '/home', desc: '可旋转地球与首页入口卡片' },
+      { group: '叙事', name: '知识穿越机', route: '/journey', desc: '宇宙 → 地球 → 人：大陆、生态、动物、身体结构' }
+    ]
   },
   {
     id: 'cosmos',
@@ -34,47 +31,25 @@ export const SITE_MODULES = [
     route: '/cosmos',
     hint: '天体 · 引力 · 光',
     children: [
-      { name: '宇宙探索', route: '/cosmos', desc: '程序化天体、轨道运动、镜头飞行' },
-      { name: '太阳系漫游', route: '/solarsystem', desc: '交互式 3D 太阳系：行星聚焦、比例切换、第一人称漫游' }
+      { group: '探索', name: '宇宙探索', route: '/cosmos', desc: '程序化天体、轨道运动、镜头飞行' },
+      { group: '探索', name: '太阳系漫游', route: '/solarsystem', desc: '交互式 3D 太阳系：行星聚焦、比例切换、第一人称漫游' },
+      { group: '观测', name: '天文三球仪', route: '/sky', desc: '地日月三球仪：月相、日食、四季、二十四节气' },
+      { group: '观测', name: '旋转黑洞', route: '/kerr', desc: '克尔度规下的吸积盘与光线弯曲' }
     ]
   },
   {
     id: 'life',
-    name: '生命演化',
+    name: '生命',
     en: 'LIFE',
     icon: '🧬',
-    route: '/micro',
-    hint: '微观世界 · 38 亿年演化',
+    route: '/life',
+    hint: '微观 · 演化 · 动物',
     children: [
-      { name: '微观奇境', route: '/micro', desc: '原子、分子、DNA、细胞、病毒' },
-      { name: '演化长河', route: '/life', desc: '38 亿年 12 个关键节点，3D 时间轴' },
-      { name: '演化机制', route: '/life?view=mechanism', desc: '自然选择、遗传漂变、内共生、同源与趋同' },
-      { name: '大灭绝', route: '/life?view=extinction', desc: '五次大灭绝与复苏，含常见误区' }
-    ]
-  },
-  {
-    id: 'animal',
-    name: '动物',
-    en: 'WILDLIFE',
-    icon: '🦌',
-    route: '/wildlife',
-    hint: '形态 · 行为 · 生态',
-    children: [
-      { name: '动物世界', route: '/wildlife', desc: '参数化生物几何、行为循环、生态标签' }
-    ]
-  },
-  {
-    id: 'sport',
-    name: '运动',
-    en: 'SPORTS',
-    icon: '🛹',
-    route: '/sports',
-    hint: '七大项目 · 网球 · 滑板 · 运动数学',
-    children: [
-      { name: '运动科学', route: '/sports', desc: '网球、篮球、足球、羽毛球、乒乓球、游泳、田径的场地与物理' },
-      { name: '网球世界', route: '/tennis', desc: '发球角度计算、挥拍骨架、旋转对比、球场规则' },
-      { name: '滑板世界', route: '/skateboard', desc: '拖重心看受力矢量、Ollie 四阶段、四板型对比、轮咬警示' },
-      { name: '运动数学', route: '/sportmath', desc: '投篮抛体、任意球弧线、百米分段、心率区间：公式 + 3D + 平面图' }
+      { group: '演化', name: '演化长河', route: '/life', desc: '38 亿年 12 个关键节点，3D 时间轴' },
+      { group: '演化', name: '演化机制', route: '/life?view=mechanism', desc: '自然选择、遗传漂变、内共生、同源与趋同' },
+      { group: '演化', name: '大灭绝', route: '/life?view=extinction', desc: '五次大灭绝与复苏，含常见误区' },
+      { group: '生命形态', name: '微观奇境', route: '/micro', desc: '原子、分子、DNA、细胞、病毒' },
+      { group: '生命形态', name: '动物世界', route: '/wildlife', desc: '参数化生物几何、行为循环、生态标签' }
     ]
   },
   {
@@ -83,60 +58,99 @@ export const SITE_MODULES = [
     en: 'KNOWLEDGE',
     icon: '📚',
     route: '/library',
-    hint: '典籍 · 天文 · 数理化',
+    hint: '典籍 · 数理化 · 光学',
     children: [
-      { name: '图书文献', route: '/library', desc: '本地书库在线阅读：蜻蜓图鉴、动物百科、网球、历史漫画；诗词古文沉浸式卷轴阅读' },
-      { name: '天文', route: '/sky', desc: '地日月三球仪：月相、日食、四季、二十四节气' },
-      { name: '数学', route: '/math', desc: '分形、曲面、变换与概率的交互可视化' },
-      { name: '化学', route: '/chem', desc: '元素周期表、分子结构、成键与反应' }
+      { group: '典籍', name: '图书文献', route: '/library', desc: '本地书库在线阅读：蜻蜓图鉴、动物百科、网球、历史漫画；诗词古文沉浸式卷轴阅读' },
+      { group: '数理化', name: '数学可视化', route: '/math', desc: '分形、曲面、变换与概率的交互可视化' },
+      { group: '数理化', name: '化学世界', route: '/chem', desc: '元素周期表、分子结构、成键与反应' },
+      { group: '数理化', name: '光谱实验', route: '/spectra', desc: '棱镜分光与焦散光路实验' },
+      { group: '数理化', name: '公式像素', route: '/formula', desc: '从公式到像素的四个数值实验' }
+    ]
+  },
+  {
+    id: 'sport',
+    name: '运动',
+    en: 'SPORTS',
+    icon: '🏃',
+    route: '/sports',
+    hint: '七大项目 · 网球 · 滑板',
+    children: [
+      { name: '运动科学', route: '/sports', desc: '网球、篮球、足球、羽毛球、乒乓球、游泳、田径的场地与物理' },
+      { name: '网球世界', route: '/tennis', desc: '发球角度计算、挥拍骨架、旋转对比、球场规则' },
+      { name: '滑板世界', route: '/skateboard', desc: '拖重心看受力矢量、Ollie 四阶段、四板型对比、轮咬警示' },
+      { name: '运动数学', route: '/sportmath', desc: '投篮抛体、任意球弧线、百米分段、心率区间：公式 + 3D + 平面图' }
     ]
   },
   {
     id: 'games',
-    name: '游戏大厅',
+    name: '游戏',
     en: 'GAMES',
     icon: '🕹️',
     route: '/games',
-    hint: '站内 3D 场景 + 小游戏',
-    // 站内展馆是 iframe 页面，统一收在游戏大厅下，供导航高亮与菜单入口使用
+    hint: '游戏大厅 · 站内展馆',
     children: [
-      { name: '地形岛', route: '/terrain', desc: '四季地形与海况 3D 沙盘' },
-      { name: '光谱', route: '/spectra', desc: '棱镜分光与焦散光路实验' },
-      { name: '公式像素', route: '/formula', desc: '从公式到像素的四个数值实验' },
-      { name: '旋转黑洞', route: '/kerr', desc: '克尔度规下的吸积盘与光线弯曲' },
-      { name: '盐线港口', route: '/saltline', desc: '港口吊机 3D 场景' }
+      { group: '游戏', name: '游戏大厅', route: '/games', desc: '站内小游戏合集与 3D 场景索引' },
+      { group: '站内展馆', name: '地形岛', route: '/terrain', desc: '四季地形与海况 3D 沙盘' },
+      { group: '站内展馆', name: '盐线港口', route: '/saltline', desc: '港口吊机 3D 场景' }
     ]
   },
   {
     id: 'lab',
-    name: '交互实验室',
+    name: '实验',
     en: 'LAB',
     icon: '🔬',
     route: '/lab',
-    hint: '数学 · 物理 · 化学 · 人体 · 自然',
+    hint: '五大学科交互实验室',
     children: [
-      { name: '数学交互实验室', route: '/lab?lab=math', desc: '函数图像、动态几何、导数、积分、概率模拟' },
-      { name: '物理模拟实验室', route: '/lab?lab=physics', desc: '重力、抛体运动、电磁场、波动、光学和轨道运动' },
-      { name: '化学分子实验室', route: '/lab?lab=chem', desc: '3D 分子结构、原子模型、化学反应式和元素周期表' },
-      { name: '人体科学实验室', route: '/lab?lab=body', desc: '肌肉、骨骼、心脏、呼吸系统和人体运动机制' },
-      { name: '自然世界实验室', route: '/lab?lab=nature', desc: '行星运行、食物链、生态系统、动物分布和自然演化' }
+      { group: '学科实验室', name: '数学实验室', route: '/lab?lab=math', desc: '函数图像、动态几何、导数、积分、概率模拟' },
+      { group: '学科实验室', name: '物理实验室', route: '/lab?lab=physics', desc: '重力、抛体运动、电磁场、波动、光学和轨道运动' },
+      { group: '学科实验室', name: '化学实验室', route: '/lab?lab=chem', desc: '3D 分子结构、原子模型、化学反应式和元素周期表' },
+      { group: '学科实验室', name: '人体实验室', route: '/lab?lab=body', desc: '肌肉、骨骼、心脏、呼吸系统和人体运动机制' },
+      { group: '学科实验室', name: '自然实验室', route: '/lab?lab=nature', desc: '行星运行、食物链、生态系统、动物分布和自然演化' }
     ]
   }
 ]
 
-/** 判断某个路由属于哪个一级模块，用于导航高亮。 */
+/**
+ * 按 `group` 把 children 切成有序分组，供菜单面板渲染。
+ * 没有 group 的项会落进 title 为空的「无标题组」，面板里不显示分组标题。
+ */
+export function sectionsOf(children = []) {
+  const out = []
+  for (const child of children) {
+    const title = child.group || ''
+    let sec = out.find((s) => s.title === title)
+    if (!sec) {
+      sec = { title, items: [] }
+      out.push(sec)
+    }
+    sec.items.push(child)
+  }
+  return out
+}
+
+/** 按 id 取一级模块。 */
+export function moduleById(id) {
+  return SITE_MODULES.find((m) => m.id === id) || null
+}
+
+/** 判断某个路由属于哪个一级模块，用于导航高亮与菜单定位。 */
 export function moduleOfPath(path) {
   const clean = String(path || '').split('?')[0]
   for (const mod of SITE_MODULES) {
-    if (mod.route === clean) return mod.id
+    if (mod.route.split('?')[0] === clean) return mod.id
     if (mod.children.some((child) => child.route.split('?')[0] === clean)) return mod.id
   }
   return ''
 }
 
+/** 全站前台页面总数（不含后台），菜单面板与首页统计用。 */
+export const TOTAL_PAGES = SITE_MODULES.reduce((n, m) => n + m.children.length, 0)
+
 /**
  * 门户页六枚脚印：从 SITE_MODULES 派生，位置与配色仍是门户视觉专用。
  * 只改这里的 keys，新增脚印就能自动出现在门户页。
+ * 顺序即脚印沿 S 形从左到右的顺序：宇宙 → 生命 → 知识 → 运动 → 游戏 → 实验。
  */
 const FOOTPRINT_STYLE = {
   cosmos: { name: '宇宙', icon: '🪐', color: '#7aa2ff', x: 24, y: 80 },
@@ -144,24 +158,24 @@ const FOOTPRINT_STYLE = {
   knowledge: { name: '知识', icon: '📚', color: '#ffd166', x: 50, y: 80 },
   sport: { name: '运动', icon: '🏃', color: '#ff8a5c', x: 63, y: 89 },
   games: { name: '游戏', icon: '🎮', color: '#c58bff', x: 76, y: 80 },
-  lab: { name: '实验室', icon: '🔬', color: '#5fe3e0', x: 89, y: 89 }
+  lab: { name: '实验', icon: '🔬', color: '#5fe3e0', x: 89, y: 89 }
 }
 export const PORTAL_STEPS = Object.entries(FOOTPRINT_STYLE).map(([id, style]) => {
-  const mod = SITE_MODULES.find((item) => item.id === id)
-  return { key: id, ...style, route: mod?.route || `/${id}` }
+  const mod = moduleById(id)
+  return { key: id, ...style, route: mod?.route || `/${id}`, count: mod?.children.length || 0 }
 })
 
 /**
- * 后台导航：从 SITE_MODULES 派生管理相关入口。
- * 管理页不在 SITE_MODULES 里（它们不面向普通用户），单独列在这里作为唯一数据源。
+ * 后台导航：管理页不面向普通用户，不放进 SITE_MODULES，单独作为唯一数据源。
+ * 用 `group` 分成三组，AdminLayout 每组渲染一个下拉，避免一排 7 个按钮。
  */
 export const ADMIN_MENU = [
-  { id: 'cockpit', name: '小区数据仓', route: '/cockpit', desc: '小区多维数据驾驶舱' },
-  { id: 'nation-cockpit', name: '物流中国仓', route: '/nation-cockpit', desc: '全国物流数据驾驶舱' },
-  { id: 'city', name: '城市', route: '/city', desc: '六张网 · 3D 智慧城市（管理员页面）' },
-  { id: 'cameras', name: '摄像头', route: '/cameras', desc: '萤石摄像头实时预览' },
-  { id: 'hub-entries', name: '首页入口', route: '/hub-entries', desc: '首页入口配置' },
-  { id: 'publish', name: '发布管理', route: '/publish', desc: '应用发布与上架' },
-  { id: 'ai-image', name: 'AI 生图', route: '/ai-image', desc: 'Agnes AI 图片生成' },
-  { id: 'ai-video', name: 'AI 生视频', route: '/ai-video', desc: 'Agnes AI 视频生成' }
+  { group: '数据驾驶舱', id: 'cockpit', name: '小区数据仓', route: '/cockpit', desc: '小区多维数据驾驶舱' },
+  { group: '数据驾驶舱', id: 'nation-cockpit', name: '物流中国仓', route: '/nation-cockpit', desc: '全国物流数据驾驶舱' },
+  { group: '内容运营', id: 'publish', name: '发布管理', route: '/publish', desc: '应用发布与上架' },
+  { group: '内容运营', id: 'hub-entries', name: '首页入口', route: '/hub-entries', desc: '首页入口配置' },
+  { group: '内容运营', id: 'ai-image', name: 'AI 生图', route: '/ai-image', desc: 'Agnes AI 图片生成' },
+  { group: '内容运营', id: 'ai-video', name: 'AI 生视频', route: '/ai-video', desc: 'Agnes AI 视频生成' },
+  { group: '系统工具', id: 'city', name: '城市', route: '/city', desc: '六张网 · 3D 智慧城市（管理员页面）' },
+  { group: '系统工具', id: 'cameras', name: '摄像头', route: '/cameras', desc: '萤石摄像头实时预览' }
 ]

@@ -34,7 +34,7 @@
       <!-- 月面标题（对齐 space_boat_sonnet 的居中标题与提示） -->
       <div class="moon-heading">
         <h2>月球 · 静海基地</h2>
-        <p>点击脚印上的标识，进入对应的模块</p>
+        <p>点击脚印上的标识，展开该模块的全部页面</p>
       </div>
 
       <!-- 地球标签：跟随 3D 地球，位于球体下方 -->
@@ -131,7 +131,7 @@
             <svg class="boot" viewBox="0 0 40 90"><use href="#portal-boot-shape" /></svg>
           </span>
           <span class="badge"><span class="bi">{{ m.icon }}</span></span>
-          <span class="lab">{{ m.name }}</span>
+          <span class="lab">{{ m.name }}<em v-if="m.count > 1" class="lab-n">{{ m.count }}</em></span>
         </button>
       </div>
 
@@ -245,9 +245,10 @@ function goRegion(id) {
   router.push({ path: '/wildlife', query: { region: id } })
 }
 
+// 脚印不再直接跳单一页面：展开该模块的菜单面板，把它的全部分组页面摊开。
+// 面板里仍保留「直接进入」按钮，想一步到位的用户不受影响。
 function goModule(mod) {
-  showToast(`正在进入 ${mod.name}…`)
-  router.push(mod.route)
+  window.dispatchEvent(new CustomEvent('hyc:open-menu', { detail: { module: mod.key } }))
 }
 
 function mount(skipIntro = route.query.final === '1') {
@@ -694,6 +695,24 @@ onUnmounted(() => {
 }
 
 .step:hover .lab { background: var(--c); color: #000; }
+
+/* 脚印标签右上角的页面数：一眼看出这个模块里还有几个页面 */
+.lab-n {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 4px;
+  border-radius: 99px;
+  font-style: normal;
+  font-size: 0.78em;
+  line-height: 1.5;
+  background: var(--c);
+  color: #06080f;
+}
+
+.step:hover .lab-n {
+  background: #06080f;
+  color: var(--c);
+}
 
 .toast {
   position: absolute;
