@@ -11,6 +11,7 @@ import { film } from 'three/examples/jsm/tsl/display/FilmNode.js'
 import GUI from 'lil-gui'
 import Stats from 'three/examples/jsm/libs/stats.module.js'
 import { CONSTANTS, CINEMATIC_LOCATIONS } from './constants.js'
+import { GLOBE_REGIONS, regionFromAnchorId } from './regions.js'
 import { loadTexture } from './loadTexture.js'
 import { createEarth } from './createEarth.js'
 import { createMoon, updateMoon } from './createMoon.js'
@@ -694,7 +695,8 @@ export class Engine {
   initLocations() {
     if (!this.earthGroup) return;
     const radius = CONSTANTS.EARTH_RADIUS + 0.1;
-    for (const loc of CINEMATIC_LOCATIONS) {
+    // 城市热点 + 大洲/大洋热点用同一套球面锚点，后者可点击进动物世界
+    for (const loc of [...CINEMATIC_LOCATIONS, ...GLOBE_REGIONS]) {
       const phi = (90 - loc.lat) * (Math.PI / 180);
       const theta = (loc.lng + 180) * (Math.PI / 180);
       const x = -radius * Math.cos(theta) * Math.sin(phi);
@@ -715,13 +717,17 @@ export class Engine {
     const projected = [];
     const moonLabel = projectMoonLabel(this.canvas, this.camera, this.moonMesh);
     if (moonLabel) projected.push(moonLabel);
-    if (this.citiesSettings && this.citiesSettings.enabled && this.locationAnchors.size > 0) {
+    if (this.locationAnchors.size > 0) {
+      const citiesOn = !!this.citiesSettings && this.citiesSettings.enabled;
       const tempV = new THREE.Vector3();
       const earthCenter = new THREE.Vector3(0, 0, 0);
       const width = this.canvas.parentElement ? this.canvas.parentElement.clientWidth : window.innerWidth;
       const height = this.canvas.parentElement ? this.canvas.parentElement.clientHeight : window.innerHeight;
       const dirToCamera = this.camera.position.clone().sub(earthCenter).normalize();
       for (const [id, anchor] of this.locationAnchors.entries()) {
+        const habitatId = regionFromAnchorId(id);
+        // 大洲热点始终显示；城市热点跟随「城市标记」开关
+        if (!habitatId && !citiesOn) continue;
         anchor.getWorldPosition(tempV);
         const distanceToCamera = this.camera.position.distanceTo(tempV);
         const dirToAnchor = tempV.clone().sub(earthCenter).normalize();
@@ -734,6 +740,22 @@ export class Engine {
         tempV.project(this.camera);
         const x = (tempV.x * 0.5 + 0.5) * width;
         const y = (tempV.y * -0.5 + 0.5) * height;
+        if (habitatId) {
+          const region = GLOBE_REGIONS.find((r) => r.habitatId === habitatId);
+          projected.push({
+            id,
+            name: region.name,
+            x,
+            y,
+            visible,
+            opacity,
+            distanceToCamera,
+            kind: "continent",
+            habitatId,
+            clickable: true
+          });
+          continue;
+        }
         const info = CINEMATIC_LOCATIONS.find((l) => l.id === id);
         if (info) {
           projected.push({

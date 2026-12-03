@@ -1,8 +1,7 @@
 <template>
-  <router-view v-slot="{ Component, route }">
-    <!-- out-in：先把旧页面卸载（3D 场景会 dispose），再挂新页面，避免两套 WebGL 同时跑 -->
+  <router-view v-slot="{ Component }">
     <Transition name="page" mode="out-in">
-      <component :is="Component" :key="route.path" />
+      <component :is="Component" />
     </Transition>
   </router-view>
   <SearchPalette />

@@ -51,10 +51,46 @@
       </div>
     </div>
 
+    <!-- 大洲 / 大洋热点：点击直接进动物世界对应园区 -->
+    <div
+      class="earth-region-hud"
+      :class="{ active: !inSpace && !onMoon && loaderDone }"
+    >
+      <a
+        v-for="lab in continentLabels"
+        :key="lab.id"
+        class="region-label"
+        :class="{
+          dim: lab.opacity < 0.12,
+          busy: pendingRegion === lab.habitatId
+        }"
+        :href="regionHref(lab.habitatId)"
+        :style="{
+          transform: `translate3d(${lab.x}px, ${lab.y}px, 0) translate(-50%, -50%)`,
+          opacity: lab.opacity
+        }"
+        :title="`进入动物世界 · ${lab.name}`"
+        @click="onRegionClick($event, lab)"
+      >
+        <span class="region-pin"></span>
+        <span class="region-text">{{ lab.name }}</span>
+        <span class="region-go">{{ pendingRegion === lab.habitatId ? '…' : '›' }}</span>
+      </a>
+    </div>
+
     <div v-if="onMoon" class="bh-overlay">
       <div class="bh-overlay-title">{{ moonMeta?.name || '月球' }}</div>
       <div class="bh-overlay-sub">{{ moonMeta?.note || '月球近景环视' }}</div>
-      <button type="button" class="space-btn back" @click="leaveMoon">离开月球</button>
+      <div class="moon-next">
+        <span v-if="moonCountdown > 0" class="moon-countdown">
+          {{ moonCountdown }} 秒后进入「穿越时空」最终菜单
+        </span>
+        <span v-else class="moon-countdown">正在进入「穿越时空」…</span>
+        <div class="moon-next-btns">
+          <button type="button" class="space-btn" @click="goPortalFromMoon">立即进入 ›</button>
+          <button type="button" class="space-btn back" @click="leaveMoon">留在月球</button>
+        </div>
+      </div>
     </div>
 
     <div v-if="insideTarget" class="bh-overlay">
@@ -127,6 +163,7 @@
       <template v-if="!inSpace && !onMoon">
         <div class="btn-row">
           <router-link :to="{ path: '/portal', query: { final: '1' } }" class="space-btn portal-entry">🌌 穿越时空</router-link>
+          <button type="button" class="space-btn moon-entry" @click="enterMoon">🌙 月球</button>
           <button type="button" class="space-btn" @click="enterSpace">进入太空</button>
         </div>
       </template>
@@ -164,6 +201,7 @@
 
 <script setup>
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import WorldMenu from '../components/WorldMenu.vue'
 import { getToken } from '../api/auth'
 import { mountGlobeApp } from '../globe/bootstrap.js'
@@ -187,11 +225,68 @@ const divingTarget = ref(null)
 const onMoon = ref(false)
 const moonMeta = ref(null)
 const moonLabels = ref([])
+const continentLabels = ref([])
+const moonCountdown = ref(0)
+const pendingRegion = ref('')
 const isLoggedIn = ref(!!getToken())
+
+const router = useRouter()
 
 let disposeGlobe = null
 let globeApi = null
 let spaceScene = null
+let moonTimer = null
+
+function regionHref(habitatId) {
+  return router.resolve({ path: '/wildlife', query: { region: habitatId } }).href
+}
+
+/** 保留普通链接语义：修饰键点击交回浏览器，只有普通左键走 SPA 导航 */
+function onRegionClick(event, lab) {
+  if (
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  ) return
+  event.preventDefault()
+  enterRegion(lab)
+}
+
+/** 点地球上的大洲：进动物世界并直接定位到对应园区 */
+async function enterRegion(lab) {
+  if (!lab?.habitatId || inSpace.value || onMoon.value || pendingRegion.value) return
+  pendingRegion.value = lab.habitatId
+  try {
+    await router.push({ path: '/wildlife', query: { region: lab.habitatId } })
+  } catch {
+    // 重复导航（点当前页）会被 reject，忽略即可
+  } finally {
+    pendingRegion.value = ''
+  }
+}
+
+function cancelMoonAuto() {
+  if (moonTimer) clearInterval(moonTimer)
+  moonTimer = null
+  moonCountdown.value = 0
+}
+
+function goPortalFromMoon() {
+  cancelMoonAuto()
+  router.push({ path: '/portal', query: { final: '1' } })
+}
+
+/** 月球近景展示完成后停留几秒，自动进入星门最终菜单（可提前点按钮或取消） */
+function startMoonAuto() {
+  cancelMoonAuto()
+  moonCountdown.value = 4
+  moonTimer = setInterval(() => {
+    moonCountdown.value -= 1
+    if (moonCountdown.value <= 0) goPortalFromMoon()
+  }, 1000)
+}
 
 async function enterSpace() {
   if (inSpace.value || onMoon.value || !spaceCanvasRef.value) return
@@ -238,6 +333,7 @@ function enterMoon() {
 }
 
 function leaveMoon() {
+  cancelMoonAuto()
   globeApi?.exitMoon?.(false)
   onMoon.value = false
   moonMeta.value = null
@@ -288,16 +384,22 @@ onMounted(async () => {
       messageValEl: messageValRef.value,
       progressBarEl: progressBarRef.value,
       onEarthLabels: (locations) => {
-        moonLabels.value = (locations || []).filter((l) => l.kind === 'moon')
+        const all = locations || []
+        moonLabels.value = all.filter((l) => l.kind === 'moon')
+        continentLabels.value = all.filter((l) => l.kind === 'continent' && l.visible)
       },
       onMoonChange: (phase, meta) => {
         if (phase === 'start') {
+          cancelMoonAuto()
           moonMeta.value = meta
           onMoon.value = false
         } else if (phase === 'inside') {
+          // 月球飞入完成，才开始倒计时，保证「展示完成」再进星门
           moonMeta.value = meta
           onMoon.value = true
+          startMoonAuto()
         } else {
+          cancelMoonAuto()
           onMoon.value = false
           moonMeta.value = null
         }
@@ -389,6 +491,111 @@ onUnmounted(() => {
 
 .earth-moon-hud.active {
   opacity: 1;
+}
+
+/* ---------- 地球上的大洲 / 大洋热点 ---------- */
+.earth-region-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 23;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.earth-region-hud.active {
+  opacity: 1;
+}
+
+.region-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(180, 220, 255, 0.55);
+  background: rgba(6, 18, 36, 0.72);
+  backdrop-filter: blur(6px);
+  color: #eaf4ff;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+.region-label:hover {
+  background: rgba(40, 90, 160, 0.86);
+  border-color: #cfe6ff;
+  box-shadow: 0 0 18px rgba(120, 190, 255, 0.45);
+}
+
+.region-label.dim {
+  pointer-events: none;
+}
+
+/* 懒加载动物世界时，标签上给一个可见的等待反馈 */
+.region-label.busy {
+  background: rgba(120, 90, 20, 0.7);
+  border-color: rgba(255, 209, 102, 0.9);
+  box-shadow: 0 0 16px rgba(255, 209, 102, 0.4);
+}
+
+.region-label.busy .region-pin {
+  animation: region-pulse 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes region-pulse {
+  from { opacity: 0.35; transform: scale(0.75); }
+  to { opacity: 1; transform: scale(1.3); }
+}
+
+.region-pin {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: #ffd166;
+  box-shadow: 0 0 8px #ffd166;
+}
+
+.region-text {
+  line-height: 1;
+}
+
+.region-go {
+  font-size: 15px;
+  line-height: 0.8;
+  color: rgba(255, 209, 102, 0.9);
+}
+
+/* ---------- 月球展示完成后的去向提示 ---------- */
+.moon-next {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+}
+
+.moon-countdown {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: rgba(235, 245, 255, 0.82);
+  text-shadow: 0 0 12px rgba(120, 180, 255, 0.6);
+}
+
+.moon-next-btns {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 .space-hud {
@@ -611,6 +818,18 @@ a.space-btn {
 
 .space-btn.back {
   background: rgba(15, 23, 42, 0.55);
+}
+
+.space-btn.moon-entry {
+  background: linear-gradient(120deg, rgba(185, 204, 255, 0.16), rgba(120, 150, 220, 0.12));
+  border-color: rgba(185, 204, 255, 0.5);
+  color: #e6eeff;
+}
+
+.space-btn.moon-entry:hover {
+  background: linear-gradient(120deg, rgba(185, 204, 255, 0.3), rgba(120, 150, 220, 0.24));
+  border-color: rgba(200, 218, 255, 0.85);
+  box-shadow: 0 0 24px rgba(170, 195, 255, 0.3);
 }
 
 .space-btn.journey-entry {
