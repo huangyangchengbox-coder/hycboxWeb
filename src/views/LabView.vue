@@ -88,6 +88,7 @@ import { useRoute, useRouter } from 'vue-router'
 import WorldMenu from '../components/WorldMenu.vue'
 import { LABS, labById } from '../lab/catalog.js'
 import { createEngine, destroyEngine, resizeEngine } from '../lab/engine.js'
+import '../styles/lab.css'
 
 const route = useRoute()
 const router = useRouter()
@@ -131,7 +132,8 @@ function switchLab(id) {
   expId.value = labById(id).experiments[0].id
   params.value = { ...labById(id).experiments[0].defaults }
   syncUrl()
-  engine && engine.set(expId.value, params.value)
+  // 切换实验室必须同步更新引擎的 labId，否则渲染器 key(labId/expId) 错配导致白屏
+  engine && engine.reset(labId.value, expId.value, params.value)
 }
 
 function switchExp(id) {
@@ -160,6 +162,8 @@ onMounted(() => {
   params.value = { ...exp.defaults }
 
   engine = createEngine(canvasRef.value, labId.value, expId.value, params.value, (r) => { readout.value = r })
+  // 布局完成后立刻渲染一次，避免静态实验首屏空白
+  requestAnimationFrame(() => { engine && engine.resize(); engine && engine.render() })
 
   const loop = () => {
     if (disposed) return

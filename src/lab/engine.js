@@ -13,16 +13,18 @@ export function createEngine(canvas, labId, expId, params, onReadout) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
     const w = canvas.clientWidth
     const h = canvas.clientHeight
-    if (w === 0 || h === 0) return
+    if (w === 0 || h === 0) return false
     canvas.width = Math.floor(w * dpr)
     canvas.height = Math.floor(h * dpr)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    return true
   }
   resize()
 
   function render() {
     const w = canvas.clientWidth
     const h = canvas.clientHeight
+    if (!w || !h) return
     ctx.clearRect(0, 0, w, h)
     const fn = RENDERERS[state.labId + '/' + state.expId]
     if (fn) fn(ctx, w, h, state.params, state)
@@ -32,7 +34,12 @@ export function createEngine(canvas, labId, expId, params, onReadout) {
       ctx.textAlign = 'center'
       ctx.fillText('该实验渲染中…', w / 2, h / 2)
     }
+    // 把当前实验的关键读数交给 Vue 面板展示
+    if (state.onReadout) state.onReadout(computeReadout(state.labId, state.expId, state.params, state))
   }
+
+  // 首屏布局尚未稳定时 clientWidth 可能为 0：下一帧再量一次尺寸并重绘。
+  requestAnimationFrame(() => { resize(); render() })
 
   function frame() {
     state.time += 1 / 60
@@ -69,7 +76,221 @@ export function destroyEngine(engine) {
 }
 
 // 需要每帧动画的实验
-const ANIMATED = new Set(['orbit', 'wave', 'solar', 'heart', 'ecosystem'])
+const ANIMATED = new Set(['orbit', 'wave', 'solar', 'heart', 'ecosystem', 'atom'])
+
+/** 根据实验类型和当前参数生成读数面板数据（dt/dd 列表）。 */
+function computeReadout(labId, expId, p, state) {
+  const n = (v, d = 1) => (Number.isFinite(v) ? Number(v).toFixed(d) : '—')
+  switch (expId) {
+    case 'function': {
+      const label = { linear: '一次', quad: '二次', sin: '正弦', exp: '指数' }[p.type] || '二次'
+      return [
+        { k: '函数类型', v: label },
+        { k: 'f(0)', v: n(mathFunc(p.type, p.a, p.b, p.c, 0), 2) },
+        { k: 'f(1)', v: n(mathFunc(p.type, p.a, p.b, p.c, 1), 2) },
+        { k: '顶点 x', v: p.type === 'quad' ? n(-p.b / (2 * p.a), 2) : '—' }
+      ]
+    }
+    case 'derivative': {
+      const f = derivativeFunc(p.func)
+      const d = (f(p.x0 + p.h) - f(p.x0 - p.h)) / (2 * p.h)
+      return [
+        { k: 'x₀', v: n(p.x0, 2) },
+        { k: '割线步长 h', v: n(p.h, 2) },
+        { k: '近似导数 f\'(x₀)', v: n(d, 3) }
+      ]
+    }
+    case 'integral': {
+      const f = derivativeFunc(p.func)
+      const a = p.a, b = p.b, N = Math.max(1, Math.round(p.n))
+      const dx = (b - a) / N
+      let sum = 0
+      for (let i = 0; i < N; i++) sum += f(a + (i + 0.5) * dx) * dx
+      return [
+        { k: '区间', v: `[${n(a, 2)}, ${n(b, 2)}]` },
+        { k: '矩形数 n', v: N },
+        { k: '面积 ≈', v: n(sum, 3) }
+      ]
+    }
+    case 'prob': {
+      const rand = seedRandom(42)
+      let freq
+      if (p.kind === 'coin') {
+        let heads = 0
+        for (let i = 0; i < p.n; i++) if (rand() < 0.5) heads++
+        freq = heads / p.n
+      } else if (p.kind === 'dice') {
+        let six = 0
+        for (let i = 0; i < p.n; i++) if (Math.floor(rand() * 6) === 5) six++
+        freq = six / p.n
+      } else {
+        // 蒲丰投针：π ≈ 2L / (d·P)，这里 L/d = 0.6
+        let crosses = 0
+        for (let i = 0; i < p.n; i++) {
+          const cy = rand() * 240 + 30, angle = rand() * Math.PI
+          const dy = Math.sin(angle) * 48 * 0.6
+          if (Math.floor((cy - dy) / 80) !== Math.floor((cy + dy) / 80)) crosses++
+        }
+        const P = crosses / p.n
+        freq = P > 0 ? 1.2 / P : 0
+      }
+      const theory = p.kind === 'coin' ? 0.5 : p.kind === 'dice' ? 1 / 6 : Math.PI
+      return [
+        { k: '实验', v: { coin: '抛硬币', dice: '掷骰子', needle: '蒲丰投针' }[p.kind] || '抛硬币' },
+        { k: '模拟次数', v: p.n },
+        { k: p.kind === 'needle' ? 'π 估计' : '频率', v: n(freq, 4) },
+        { k: '理论值', v: n(theory, 4) }
+      ]
+    }
+    case 'projectile': {
+      const rad = p.angle * Math.PI / 180
+      const vx = p.v0 * Math.cos(rad), vy = p.v0 * Math.sin(rad)
+      const tf = 2 * vy / p.g
+      return [
+        { k: '射程', v: n(vx * tf, 1) + ' m' },
+        { k: '飞行时间', v: n(tf, 2) + ' s' },
+        { k: '最大高度', v: n(vy * vy / (2 * p.g), 1) + ' m' },
+        { k: '45° 最大射程', v: n(p.v0 * p.v0 / p.g, 1) + ' m' }
+      ]
+    }
+    case 'orbit': {
+      const r = state._orbit
+      return [
+        { k: '初速度倍率', v: n(p.speed, 2) + ' ×v圆' },
+        { k: '引力 GM', v: n(p.gm, 2) },
+        { k: '轨道类型', v: r?.type || '计算中…' },
+        { k: '偏心率 e', v: r?.e != null ? n(r.e, 3) : '—' }
+      ]
+    }
+    case 'wave':
+      return [
+        { k: '模式', v: p.mode === 'stand' ? '驻波' : '行波' },
+        { k: '振幅 A', v: n(p.A, 0) },
+        { k: '波数 k', v: n(p.k, 1) },
+        { k: '波长 λ', v: n(2 * Math.PI / p.k, 2) },
+        { k: '周期 T', v: n(2 * Math.PI / p.w, 2) + ' s' }
+      ]
+    case 'field':
+      return [
+        { k: '电荷 q₁', v: n(p.q1, 1) },
+        { k: '电荷 q₂', v: n(p.q2, 1) },
+        { k: '相互作用', v: p.q1 * p.q2 > 0 ? '同号相斥' : '异号相吸' }
+      ]
+    case 'molecule': {
+      const names = { h2o: '水 H₂O', ch4: '甲烷 CH₄', nh3: '氨 NH₃', co2: '二氧化碳 CO₂' }
+      const atoms = { h2o: 3, ch4: 5, nh3: 4, co2: 3 }
+      return [
+        { k: '分子', v: names[p.mol] || '水 H₂O' },
+        { k: '原子数', v: atoms[p.mol] || 3 },
+        { k: '构型', v: { h2o: 'V 形 104.5°', ch4: '正四面体 109.5°', nh3: '三角锥 107°', co2: '直线 180°' }[p.mol] || '—' }
+      ]
+    }
+    case 'atom':
+      return [
+        { k: '原子序数 Z', v: p.z },
+        { k: '能级 n', v: p.n },
+        { k: '电子数', v: p.z },
+        { k: '能级能量', v: n(-13.6 * p.z * p.z / (p.n * p.n), 2) + ' eV' }
+      ]
+    case 'reaction': {
+      const names = { combustion: '2H₂ + O₂ → 2H₂O', neutral: 'NaOH + HCl → NaCl + H₂O', photo: '6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂' }
+      return [
+        { k: '反应式', v: names[p.rx] || names.combustion },
+        { k: '质量守恒', v: '已配平 ✓' },
+        { k: '反应类型', v: { combustion: '燃烧/氧化', neutral: '中和', photo: '光合作用' }[p.rx] || '—' }
+      ]
+    }
+    case 'periodic': {
+      const E = { H: [1, '1s¹'], He: [2, '1s²'], Li: [3, '1s²2s¹'], Be: [4, '1s²2s²'], B: [5, '1s²2s²2p¹'], C: [6, '1s²2s²2p²'], N: [7, '1s²2s²2p³'], O: [8, '1s²2s²2p⁴'], F: [9, '1s²2s²2p⁵'], Ne: [10, '1s²2s²2p⁶'], Na: [11, '[Ne]3s¹'], Mg: [12, '[Ne]3s²'], Al: [13, '[Ne]3s²3p¹'], Si: [14, '[Ne]3s²3p²'], P: [15, '[Ne]3s²3p³'], S: [16, '[Ne]3s²3p⁴'], Cl: [17, '[Ne]3s²3p⁵'], Ar: [18, '[Ne]3s²3p⁶'], K: [19, '[Ar]4s¹'], Ca: [20, '[Ar]4s²'] }
+      const e = E[p.el] || E.H
+      return [
+        { k: '元素', v: p.el || 'H' },
+        { k: '原子序数', v: e[0] },
+        { k: '电子排布', v: e[1] }
+      ]
+    }
+    case 'skeleton': {
+      const names = { elbow: '肘（费力杠杆）', ankle: '踝（省力杠杆）', neck: '颈（平衡杠杆）' }
+      const L1 = p.L1 != null ? p.L1 : 4
+      return [
+        { k: '关节', v: names[p.joint] || names.elbow },
+        { k: '动力臂 L₁', v: n(L1, 0) + ' cm' },
+        { k: '阻力臂 L₂', v: n(p.L2, 0) + ' cm' },
+        { k: '机械优势', v: n(L1 / p.L2, 2) + '×' }
+      ]
+    }
+    case 'muscle':
+      return [
+        { k: '肌节重叠度', v: n(p.overlap, 2) },
+        { k: '相对张力', v: n(overlapTension(p.overlap), 2) }
+      ]
+    case 'heart': {
+      const co = p.hr * p.sv / 1000
+      return [
+        { k: '心率', v: p.hr + ' 次/分' },
+        { k: '每搏量', v: p.sv + ' mL' },
+        { k: '心输出量', v: n(co, 2) + ' L/min' },
+        { k: '心动周期', v: n(60 / p.hr, 2) + ' s' }
+      ]
+    }
+    case 'breath': {
+      const mv = p.vt * p.f / 1000
+      return [
+        { k: '潮气量', v: p.vt + ' mL' },
+        { k: '呼吸频率', v: p.f + ' 次/分' },
+        { k: '分钟通气量', v: n(mv, 2) + ' L/min' }
+      ]
+    }
+    case 'solar':
+      return [
+        { k: '速度倍率', v: n(p.speed, 2) + '×' },
+        { k: '定律', v: 'T² ∝ a³' },
+        { k: '水星周期', v: '0.24 年' },
+        { k: '地球周期', v: '1.00 年' }
+      ]
+    case 'foodchain': {
+      const e0 = p.producer
+      return [
+        { k: '生产者能量', v: n(e0, 0) + ' kJ' },
+        { k: '一级消费者', v: n(e0 * 0.1, 0) + ' kJ' },
+        { k: '二级消费者', v: n(e0 * 0.01, 0) + ' kJ' },
+        { k: '传递效率', v: '≈10% / 级' }
+      ]
+    }
+    case 'ecosystem': {
+      const r = state?._lv
+      return [
+        { k: '猎物初值', v: p.prey },
+        { k: '捕食者初值', v: p.pred },
+        { k: '当前猎物', v: r ? n(r.x, 1) : '—' },
+        { k: '当前捕食者', v: r ? n(r.y, 1) : '—' }
+      ]
+    }
+    case 'evolution':
+      return [
+        { k: '选择压', v: n(p.selection, 2) },
+        { k: '当前代', v: p.gen },
+        { k: '种群均值 μ', v: n(p.selection * p.gen, 3) }
+      ]
+    default:
+      return []
+  }
+}
+
+function derivativeFunc(name) {
+  switch (name) {
+    case 'x2': return (x) => x * x
+    case 'line': return (x) => x
+    case 'exp': return (x) => Math.exp(x)
+    default: return (x) => Math.sin(x)
+  }
+}
+
+function overlapTension(o) {
+  // 肌节重叠度 0.2~1 时张力先升后降，峰值在 0.7 附近
+  const t = Math.max(0, 1 - Math.abs(o - 0.7) / 0.7)
+  return t
+}
 
 // —— 工具函数 ——
 function seedRandom(seed) {
@@ -582,7 +803,7 @@ RENDERERS['chem/molecule'] = (ctx, w, h, p, state) => {
   ctx.fillText(names[p.mol] || '', 24, 28)
 }
 
-RENDERERS['chem/atom'] = (ctx, w, h, p) => {
+RENDERERS['chem/atom'] = (ctx, w, h, p, state) => {
   const cx = w / 2, cy = h / 2
   const { z, n } = p
   // 原子核
