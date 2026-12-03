@@ -53,8 +53,11 @@
               </button>
             </nav>
 
-            <!-- 分组页面 -->
-            <div class="mm-pages">
+            <!--
+              分组页面：切一级模块时直接替换内容，靠卡片自身的错峰浮入做过渡。
+              不用 <Transition mode="out-in">：旧内容先退场、新内容后进场，中间会闪一帧空白。
+            -->
+            <div :key="activeId" class="mm-pages">
               <section v-for="(sec, i) in sections" :key="sec.title || i" class="mm-sec">
                 <h3 v-if="sec.title" class="mm-sec-title">{{ sec.title }}</h3>
                 <div class="mm-grid">
@@ -63,7 +66,9 @@
                     :key="p.route"
                     type="button"
                     class="mm-page"
-                    :class="{ here: p.route === currentRoute }"
+                    :class="{ here: p.route === currentRoute, busy: pending === p.route }"
+                    :style="{ '--i': p._i }"
+                    :aria-busy="pending === p.route"
                     @click="go(p)"
                   >
                     <span class="mm-page-name">{{ p.name }}</span>
@@ -98,9 +103,18 @@ const total = TOTAL_PAGES
 
 const open = ref(false)
 const activeId = ref(SITE_MODULES[0].id)
+// 正在跳转的目标路由：期间卡片进入 loading 态，防止连点
+const pending = ref('')
 
 const active = computed(() => SITE_MODULES.find((m) => m.id === activeId.value) || SITE_MODULES[0])
-const sections = computed(() => sectionsOf(active.value.children))
+// 给每张卡片编号，进场时用 --i 做错峰延迟
+const sections = computed(() => {
+  let n = 0
+  return sectionsOf(active.value.children).map((sec) => ({
+    title: sec.title,
+    items: sec.items.map((p) => ({ ...p, _i: n++ }))
+  }))
+})
 
 /** 当前路由落在哪个模块 / 哪个页面，用于高亮「你在这里」 */
 const hereId = computed(() => moduleOfPath(route.path))
@@ -144,11 +158,24 @@ watch([open, activeId], async () => {
 
 function close() {
   open.value = false
+  pending.value = ''
 }
 
-function go(page) {
+/**
+ * 点卡片：先等路由切换完成再关面板。
+ * 直接 close 再 push 的话，大页面要等懒加载 chunk，中间会空一段「点了没反应」。
+ * 面板压在新页面上淡出，反而成了进入动画。
+ */
+async function go(page) {
+  if (pending.value) return
+  pending.value = page.route
+  try {
+    await router.push(page.route)
+  } catch {
+    // 重复导航（点当前页）会 reject，忽略即可
+  }
+  pending.value = ''
   close()
-  router.push(page.route)
 }
 
 function onKey(e) {
@@ -417,6 +444,25 @@ onBeforeUnmount(() => {
   background: rgba(216, 243, 74, 0.1);
 }
 
+/* 正在跳转：卡片描边呼吸，明确「已经点到了」 */
+.mm-page.busy {
+  border-color: rgba(216, 243, 74, 0.85);
+  background: rgba(216, 243, 74, 0.18);
+  animation: mm-busy 0.9s ease-in-out infinite;
+}
+
+@keyframes mm-busy {
+  50% { border-color: rgba(216, 243, 74, 0.35); }
+}
+
+.mm-page.busy .mm-page-go {
+  animation: mm-busy-go 0.7s linear infinite;
+}
+
+@keyframes mm-busy-go {
+  to { transform: translate(3px, -3px); opacity: 0.2; }
+}
+
 .mm-page-name {
   font-size: 13.5px;
   font-weight: 600;
@@ -463,6 +509,36 @@ onBeforeUnmount(() => {
   font-size: 10px;
 }
 
+/* ---------- 切换一级模块：内容替换 + 卡片错峰浮入 ---------- */
+.mm-pages {
+  animation: mm-pages-in 0.16s ease both;
+}
+
+@keyframes mm-pages-in {
+  from { opacity: 0.25; }
+}
+
+/* --i 是全局序号，延迟 22ms 递增，最多算到第 8 张，避免末尾等太久 */
+.mm-page {
+  animation: mm-card-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(min(var(--i, 0), 8) * 22ms);
+}
+
+.mm-sec-title {
+  animation: mm-card-in 0.26s ease both;
+}
+
+@keyframes mm-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* ---------- 过渡 ---------- */
 .mm-enter-active,
 .mm-leave-active {
@@ -486,6 +562,23 @@ onBeforeUnmount(() => {
 }
 
 /* ---------- 窄屏：模块列表改成横向滚动条 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .mm-pages,
+  .mm-page,
+  .mm-sec-title,
+  .mm-page.busy,
+  .mm-page.busy .mm-page-go {
+    animation: none;
+  }
+
+  .mm-enter-active,
+  .mm-leave-active,
+  .mm-enter-active .mm-box,
+  .mm-leave-active .mm-box {
+    transition: none;
+  }
+}
+
 @media (max-width: 720px) {
   .mm-overlay {
     padding: 0;

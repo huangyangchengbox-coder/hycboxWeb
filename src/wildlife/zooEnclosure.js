@@ -18,6 +18,8 @@ export function createZooPalette() {
   const P = {
     grass: mat(0x7cb342),
     grassDark: mat(0x5d942f),
+    // 围栏外的底色：压暗偏灰，让近景空地退成背景，园区本身占满画面
+    outer: mat(0x2b4426),
     path: mat(0xd7ccc8),
     wood: mat(0x8d6e63),
     woodLight: mat(0xa1887f),
@@ -200,7 +202,7 @@ export function buildSign(group, habitat, P) {
 /** 底座与十字石板路。 */
 export function buildZooGround(P, halfX = 44, halfZ = 44) {
   const group = new THREE.Group()
-  const base = zooBox(halfX * 2, 1, halfZ * 2, P.grass, 0, -0.5, 0)
+  const base = zooBox(halfX * 2, 1, halfZ * 2, P.outer || P.grassDark, 0, -0.5, 0)
   base.castShadow = false
   group.add(base)
   group.add(zooBox(8, 0.14, halfZ * 2, P.path, 0, 0.07, 0))

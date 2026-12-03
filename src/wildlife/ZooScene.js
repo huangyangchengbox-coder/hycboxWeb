@@ -16,11 +16,10 @@ import { snakesForZone } from './snakes.js'
 import { buildAtlasSnake } from './snakeBuilder.js'
 
 const CAM = {
-  // 一次只显示一个园区，镜头拉高拉远：整片围栏连同地形一起入镜，更有开阔感。
-  // 视点压到地面以下：画面整体上移，园区才不会落到底部导览栏后面。
-  fit: { pos: new THREE.Vector3(0, 42, 60), target: new THREE.Vector3(0, -13, 0) },
-  // 斜俯视、略拉远：方块动物整体入镜，不会被顶部标题或底部导览栏裁切
-  focus: { pos: new THREE.Vector3(3.4, 4.2, 8.4), target: new THREE.Vector3(0, -0.6, 0) }
+  // 全景机位：园区铺满可视画面（底部导览栏会占掉约 1/3 屏高）。
+  // 视点压到地面以下，让园区整体落在导览栏上方；距离再远就会变成一个小岛浮在绿地上。
+  // 单品聚焦的机位不写死在这里：focusEntry() 按动物实际体型算距离，大小动物都能整只入镜。
+  fit: { pos: new THREE.Vector3(0, 28, 37), target: new THREE.Vector3(0, -6, 0) }
 }
 
 // 园区按 30 单位建，再整体放大：围栏、地形、标牌等比变大，给动物留出更宽的活动范围。
@@ -268,17 +267,19 @@ export class ZooScene {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
 
     this.scene = new THREE.Scene()
-    // 单园区视角下相机离地面约 45 单位，雾要推远，否则围栏远端会被糊成一片白
-    this.scene.fog = new THREE.Fog(0xcceeff, 70, 210)
+    // 窄屏全景会把相机拉到 120+ 单位，雾的起止距离要跟着推远，否则整个园区被糊白
+    this.scene.fog = new THREE.Fog(0xcceeff, 100, 320)
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400)
-    this.camera.position.copy(CAM.fit.pos)
+    // 首帧就按视口比例取景，窄屏不会先看到一块被裁掉的园区再跳出来
+    const initialFit = this.#fitCam()
+    this.camera.position.copy(initialFit.pos)
     this.controls = new OrbitControls(this.camera, this.canvas)
     this.controls.enableDamping = true
     this.controls.dampingFactor = 0.06
     this.controls.maxPolarAngle = Math.PI / 2 - 0.04
     this.controls.minDistance = 3
-    this.controls.maxDistance = 110
-    this.controls.target.copy(CAM.fit.target)
+    this.controls.maxDistance = 190
+    this.controls.target.copy(initialFit.target)
     this.controls.update()
 
     const sky = new THREE.Mesh(
@@ -337,7 +338,8 @@ export class ZooScene {
 
   #buildZoo() {
     const P = this.palette
-    const half = ZONE_SPAN / 2 + 14
+    // 外圈草坪只比围栏多留一圈，避免远景大片空绿地
+    const half = ZONE_SPAN / 2 + 8
     this.groundGroup = buildZooGround(P, half, half)
     this.scene.add(this.groundGroup)
 
@@ -408,7 +410,9 @@ export class ZooScene {
           zone,
           habitatId: habitat.id,
           local: new THREE.Vector3(spot.x, hitY, spot.z),
-          labelOffset: targetHeight * ANIMAL_BASE_SCALE + 0.35
+          labelOffset: targetHeight * ANIMAL_BASE_SCALE + 0.35,
+          // 世界坐标下的实际高度，聚焦时据此决定机位远近
+          height: targetHeight * ANIMAL_BASE_SCALE
         })
       })
 
@@ -502,6 +506,23 @@ export class ZooScene {
     }
   }
 
+  /**
+   * 全景机位按视口宽高比自适应。
+   * 桌面基准 1.5：园区铺满画面；窄屏按宽度比例拉远，否则 390px 手机上只能看到中间一小块。
+   * 相机相对目标点等比后移，俯角保持不变。
+   */
+  #fitCam() {
+    const parent = this.canvas?.parentElement
+    const w = parent?.clientWidth || window.innerWidth
+    const h = parent?.clientHeight || window.innerHeight
+    const aspect = w / Math.max(1, h)
+    const k = aspect < 1.5 ? Math.min(2.8, 1.5 / Math.max(0.32, aspect)) : 1
+    const target = CAM.fit.target.clone()
+    const pos = CAM.fit.pos.clone().sub(target).multiplyScalar(k).add(target)
+    this._fitAspect = aspect
+    return { pos, target }
+  }
+
   #fly(pos, target, instant = false) {
     if (instant) {
       this.camera.position.copy(pos)
@@ -586,7 +607,8 @@ export class ZooScene {
       }
     }
     this.#applyEntryVisibility()
-    this.#fly(CAM.fit.pos, CAM.fit.target, instant)
+    const fit = this.#fitCam()
+    this.#fly(fit.pos, fit.target, instant)
     return true
   }
 
@@ -627,11 +649,20 @@ export class ZooScene {
       item.mesh.visible = item.id === id
       item.hit.visible = item.id === id
     }
-    // 园区都摆在原点、生物也不跟着园区缩放，entry.local 就是世界坐标
-    const world = entry.local.clone()
+    // 机位按模型实际包围盒算：不同物种高矮胖瘦差很多，写死距离会忽远忽近。
+    // 视高 ≈ 0.828 × 距离（fov 45°），让主体占画面约 45%，横向也要放得下。
+    entry.mesh.updateMatrixWorld(true)
+    const box = new THREE.Box3().setFromObject(entry.mesh)
+    const size = box.getSize(new THREE.Vector3())
+    const center = box.getCenter(new THREE.Vector3())
+    const aspect = this.camera.aspect || 1
+    const distV = Math.max(1.2, size.y) / 0.42 / 0.828
+    const distH = Math.max(1.2, Math.max(size.x, size.z)) / 0.58 / (0.828 * aspect)
+    // 再留 12% 余量：直立姿态（熊猫/企鹅）容易顶到画面上沿
+    const dist = Math.max(distV, distH, 3.2) * 1.12
     this.#fly(
-      world.clone().add(CAM.focus.pos),
-      world.clone().add(CAM.focus.target),
+      center.clone().add(new THREE.Vector3(dist * 0.3, dist * 0.26, dist * 0.9)),
+      center.clone().add(new THREE.Vector3(0, -size.y * 0.04, 0)),
       instant
     )
     this.onSelect?.({ type: kind, ...entry.meta })

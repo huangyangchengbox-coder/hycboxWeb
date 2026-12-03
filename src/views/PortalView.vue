@@ -678,6 +678,12 @@ onUnmounted(() => {
   box-shadow: 0 0 34px var(--c), inset 0 0 14px rgba(255, 255, 255, 0.3);
 }
 
+/* 按下时徽章先缩一下，再弹出模块面板，点击有落点感 */
+.step:active .bi {
+  transform: scale(0.86);
+  box-shadow: 0 0 44px var(--c);
+}
+
 .lab {
   position: absolute;
   left: 50%;

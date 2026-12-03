@@ -152,10 +152,52 @@ export function projectToCanvas(lon, lat, width, height) {
 }
 
 /**
+ * 把海岸线的尖角与深凹口收一收，让园区轮廓饱满、铺得开。
+ *
+ * 只用于 3D 园区（outlineToLocal 的唯一调用点），不动地球贴图上的示意轮廓：
+ *   1. 相对质心的半径夹到 [0.74, 1.17] × 平均半径 —— 外凸缩回、深凹填平；
+ *   2. 和相邻点做一次轻度平均，磨掉锯齿；
+ *   3. 洲际走向、半岛的大方向仍在，只是不再瘦长扭曲。
+ *
+ * @param {number[][]} points 经纬度点集
+ * @returns {number[][]} 收整后的点集
+ */
+function regularizeOutline(points) {
+  const n = points.length
+  if (n < 6) return points
+  let cx = 0
+  let cy = 0
+  for (const [lon, lat] of points) { cx += lon; cy += lat }
+  cx /= n
+  cy /= n
+
+  const radii = points.map(([lon, lat]) => Math.hypot(lon - cx, lat - cy))
+  const mean = radii.reduce((a, b) => a + b, 0) / n || 1
+  const lo = mean * 0.74
+  const hi = mean * 1.17
+
+  const clamped = points.map(([lon, lat], i) => {
+    const r = radii[i] || 1
+    const target = Math.min(hi, Math.max(lo, r))
+    const k = target / r
+    return [cx + (lon - cx) * k, cy + (lat - cy) * k]
+  })
+
+  // 首尾是同一个点，平滑时用环形索引会让起点被「自己」拉住，最后再把末点同步回来
+  return clamped.map(([lon, lat], i) => {
+    const a = clamped[(i - 1 + n) % n]
+    const b = clamped[(i + 1) % n]
+    return [lon * 0.64 + (a[0] + b[0]) * 0.18, lat * 0.64 + (a[1] + b[1]) * 0.18]
+  })
+}
+
+/**
  * 把经纬度轮廓投影成局部平面坐标（x 向东，z 向南）。
  * 普通区域保持真实纵横比（1 度经度与 1 度纬度等长）；
  * 极地这类经度跨度远大于纬度的区域会塌成细条，短边按比例拉伸到 maxRatio 以内，
  * 否则园区里放不下动物（scatterInside 会因 minEdge 过滤而返回空）。
+ *
+ * 园区不是地图：先做一次轮廓收整（尖角/凹口变缓），再做归一化，保证每个洲都能铺满画面。
  *
  * @param {number[][]} points 经纬度点集
  * @param {number} targetSize 目标最长边长度
@@ -163,11 +205,12 @@ export function projectToCanvas(lon, lat, width, height) {
  * @returns {{ poly: number[][], width: number, depth: number, scale: number }}
  */
 export function outlineToLocal(points, targetSize = 14, maxRatio = 2.6) {
+  const shaped = regularizeOutline(points)
   let minX = Infinity
   let maxX = -Infinity
   let minY = Infinity
   let maxY = -Infinity
-  for (const [lon, lat] of points) {
+  for (const [lon, lat] of shaped) {
     if (lon < minX) minX = lon
     if (lon > maxX) maxX = lon
     if (lat < minY) minY = lat
@@ -181,7 +224,7 @@ export function outlineToLocal(points, targetSize = 14, maxRatio = 2.6) {
   const zScale = spanX > spanY * maxRatio ? spanX / (spanY * maxRatio) : 1
   const cx = (minX + maxX) / 2
   const cy = (minY + maxY) / 2
-  const poly = points.map(([lon, lat]) => [(lon - cx) * scale * xScale, -(lat - cy) * scale * zScale])
+  const poly = shaped.map(([lon, lat]) => [(lon - cx) * scale * xScale, -(lat - cy) * scale * zScale])
   return {
     poly,
     width: spanX * scale * xScale,
