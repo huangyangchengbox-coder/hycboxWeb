@@ -82,6 +82,7 @@ export function simulateTrajectory({
   const bounces = []
   let netY = null
   let netT = null
+  let netClear = null
   let t = 0
 
   for (let i = 0; i < 1200 && t < maxTime; i += 1) {
@@ -93,6 +94,7 @@ export function simulateTrajectory({
       const k = prevZ / (prevZ - pos.z)
       netY = pos.y - vel.y * FIXED_DT * (1 - k)
       netT = t
+      netClear = netY - netHeight
     }
 
     if (pos.y < BALL.visualRadius && vel.y < 0) {
@@ -107,7 +109,7 @@ export function simulateTrajectory({
     points.push({ x: pos.x, y: pos.y, z: pos.z, t })
   }
 
-  return { points, bounces, netY, netT, duration: t }
+  return { points, bounces, netY, netT, netClear, duration: t }
 }
 
 /** 给定落点与飞行时间，反推初速（忽略阻力与旋转，用于教学参数化）。 */

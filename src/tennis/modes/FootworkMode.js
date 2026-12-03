@@ -70,6 +70,8 @@ export class FootworkMode extends TennisMode {
   applyScenario(scenario, snapCamera) {
     this.scenario = scenario
     this.progress = 0
+    // 换场景后足印数可能碰巧相同，清缓存强制重建
+    this._markCount = -1
     this.drawRoutes()
     this.applyProgress(0)
     if (snapCamera) this.setCamera('top', true)
@@ -115,11 +117,15 @@ export class FootworkMode extends TennisMode {
     this.label('击球点', hitKf.x, 0.55, this.toWorldZ(hitKf.y) + 0.5, '#6ee7b7')
   }
 
-  /** 足印：每次进度变化都重建，数量不大。 */
+  /** 足印：只在「是否显示」或足印数量变化时重建，避免每帧 dispose/new 上百个几何体。 */
   refreshMarks() {
+    const marks = this.showMarks
+      ? footprintsUpTo(this.scenario, this.progress, { steps: 200 })
+      : []
+    if (marks.length === this._markCount && this._marksShown === this.showMarks) return
+    this._markCount = marks.length
+    this._marksShown = this.showMarks
     this.clearGroup(this.marksGroup)
-    if (!this.showMarks) return
-    const marks = footprintsUpTo(this.scenario, this.progress, { steps: 200 })
     for (const mark of marks) {
       const color = mark.type === 'split'
         ? 0xd8f34a

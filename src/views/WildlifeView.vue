@@ -588,7 +588,7 @@ const navSections = computed(() => sections.filter((item) => !item.hidden))
 // 地球栏目渲染 WildlifeScene 的地球，其余三个走动物园的洲形状园区
 const zooMode = computed(() => ['habitats', 'animals', 'plants'].includes(section.value))
 const habitatZones = computed(() => habitats.map((item) => ({ ...item, emoji: HABITAT_EMOJI[item.id] || '🌍' })))
-const showGallery = computed(() => !moduleSection.value && section.value !== 'prehistoric' && section.value !== 'insect')
+const showGallery = computed(() => !moduleSection.value && !['prehistoric', 'insect', 'deep'].includes(section.value))
 const sectionMeta = computed(() => sections.find((item) => item.id === section.value))
 const title = computed(() => {
   if (section.value === 'world') return '地球家园'
@@ -736,6 +736,7 @@ function backToRegion() {
     return
   }
   section.value = 'habitats'
+  if (!habitatIds.has(zoneId.value)) zoneId.value = habitats[0].id
   zooScene?.showOverview()
 }
 
@@ -764,8 +765,9 @@ function openLandmark(lm) {
     return
   }
   zooScene?.focusLandmark(lm.id)
-  if (lm.target === 'food') panel.value = { type: 'food' }
-  else if (lm.target === 'lab') panel.value = { type: 'lab' }
+  // 带上 habitatId，「回到区域」才有目标；lifecycle 同此
+  if (lm.target === 'food') panel.value = { type: 'food', habitatId: lm.region }
+  else if (lm.target === 'lab') panel.value = { type: 'lab', habitatId: lm.region }
   else if (lm.target === 'lifecycle') panel.value = { type: 'lifecycle', habitatId: lm.region }
 }
 
@@ -832,6 +834,8 @@ function showZooOverview() {
     return
   }
   section.value = 'habitats'
+  // showOverview 在无 zoneId 时回退到第一片园区，Vue 侧要跟着同步，导航才有高亮
+  if (!habitatIds.has(zoneId.value)) zoneId.value = habitats[0].id
   zooScene?.showOverview()
 }
 
@@ -848,6 +852,8 @@ function openHabitat(id) {
   zoneId.value = id
   panel.value = null
   returnTo.value = ''
+  // 换园区时重置分类，否则在没蛇/没地标的园区会看到空围栏
+  if (sceneFilter.value !== 'all') setSceneFilter('all')
   zooScene?.focusZone(id)
 }
 
@@ -855,6 +861,9 @@ function openAnimal(item, instant = false) {
   section.value = 'animals'
   view.value = item.habitatId
   zoneId.value = item.habitatId || ''
+  // 动物与植物用不同的类别体系，切换时清掉上一个 section 的筛选
+  if (category.value && !CATEGORIES.some((c) => c.id === category.value)) category.value = ''
+  diet.value = ''
   zooScene?.focusAnimal(item.id, instant === true)
 }
 
@@ -862,6 +871,8 @@ function openPlant(item, instant = false) {
   section.value = 'plants'
   view.value = item.habitatId
   zoneId.value = item.habitatId || ''
+  if (category.value && !PLANT_CATEGORIES.some((c) => c.id === category.value)) category.value = ''
+  diet.value = ''
   zooScene?.focusPlant(item.id, instant === true)
 }
 
@@ -930,6 +941,18 @@ watch([snakeId, snakePose, snakeHood, snakeThermal, snakeTab, fangId], () => {
 })
 
 // 切换到动物园 canvas 后重新测量尺寸，避免相机比例失真
+// 同路由内点搜索结果等只改 query 时，也要真正驱动场景
+watch(() => ({ ...route.query }), () => {
+  if (!scene || !zooScene) return
+  applyRouteQuery()
+})
+
+// 两个 3D 场景只让前台的那个渲染，避免双倍 GPU 开销
+watch(zooMode, (on) => {
+  if (scene) scene.active = !on
+  if (zooScene) zooScene.active = on
+}, { immediate: true })
+
 watch(section, () => {
   if (!zooMode.value) return
   nextTick(() => zooScene?.refresh())
@@ -1001,9 +1024,13 @@ function toggleMotion() {
   zooScene?.setReduced(reduced.value)
 }
 
-onMounted(() => {
+/** 深链 section 必须走 openSection，否则只换 UI、场景不跟着切。 */
+function applyRouteQuery() {
   const qSection = typeof route.query.section === 'string' ? route.query.section : ''
-  if (qSection && sections.some((s) => s.id === qSection)) section.value = qSection
+  if (qSection && sections.some((s) => s.id === qSection)) openSection(qSection)
+}
+
+onMounted(() => {
   scene = new WildlifeScene(canvasRef.value, {
     onSelect: (meta) => {
       if (meta?.type === 'habitat') {
@@ -1056,6 +1083,9 @@ onMounted(() => {
     }
   })
   zooScene.init()
+  // watch 的 immediate 在场景创建前跑过，这里补上初始激活状态
+  scene.active = !zooMode.value
+  zooScene.active = zooMode.value
   const qAnimal = typeof route.query.animal === 'string' ? route.query.animal : ''
   if (qAnimal) {
     const item = animals.find((animal) => animal.id === qAnimal)
@@ -1069,6 +1099,7 @@ onMounted(() => {
   }
   const qRegion = typeof route.query.region === 'string' ? route.query.region : ''
   if (!qAnimal && !qPlant && qRegion && habitatIds.has(qRegion)) openHabitat(qRegion)
+  else if (!qAnimal && !qPlant) applyRouteQuery()
 })
 
 onUnmounted(() => {
@@ -1876,6 +1907,11 @@ onUnmounted(() => {
     display: none;
   }
 
+  /* 让开 top:52px 的 section-select，避免压住 kicker 和标题 */
+  .wild-top {
+    top: 96px;
+  }
+
   .wild.zoo-mode .wild-top {
     left: 0.6rem;
     right: 0.6rem;
@@ -1900,8 +1936,9 @@ onUnmounted(() => {
     overflow-x: auto;
   }
 
-  /* 小屏改成单行横向滚动，避免导览胶囊长高再次盖住时刻/天气 */
-  .zoo-nav {
+  /* 小屏改成单行横向滚动，避免导览胶囊长高再次盖住时刻/天气。
+     选择器要与 .wild.zoo-mode .zoo-nav 同特异性，否则 bottom 会被覆盖。 */
+  .wild.zoo-mode .zoo-nav {
     bottom: 232px;
     flex-wrap: nowrap;
     overflow-x: auto;

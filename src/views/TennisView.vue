@@ -1277,7 +1277,16 @@ function chooseMode(id) {
   scene = next
   wire(next)
   stage.load(next)
-  if (next instanceof LabMode) next.reportNetInfo()
+  if (next instanceof LabMode) {
+    next.reportNetInfo()
+    // 构造期发出的 onForce 因未 wire 丢失，这里补发并重置面板
+    Object.assign(labForce, {
+      vIn: 0, vRacket: 0, vOut: 0, vn: 0, vt: 0, fn: 0, fr: 0, f: 0,
+      muNeed: 0, muMax: 0.55, rpmOut: 0, rpmSet: 0, slip: false,
+      spinKind: 'topspin', contactMs: 4, note: ''
+    })
+    next.reportForce()
+  }
   syncPlaying()
 }
 
@@ -1893,6 +1902,8 @@ onMounted(() => {
   wire(first)
   stage.load(first)
   first.reportNetInfo()
+  // 构造期的 onForce 回调在 wire 前丢失，首屏补发一次受力数据
+  first.reportForce()
   if (reduced) {
     playing.value = false
     first.setPlaying(false)

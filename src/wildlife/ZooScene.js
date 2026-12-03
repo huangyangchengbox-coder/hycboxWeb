@@ -58,19 +58,23 @@ function getContactShadowTexture() {
   return contactShadowTex
 }
 
+// 全部接地阴影共用一份几何体和材质，只靠 scale 区分大小，避免上百个 draw call 各自建资源
+const SHADOW_GEO = new THREE.PlaneGeometry(1, 1)
+let shadowMat = null
 function contactShadow(radius) {
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({
+  if (!shadowMat) {
+    shadowMat = new THREE.MeshBasicMaterial({
       map: getContactShadowTexture(),
       transparent: true,
       depthWrite: false,
       opacity: 0.9
     })
-  )
+  }
+  const mesh = new THREE.Mesh(SHADOW_GEO, shadowMat)
   mesh.rotation.x = -Math.PI / 2
   mesh.scale.setScalar(radius * 2)
   mesh.renderOrder = 1
+  mesh.userData.sharedShadow = true
   return mesh
 }
 
@@ -358,6 +362,8 @@ export class ZooScene {
         this.entries.push(entry)
         occupants.push(entry)
         this.occupants.add(entry.mesh, entry.hit)
+        // 接地阴影和动物同属未缩放的 occupants，位置不会再被 zone 放大一次
+        if (entry.shadow) this.occupants.add(entry.shadow)
       }
 
       // 动物：轮廓内撒开，按真实体型决定模型高度
@@ -378,11 +384,11 @@ export class ZooScene {
         mesh.position.set(spot.x, isOcean ? 0.45 : 0.16, spot.z)
         mesh.rotation.y = 0.35 + (index % 3) * 0.2
         mesh.traverse((o) => { o.userData.fromCreatureCache = true })
-        // 脚下的软阴影：半径跟着体型走，大动物影子大
+        // 脚下的软阴影：半径跟着体型走，大动物影子大。
+        // 必须挂在 occupants（未缩放）而不是 zone（scale=1.8），否则位置和大小都会被二次放大。
         const shadowRadius = Math.max(0.5, targetHeight * 0.72) * ANIMAL_BASE_SCALE * 0.85
         const shadow = contactShadow(shadowRadius)
         shadow.position.set(spot.x, (isOcean ? 0.45 : 0.16) + 0.03, spot.z)
-        zone.add(shadow)
         mesh.userData.contactShadow = shadow
         const hitRadius = Math.max(0.45, targetHeight * 0.55) * ANIMAL_BASE_SCALE
         const hitY = Math.max(0.55, targetHeight * 0.55) * ANIMAL_BASE_SCALE
@@ -398,6 +404,7 @@ export class ZooScene {
           meta: { type: 'animal', ...animal, habitatId: habitat.id, habitatName: habitat.name },
           mesh,
           hit,
+          shadow,
           zone,
           habitatId: habitat.id,
           local: new THREE.Vector3(spot.x, hitY, spot.z),
@@ -537,6 +544,7 @@ export class ZooScene {
       const on = this.#entryVisible(entry)
       entry.mesh.visible = on
       entry.hit.visible = on
+      if (entry.shadow) entry.shadow.visible = on
     }
   }
 
@@ -546,7 +554,8 @@ export class ZooScene {
    */
   setFilter(kind) {
     this.filter = kind || 'all'
-    if (this.mode === 'focus' && this.filter !== 'all') {
+    // 任何筛选（包括「全部」）都退出单体聚焦，否则用户会觉得筛选失效
+    if (this.mode === 'focus') {
       this.mode = 'zone'
       this.focusedId = null
       const item = this.zones.get(this.zoneId)
@@ -696,7 +705,11 @@ export class ZooScene {
     this.sun.color.set(night ? '#8fa8d8' : dusk ? '#ffc08a' : '#fff8e7')
     this.hemi.intensity = night ? 0.32 : dusk ? 0.6 : 0.78
     if (this.sky) this.sky.material.color.set(night ? '#2b3550' : dusk ? '#ffb98c' : '#ffffff')
-    if (this.moon) this.moon.visible = night
+    // 月亮是「夜间观察」入口，白天也要看得见、点得到，只是淡一些
+    if (this.moon) {
+      this.moon.visible = true
+      this.moon.scale.setScalar(night ? 1 : dusk ? 0.8 : 0.62)
+    }
     // 夜里压一点曝光，否则环境光还在，看不出「天黑」
     this.renderer.toneMappingExposure = night ? 0.72 : 1.15
     if (night) this.scene.fog.color.setHex(0x1b2740)
@@ -746,6 +759,10 @@ export class ZooScene {
 
   #labels() {
     if (!this.onLabels) return
+    // 标签每帧重算会触发 Vue 模板 diff，节流到约 12fps 足够跟手
+    const now = performance.now()
+    if (now - (this._lastLabels || 0) < 80) return
+    this._lastLabels = now
     const parent = this.canvas.parentElement
     const width = parent?.clientWidth || window.innerWidth
     const height = parent?.clientHeight || window.innerHeight
@@ -826,6 +843,8 @@ export class ZooScene {
       if (this.disposed) return
       this.frame = requestAnimationFrame(tick)
       const dt = Math.min(0.05, this.clock.getDelta())
+      // 地球场景在前台时，动物园暂停动画与渲染，避免两套 3D 同时跑
+      if (this.active === false) return
       const t = this.clock.elapsedTime
       if (!this.reduced) {
         for (const item of this.zones.values()) {
@@ -862,7 +881,8 @@ export class ZooScene {
     this.canvas.removeEventListener('pointerup', this._up)
     this.controls?.dispose()
     this.scene?.traverse((o) => {
-      if (o.userData.fromCreatureCache) return
+      // 共享的接地阴影资源由模块自己持有，不能随场景释放
+      if (o.userData.fromCreatureCache || o.userData.sharedShadow) return
       o.geometry?.dispose?.()
       const materials = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []
       for (const m of materials) {

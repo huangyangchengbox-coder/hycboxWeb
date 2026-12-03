@@ -309,6 +309,11 @@ export class LabMode extends TennisMode {
     this.reportNetInfo()
   }
 
+  /** 构造时 onForce 回调还没接上，wire 之后显式重发一次当前受力数据。 */
+  reportForce() {
+    this.solveForce()
+  }
+
   reportNetInfo() {
     this.onNetChange?.({
       hit: Boolean(this.netHit),
@@ -466,7 +471,8 @@ export class LabMode extends TennisMode {
       const point = this.sampleFlight(flown)
       this.ballObj.group.position.set(point.x, point.y, point.z)
       this.trail.fill(this.flight, point.index)
-      this.arc.fill(this.flight.slice(point.index), 40)
+      // 用 start 偏移代替 slice，避免每帧复制整段轨迹
+      this.arc.fill(this.flight, 40, point.index)
     }
 
     this.ballObj.group.rotation.x = flown * 9

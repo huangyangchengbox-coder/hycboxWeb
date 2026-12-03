@@ -167,7 +167,9 @@ export const SPORTS = [
     icon: '🏃',
     route: '/sports?game=athletics',
     tag: '跑跳投',
-    venue: { length: 400, lanes: 8, lane: 1.22, unit: 'm' },
+    // 400 m 是跑道周长，不是占地长边。场景用同等比例缩到与足球场相当的可视尺寸，
+    // 真实周长保留在 lapLength，避免场馆过大超出镜头取景。
+    venue: { length: 105, width: 55, lapLength: 400, lanes: 8, lane: 1.22, unit: 'm' },
     venueText: '标准跑道一圈 400 m，8 条道，道宽 1.22 m',
     ball: null,
     rules: [

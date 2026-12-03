@@ -395,12 +395,15 @@ function draw() {
   const canvas = canvasRef.value
   if (!canvas) return
   const dpr = window.devicePixelRatio || 1
-
-  canvas.width = Math.round(W * dpr)
-  canvas.height = Math.round(H * dpr)
+  const pw = Math.round(W * dpr)
+  const ph = Math.round(H * dpr)
+  // 每帧写 width/height 会重新分配画布并清空内容，只在尺寸真的变化时设置
+  if (canvas.width !== pw) canvas.width = pw
+  if (canvas.height !== ph) canvas.height = ph
 
   const ctx = canvas.getContext('2d')
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.clearRect(0, 0, W, H)
 
   drawCourt(ctx)
   drawRoutes(ctx)

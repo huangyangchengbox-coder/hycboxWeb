@@ -67,12 +67,12 @@ export function buildTrail({ max = 420, color = 0xeaff66, opacity = 0.72, width 
 
   return {
     line,
-    /** 用轨迹点数组填充到 index 为止。 */
-    fill(points, index) {
+    /** 用轨迹点数组填充；start 为起点偏移，避免调用方每帧 slice 出新数组。 */
+    fill(points, index, start = 0) {
       const attr = geo.attributes.position
-      const count = Math.min(index + 1, max, points.length)
+      const count = Math.min(index + 1, max, points.length - start)
       for (let i = 0; i < count; i += 1) {
-        const point = points[i]
+        const point = points[i + start]
         attr.setXYZ(i, point.x, point.y, point.z)
       }
       attr.needsUpdate = true

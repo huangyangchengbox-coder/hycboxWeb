@@ -668,7 +668,8 @@ export class WildlifeScene {
     const found = this.raycaster.intersectObjects(hits, false)
     if (!found.length) return
     const data = found[0].object.userData
-    const body = this.bodies.find((item) => item.id === data.id)
+    // 迁徙路线 id 可能与动物 id 相同（如 gray-whale），必须连 kind 一起匹配
+    const body = this.bodies.find((item) => item.id === data.id && item.kind === data.kind)
     if (!body) return
     if (body.kind === 'habitat') this.showHabitat(body.id, false)
     else if (body.kind === 'animal') this.focusAnimal(body.id)
@@ -792,6 +793,8 @@ export class WildlifeScene {
       if (this.disposed) return
       this.frame = requestAnimationFrame(tick)
       const dt = Math.min(0.05, this.clock.getDelta())
+      // 动物园场景在前台时，地球场景暂停动画与渲染
+      if (this.active === false) return
       if (!this.reduced && this.view === 'earth') {
         this.earth.rotation.y += dt * 0.08
         this.clouds.rotation.y += dt * 0.12
@@ -816,6 +819,10 @@ export class WildlifeScene {
 
   #labels() {
     if (!this.onLabels) return
+    // 标签每帧重算 106 个投影并触发 Vue 重渲染，节流到约 12fps
+    const now = performance.now()
+    if (now - (this._lastLabels || 0) < 80) return
+    this._lastLabels = now
     const parent = this.canvas.parentElement
     const width = parent ? parent.clientWidth : window.innerWidth
     const height = parent ? parent.clientHeight : window.innerHeight

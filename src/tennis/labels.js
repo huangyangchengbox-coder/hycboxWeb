@@ -57,7 +57,11 @@ export function dimensionLine(from, to, {
   const group = new THREE.Group()
   const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.85 })
   const dir = new THREE.Vector3().subVectors(to, from).normalize()
-  const perp = new THREE.Vector3().crossVectors(normal, dir).normalize().multiplyScalar(tick)
+  const perp = new THREE.Vector3().crossVectors(normal, dir)
+  // 尺寸线与 normal 平行时叉积为零向量，刻度线会缩成一个点；换一个法线
+  if (perp.lengthSq() < 1e-6) perp.crossVectors(new THREE.Vector3(1, 0, 0), dir)
+  if (perp.lengthSq() < 1e-6) perp.crossVectors(new THREE.Vector3(0, 1, 0), dir)
+  perp.normalize().multiplyScalar(tick)
 
   const points = [from.clone(), to.clone()]
   const geometry = new THREE.BufferGeometry().setFromPoints(points)

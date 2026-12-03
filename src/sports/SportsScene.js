@@ -167,8 +167,9 @@ export class SportsScene {
     }
 
     // 场地本体：按真实长宽，比例统一
-    const length = v.length
-    const width = v.width
+    // 缺字段时退回一个方形小块，避免 NaN 传进几何体导致整片场地不渲染
+    const length = Number.isFinite(v.length) && v.length > 0 ? v.length : 20
+    const width = Number.isFinite(v.width) && v.width > 0 ? v.width : length
     // 足球场太大，缩小一点避免场景过宽；其余按真实比例
     const scale = length > 60 ? 0.42 : length > 20 ? 0.62 : 1
     const w = width * scale

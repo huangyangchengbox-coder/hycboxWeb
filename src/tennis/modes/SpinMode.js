@@ -216,14 +216,15 @@ export class SpinMode extends TennisMode {
     if (!this.playing) return
     this.time += dt * this.speed
     if (this.time > this.totalTime) this.time = 0
-    this.project(this.time)
+    this.project(this.time, dt)
   }
 
-  project(t) {
+  project(t, dt = 0) {
     for (const lane of this.lanes) {
       const point = this.sample(lane, Math.min(t, lane.duration))
       lane.ball.group.position.set(point.x, point.y, point.z)
-      lane.ball.group.rotation.y += 0.02 * (lane.type.sign || 1)
+      // 按 dt 归一化自转，避免 30Hz 与 60Hz 下转速差一倍
+      lane.ball.group.rotation.y += 1.2 * dt * (lane.type.sign || 1)
       if (this.showForces) {
         const vel = new THREE.Vector3(point.vx, point.vy, point.vz)
         const origin = new THREE.Vector3(point.x, point.y, point.z)

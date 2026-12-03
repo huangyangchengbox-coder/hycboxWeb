@@ -15,9 +15,10 @@ const DIMS = [
   { text: '1.07 m · 网柱' }
 ]
 
+// 平分区站 +x，必须发向对角发球区（x < 0）；与 ServeMode 的约定保持一致
 const SERVE = {
-  deuce: { x: 1.6, box: { x: 2.06, z: 4.5 } },
-  ad: { x: -1.6, box: { x: -2.06, z: 4.5 } }
+  deuce: { x: 1.6, box: { x: -2.06, z: 4.5 } },
+  ad: { x: -1.6, box: { x: 2.06, z: 4.5 } }
 }
 
 export class CourtMode extends TennisMode {
@@ -50,8 +51,9 @@ export class CourtMode extends TennisMode {
     this.serveMark.position.y = 0.02
     this.add(this.serveMark)
 
+    // 单个发球区宽 = 单打半场宽（4.115 m），原来引用的 serviceBoxWidth 常量并不存在
     this.boxMark = new THREE.Mesh(
-      new THREE.PlaneGeometry(COURT.serviceBoxWidth * 2, COURT.serviceLineFromNet),
+      new THREE.PlaneGeometry(COURT.singlesWidth / 2, COURT.serviceLineFromNet),
       new THREE.MeshBasicMaterial({ color: 0xd8f34a, transparent: true, opacity: 0.16, side: THREE.DoubleSide })
     )
     this.boxMark.rotation.x = -Math.PI / 2
@@ -173,7 +175,8 @@ export class CourtMode extends TennisMode {
     })
     const target = SERVE[shot.side]
     this.serveMark.position.set(target.box.x, 0.022, target.box.z)
-    this.boxMark.position.set(target.box.x, 0.02, target.box.z)
+    // boxMark 高 6.4 m，中心必须在 z=3.2 才覆盖 0~6.4 的发球区；落点圆点仍在 4.5
+    this.boxMark.position.set(target.box.x, 0.02, COURT.serviceLineFromNet / 2)
 
     const from = { x: shot.mark.position.x, y: 1.05, z: -COURT.length / 2 + 0.4 }
     const velocity = solveVelocity(from, target.box.x, target.box.z, 0.78)
