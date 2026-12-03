@@ -1,44 +1,24 @@
 <!--
-  原全站模块菜单已下线：所有模块入口统一收敛到 /journey 的大陆层。
-  这个文件保留文件名与挂载位置，是为了让各页面不必改动布局偏移（顶部 48px）。
-  现在它只是一条极简工具条：左侧「回知识大陆」，右侧留给页面自己的功能按钮。
+  全站统一工具条：左侧「穿越时空」回到星门最终定格画面，右侧留给页面自己的功能按钮。
+  保留文件名与挂载位置，是为了让各页面不必改动布局偏移（顶部 48px）。
 -->
 <template>
   <nav class="page-chrome" :class="{ flow }">
-    <router-link v-if="!onHome" class="pc-back pc-home" to="/home" title="回到地球首页">
-      <span class="pc-arrow">⌂</span>
-      主页
-    </router-link>
-    <router-link class="pc-back" :to="backTo" :title="onHome ? '从宇宙进入知识穿越' : '返回知识大陆'">
-      <span class="pc-arrow">{{ onHome ? '→' : '←' }}</span>
-      {{ onHome ? '知识穿越' : '知识大陆' }}
+    <router-link class="pc-back" :to="backTo" title="返回穿越时空 · 星门菜单">
+      <span class="pc-arrow">←</span>
+      穿越时空
     </router-link>
     <div class="pc-tools"><slot /></div>
   </nav>
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import { useRoute } from 'vue-router'
-
 defineProps({
   flow: { type: Boolean, default: false }
 })
 
-const LAST_CONT_KEY = 'journey:lastContinent'
-const route = useRoute()
-const onHome = computed(() => route.path === '/home')
-
-const backTo = computed(() => {
-  if (onHome.value) return '/journey'
-  let cont = ''
-  try {
-    cont = sessionStorage.getItem(LAST_CONT_KEY) || ''
-  } catch {
-    cont = ''
-  }
-  return { path: '/journey', query: { stage: 'continent', cont: cont || 'asia' } }
-})
+// 所有页面的「返回」统一回到星门入口的最终定格画面；final=1 让页面直接跳过开场动画。
+const backTo = { path: '/portal', query: { final: '1' } }
 </script>
 
 <style scoped>

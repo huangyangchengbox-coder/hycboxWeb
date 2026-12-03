@@ -1,5 +1,6 @@
 <template>
   <div class="library">
+    <WorldMenu />
     <!-- 诗词古文：沉浸式卷轴阅读区 -->
     <PoetryGallery
       v-if="categoryId === 'poetry' && poetryView === 'scroll'"
@@ -131,6 +132,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { BOOK_CATEGORIES, BOOK_SHELF } from '../books/manifest.js'
 import PoetryGallery from './PoetryGallery.vue'
 import PoetryArchive from './PoetryArchive.vue'
+import WorldMenu from '../components/WorldMenu.vue'
 
 const route = useRoute()
 const router = useRouter()

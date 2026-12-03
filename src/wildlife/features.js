@@ -95,10 +95,10 @@ export const SPECIALS = {
     summary: '无光层示意。发光是艺术化荧光，不是实测影像。',
     fog: '#02040a',
     creatures: [
-      { id: 'angler', name: '鮟鱇鱼', shape: 'fish', color: '#203040', glow: '#b7ff6a', text: '头顶诱饵发出光，引诱猎物。' },
-      { id: 'glow-jelly', name: '发光水母', shape: 'round', color: '#7af0ff', glow: '#7af0ff', text: '深海中的生物发光示意。' },
-      { id: 'squid', name: '巨型乌贼', shape: 'round', color: '#c45a4a', glow: '#88aaff', text: '深海头足类，体型巨大，这里是缩小示意。' },
-      { id: 'vent', name: '热泉管虫', shape: 'tall', color: '#e07040', glow: '#ffb060', text: '深海热泉附近靠化学能生存的群落示意。' }
+      { id: 'angler', name: '鮟鱇鱼', shape: 'fish', color: '#203040', glow: '#b7ff6a', height: 1.8, size: '体长约 0.2–1 m', text: '头顶诱饵发出光，引诱猎物。' },
+      { id: 'glow-jelly', name: '发光水母', shape: 'round', color: '#7af0ff', glow: '#7af0ff', height: 1.5, size: '伞径约 0.1–0.4 m', text: '深海中的生物发光示意。' },
+      { id: 'squid', name: '巨型乌贼', shape: 'round', color: '#c45a4a', glow: '#88aaff', height: 2.4, size: '体长可达 13 m', text: '深海头足类，体型巨大，这里是缩小示意。' },
+      { id: 'vent', name: '热泉管虫', shape: 'tall', color: '#e07040', glow: '#ffb060', height: 2.0, size: '管高约 0.3–2 m', text: '深海热泉附近靠化学能生存的群落示意。' }
     ]
   },
   prehistoric: {
@@ -106,12 +106,12 @@ export const SPECIALS = {
     summary: '不同地质时代不能当成同一片草原。这里只作并置示意，并标明时代。',
     fog: '#2a2218',
     creatures: [
-      { id: 'trex', name: '暴龙', shape: 'tall', color: '#8a5a3a', text: '白垩纪晚期的大型兽脚类，不是和猛犸象同时代。' },
-      { id: 'mammoth', name: '真猛犸象', shape: 'quad', color: '#6a5344', text: '更新世冰河时期的长鼻类。' },
-      { id: 'saber', name: '剑齿虎', shape: 'quad', color: '#c4a06a', text: '更新世的猫科动物，以长犬齿著称。' },
-      { id: 'meg', name: '巨齿鲨', shape: 'shark', color: '#7a8794', text: '中新世到上新世的巨型鲨鱼，早已灭绝。' },
-      { id: 'archaeopteryx', name: '始祖鸟', shape: 'bird', color: '#8a7a5a', text: '侏罗纪晚期，长着羽毛却还有牙齿和长尾。化石出自德国索伦霍芬石灰岩。' },
-      { id: 'sinosauropteryx', name: '中华龙鸟', shape: 'quad', color: '#b08a5a', text: '白垩纪早期的小型兽脚类，化石出自辽宁西部，是第一批确认带羽毛的恐龙之一。' }
+      { id: 'trex', name: '暴龙', shape: 'tall', color: '#8a5a3a', height: 3.4, size: '体长约 12 m', text: '白垩纪晚期的大型兽脚类，不是和猛犸象同时代。' },
+      { id: 'mammoth', name: '真猛犸象', shape: 'quad', color: '#6a5344', height: 2.9, size: '肩高约 3.5 m', text: '更新世冰河时期的长鼻类。' },
+      { id: 'saber', name: '剑齿虎', shape: 'quad', color: '#c4a06a', height: 2.0, size: '体长约 2.7 m', text: '更新世的猫科动物，以长犬齿著称。' },
+      { id: 'meg', name: '巨齿鲨', shape: 'shark', color: '#7a8794', height: 2.6, size: '体长约 18 m', text: '中新世到上新世的巨型鲨鱼，早已灭绝。' },
+      { id: 'archaeopteryx', name: '始祖鸟', shape: 'bird', color: '#8a7a5a', height: 1.5, size: '体长约 0.5 m', text: '侏罗纪晚期，长着羽毛却还有牙齿和长尾。化石出自德国索伦霍芬石灰岩。' },
+      { id: 'sinosauropteryx', name: '中华龙鸟', shape: 'quad', color: '#b08a5a', height: 1.7, size: '体长约 1 m', text: '白垩纪早期的小型兽脚类，化石出自辽宁西部，是第一批确认带羽毛的恐龙之一。' }
     ]
   },
   insect: {
@@ -119,9 +119,9 @@ export const SPECIALS = {
     summary: '把蚂蚁、蜜蜂和蜘蛛放大来看。这是昆虫尺度，不是原子或细胞。',
     fog: '#102018',
     creatures: [
-      { id: 'ant', name: '蚂蚁', shape: 'quad', color: '#3a2418', text: '社会性昆虫，分工包括觅食和育幼。' },
-      { id: 'bee', name: '蜜蜂', shape: 'bird', color: '#e6b422', text: '采集花蜜并为植物传粉。' },
-      { id: 'spider', name: '蜘蛛', shape: 'round', color: '#4a4038', text: '用丝结网捕食昆虫。' }
+      { id: 'ant', name: '蚂蚁', shape: 'quad', color: '#3a2418', height: 1.2, size: '体长约 0.5–2 cm（放大示意）', text: '社会性昆虫，分工包括觅食和育幼。' },
+      { id: 'bee', name: '蜜蜂', shape: 'bird', color: '#e6b422', height: 1.3, size: '体长约 1.2 cm（放大示意）', text: '采集花蜜并为植物传粉。' },
+      { id: 'spider', name: '蜘蛛', shape: 'round', color: '#4a4038', height: 1.3, size: '体长约 2 cm（放大示意）', text: '用丝结网捕食昆虫。蜘蛛不属于昆虫，这里一并放在小型节肢动物尺度里比较。' }
     ]
   }
 }

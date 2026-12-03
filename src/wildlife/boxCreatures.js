@@ -608,6 +608,13 @@ function makeQuadruped(o = {}) {
       head.add(createBox(0.2, 0.85, 0.2, M.white, x, -0.8, 0.95))
     })
   }
+  if (o.saberTeeth) {
+    ;[0.32, -0.32].forEach((x) => {
+      const tooth = createBox(0.16, 1.05, 0.16, M.white, x, -1.05, 1.0)
+      tooth.rotation.x = -0.16
+      head.add(tooth)
+    })
+  }
   if (o.bigEars) {
     ;[0.9, -0.9].forEach((x) => {
       head.add(createBox(0.7, 1.1, 0.2, bodyMat, x, 1.0, -0.1))
@@ -709,6 +716,14 @@ function makeBird(o = {}) {
     g.add(createBox(0.42, 0.12, 0.55, legMat, x, 0.1, 0.18))
   })
   if (!upright) g.add(createBox(0.8, 0.2, 0.9, bodyMat, 0, 1.05, -0.9))
+  // 始祖鸟：长尾而非短尾羽，和现代鸟区分开
+  if (o.longTail) {
+    for (let i = 0; i < 4; i += 1) {
+      const t = createBox(0.18, 0.1, 0.85, bodyMat, 0, 1.05 - i * 0.06, -1.2 - i * 0.75)
+      t.rotation.x = 0.12 * i
+      g.add(t)
+    }
+  }
   if (upright) {
     head.add(createBox(0.42, 0.28, 0.5, beakMat, 0, -0.12, 0.72))
     g.add(createBox(1.0, 0.25, 0.5, bodyMat, 0, 0.3, -0.75))
@@ -1064,6 +1079,193 @@ function makeFish(o = {}) {
   }
 }
 
+/* ================================================================== *
+ * 史前动物与昆虫：专用积木骨架
+ * ------------------------------------------------------------------ */
+
+/** 兽脚类恐龙：水平躯干 + 大头利齿 + 小前肢 + 强壮后腿 + 长尾。 */
+function makeTheropod(o = {}) {
+  const body = mat(o.color || '#8a5a3a')
+  const belly = mat(o.belly || '#c8a878')
+  const dark = mat(o.dark || '#3a2818')
+  const feather = mat(o.feather || o.color || '#8a5a3a')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const torso = createBox(1.7, 1.7, 3.4, body, 0, 2.1, 0)
+  torso.rotation.x = -0.1
+  torso.add(createBox(1.45, 0.45, 2.9, belly, 0, -0.62, 0))
+  g.add(torso)
+
+  // 带羽毛恐龙的背棘
+  if (o.feathered) {
+    for (let i = 0; i < 5; i += 1) {
+      const f = createBox(0.46, 0.5, 0.2, feather, 0, 2.92, 1.1 - i * 0.55)
+      f.rotation.x = -0.35
+      g.add(f)
+    }
+  }
+
+  const head = new THREE.Group()
+  head.position.set(0, 2.9, 1.9)
+  head.add(createBox(1.35, 1.25, 1.9, body, 0, 0, 0.6))
+  head.add(createBox(1.15, 0.42, 1.75, belly, 0, -0.72, 0.7))
+  for (let i = 0; i < 5; i += 1) {
+    const x = -0.45 + i * 0.225
+    head.add(createBox(0.12, 0.26, 0.12, M.white, x, -0.45, 1.45))
+    head.add(createBox(0.1, 0.2, 0.1, M.white, x, -0.86, 1.4))
+  }
+  ;[0.55, -0.55].forEach((x) => {
+    head.add(createBox(0.2, 0.18, 0.12, M.eyeGold, x, 0.25, 1.2))
+    head.add(createBox(0.1, 0.14, 0.12, M.black, x, 0.25, 1.28))
+  })
+  if (o.crest) head.add(createBox(0.4, 0.5, 0.6, feather, 0, 0.88, 0.2))
+  g.add(head)
+
+  // 标志性的小前肢
+  ;[0.85, -0.85].forEach((x) => {
+    const arm = createBox(0.26, 0.85, 0.26, body, x, 2.0, 1.25)
+    arm.rotation.x = -0.7
+    arm.add(createBox(0.22, 0.2, 0.42, dark, 0, -0.4, 0.2))
+    g.add(arm)
+  })
+
+  ;[0.62, -0.62].forEach((x) => {
+    g.add(createBox(0.72, 1.35, 0.95, body, x, 1.15, -0.5))
+    g.add(createBox(0.48, 1.2, 0.55, body, x, 0.35, -0.25))
+    g.add(createBox(0.6, 0.28, 1.0, dark, x, -0.1, 0.15))
+  })
+
+  const tail = new THREE.Group()
+  tail.position.set(0, 2.1, -1.7)
+  g.add(tail)
+  const segs = []
+  let parent = tail
+  for (let i = 0; i < 6; i += 1) {
+    const seg = new THREE.Group()
+    seg.position.set(0, 0, i === 0 ? 0 : -0.65)
+    const s = 0.75 - i * 0.09
+    seg.add(createBox(s, s, 0.75, o.feathered && i % 2 ? feather : body, 0, 0, -0.35))
+    parent.add(seg)
+    segs.push(seg)
+    parent = seg
+  }
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    update(t) {
+      const k = t * 2.2
+      tail.rotation.y = Math.sin(k) * 0.22
+      segs.forEach((seg, i) => { seg.rotation.y = Math.sin(k - i * 0.45) * 0.1 })
+      head.rotation.y = Math.sin(t * 0.9) * 0.08
+      if (acting) {
+        timer += 1 / 60
+        g.position.y = Math.abs(Math.sin(timer * 9)) * 0.35
+        if (timer > 1.1) { acting = false; g.position.y = 0 }
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
+/** 昆虫 / 蜘蛛：头胸腹分节 + 六条或八条腿 + 触角；蜜蜂带翅和条纹。 */
+function makeInsect(o = {}) {
+  const body = mat(o.color || '#3a2418')
+  const dark = mat(o.dark || '#1a1008')
+  const stripe = mat(o.stripe || '#2a2010')
+  const wing = mat('#dceaff', { opacity: 0.5 })
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const spider = !!o.spider
+  const bee = !!o.bee
+  const ant = !!o.ant
+
+  g.add(createBox(spider ? 1.5 : 0.95, spider ? 1.15 : 0.82, spider ? 1.5 : 1.0, body, 0, 1.35, -1.0))
+  g.add(createBox(0.62, 0.62, 0.75, body, 0, 1.3, 0))
+  g.add(createBox(0.62, 0.58, 0.62, body, 0, 1.32, 0.72))
+
+  if (bee) {
+    ;[-0.35, 0, 0.35].forEach((z) => {
+      g.add(createBox(0.98, 0.86, 0.16, stripe, 0, 1.35, z - 1.0))
+    })
+    ;[1, -1].forEach((s) => {
+      const w1 = createBox(1.2, 0.06, 0.7, wing, s * 0.8, 1.85, -0.1)
+      w1.rotation.z = s * 0.25
+      g.add(w1)
+      const w2 = createBox(0.9, 0.06, 0.55, wing, s * 0.7, 1.8, -0.6)
+      w2.rotation.z = s * 0.18
+      g.add(w2)
+    })
+    g.add(createBox(0.14, 0.4, 0.14, dark, 0, 1.05, -1.85))
+  }
+
+  if (ant) {
+    g.add(createBox(0.24, 0.3, 0.4, body, 0, 1.3, -0.45))
+    ;[0.22, -0.22].forEach((x) => {
+      const jaw = createBox(0.14, 0.14, 0.4, dark, x, 1.15, 1.15)
+      jaw.rotation.y = x > 0 ? -0.4 : 0.4
+      g.add(jaw)
+    })
+  }
+
+  if (spider) {
+    ;[0.2, 0.4, 0.6].forEach((x) => {
+      ;[1, -1].forEach((s) => {
+        g.add(createBox(0.13, 0.13, 0.13, M.black, s * x, 1.5, 1.02))
+      })
+    })
+  } else {
+    ;[0.22, -0.22].forEach((x) => {
+      g.add(createBox(0.16, 0.16, 0.12, M.eyeWhite, x, 1.45, 1.03))
+      g.add(createBox(0.09, 0.11, 0.1, M.black, x, 1.45, 1.1))
+    })
+    ;[0.24, -0.24].forEach((x) => {
+      const antenna = createBox(0.08, 0.6, 0.08, dark, x, 1.85, 1.0)
+      antenna.rotation.z = x > 0 ? -0.35 : 0.35
+      antenna.rotation.x = -0.3
+      g.add(antenna)
+    })
+  }
+
+  const legs = []
+  const pairs = spider ? 4 : 3
+  for (let i = 0; i < pairs; i += 1) {
+    ;[1, -1].forEach((s) => {
+      const leg = new THREE.Group()
+      leg.position.set(s * 0.38, 1.28, 0.55 - i * 0.55)
+      const upper = createBox(0.14, 0.14, 0.9, body, s * 0.45, -0.05, 0)
+      upper.rotation.y = s * (0.5 + i * 0.12)
+      leg.add(upper)
+      const lower = createBox(0.12, 0.75, 0.12, dark, s * 0.85, -0.42, 0.1)
+      lower.rotation.z = s * 0.35
+      leg.add(lower)
+      g.add(leg)
+      legs.push(leg)
+    })
+  }
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    update(t) {
+      legs.forEach((leg, i) => { leg.rotation.y = Math.sin(t * 4 + i * 0.8) * 0.12 })
+      g.position.y = Math.sin(t * 2.4) * 0.06
+      if (acting) {
+        timer += 1 / 60
+        g.rotation.y = Math.sin(timer * 14) * 0.25
+        if (timer > 0.8) { acting = false; g.rotation.y = 0 }
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
 /* ------------------------------------------------------------------ *
  * 物种 → 积木造型映射
  * ------------------------------------------------------------------ */
@@ -1089,7 +1291,23 @@ const EXACT = {
   'african-elephant': () => makeElephant({ body: mat('#8d8a84') }),
   'european-brown-bear': () => makePanda({ body: mat('#6a4a28'), patch: mat('#33241a') }),
   'grizzly-bear': () => makePanda({ body: mat('#8a5a28'), patch: mat('#3a2416') }),
-  'red-kangaroo': () => makeHopper({ color: '#c47a40', belly: '#f0c8a0' })
+  'red-kangaroo': () => makeHopper({ color: '#c47a40', belly: '#f0c8a0' }),
+
+  // 史前世界：专用骨架，不再拿长颈鹿/四足/鸟凑数
+  trex: () => makeTheropod({ color: '#8a5a3a', belly: '#c8a878', dark: '#3a2818' }),
+  sinosauropteryx: () => makeTheropod({
+    color: '#b08a5a', belly: '#d8c49a', feather: '#c89a5a', feathered: true, crest: true
+  }),
+  mammoth: () => makeElephant({ body: mat('#6a5344') }),
+  saber: () => makeQuadruped({ color: '#c4a06a', belly: '#e0c8a0', saberTeeth: true }),
+  archaeopteryx: () => makeBird({
+    wideWings: true, longTail: true, color: '#8a7a5a', belly: '#b8a888', beak: '#d8c090'
+  }),
+
+  // 昆虫视界：三节身体 + 六/八足，而不是四足兽或鸟
+  ant: () => makeInsect({ ant: true, color: '#3a2418', dark: '#1a1008' }),
+  bee: () => makeInsect({ bee: true, color: '#e6b422', stripe: '#2a2010', dark: '#1a1008' }),
+  spider: () => makeInsect({ spider: true, color: '#4a4038', dark: '#2a231e' })
 }
 
 const BIRD_OPTS = {

@@ -77,6 +77,19 @@
       >{{ item.emoji }} {{ item.name }}</button>
     </nav>
 
+    <!-- 园区内场景分类：只显示某一类展品，便于对照观察 -->
+    <nav v-if="zooMode" class="scene-filter" aria-label="场景分类">
+      <span class="sf-name">场景</span>
+      <button
+        v-for="item in sceneFilters"
+        :key="item.id"
+        type="button"
+        class="sf-btn"
+        :class="{ on: sceneFilter === item.id }"
+        @click="setSceneFilter(item.id)"
+      >{{ item.name }}</button>
+    </nav>
+
     <div class="zoo-toast" :class="{ on: !!zooToast }">{{ zooToast }}</div>
 
     <div class="wild-labels">
@@ -407,6 +420,7 @@
         <div class="en">{{ panel.en }}</div>
         <h2>{{ panel.name }}</h2>
         <p>{{ panel.summary || panel.text }}</p>
+        <p v-if="panel.size">体型：{{ panel.size }}</p>
         <p v-if="panel.type === 'habitat'">天上绕飞的一小群是示意，用来表示天空里有鸟，不是某一种鸟，也不是照片。</p>
         <div v-if="panel.subs" class="chips">
           <span v-for="sub in panel.subs" :key="sub">{{ sub }}</span>
@@ -507,6 +521,15 @@ const zooCanvasRef = ref(null)
 const labels = ref([])
 const zoneId = ref('')
 const zooToast = ref('')
+// 园区场景分类：全部 / 动物 / 植物 / 地标 / 蛇
+const sceneFilters = [
+  { id: 'all', name: '全部' },
+  { id: 'animal', name: '🐾 动物' },
+  { id: 'plant', name: '🌿 植物' },
+  { id: 'landmark', name: '🗿 地标' },
+  { id: 'snake', name: '🐍 蛇' }
+]
+const sceneFilter = ref('all')
 const view = ref('earth')
 const section = ref('world')
 const panel = ref(null)
@@ -680,6 +703,12 @@ function openSection(id) {
   }
   view.value = 'earth'
   scene?.showEarth(false)
+}
+
+/** 切换园区内的场景分类，只显示选中的展品。 */
+function setSceneFilter(id) {
+  sceneFilter.value = id
+  zooScene?.setFilter(id)
 }
 
 /** 区域名，用在「返回 XX 洲」这类按钮上。 */
@@ -1284,6 +1313,46 @@ onUnmounted(() => {
   color: #fff;
 }
 
+/* 场景分类条：贴在标题下方，只筛选当前园区里的展品，不移动镜头 */
+.scene-filter {
+  position: absolute;
+  z-index: 4;
+  top: 150px;
+  left: 166px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(38, 58, 69, 0.14);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.12);
+  backdrop-filter: blur(5px);
+}
+
+.sf-name {
+  padding-right: 4px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #6b7b84;
+}
+
+.sf-btn {
+  border: 0;
+  background: transparent;
+  color: #33404a;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.sf-btn:hover { background: #e8f2f7; }
+.sf-btn.on { background: #263a45; color: #fff; }
+
 .wild.zoo-mode .dock {
   left: 166px;
   right: 340px;
@@ -1773,6 +1842,13 @@ onUnmounted(() => {
     left: 0.6rem;
     right: 0.6rem;
     bottom: 192px;
+  }
+
+  .scene-filter {
+    left: 0.6rem;
+    top: 92px;
+    max-width: calc(100vw - 1.2rem);
+    overflow-x: auto;
   }
 
   /* 小屏改成单行横向滚动，避免导览胶囊长高再次盖住时刻/天气 */

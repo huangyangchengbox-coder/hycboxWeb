@@ -30,26 +30,6 @@
             </div>
           </div>
 
-          <div
-            class="nav-dropdown"
-            :class="{ open: openMenu === 'ai', active: isAiActive }"
-            @mouseenter="openMenu = 'ai'"
-            @mouseleave="closeIf('ai')"
-          >
-            <button type="button" class="nav-link nav-trigger">
-              Web AI
-              <span class="caret">▾</span>
-            </button>
-            <div class="dropdown-panel">
-              <router-link to="/ai-image" class="dropdown-item" active-class="active" @click="openMenu = ''">
-                Agnes AI · 图片
-              </router-link>
-              <router-link to="/ai-video" class="dropdown-item" active-class="active" @click="openMenu = ''">
-                Agnes AI · 视频
-              </router-link>
-            </div>
-          </div>
-
           <router-link to="/city" class="nav-link" active-class="active">城市</router-link>
           <router-link to="/cameras" class="nav-link" active-class="active">摄像头</router-link>
           <router-link to="/hub-entries" class="nav-link" active-class="active">首页入口</router-link>
@@ -81,7 +61,6 @@ const displayName = computed(() => getAdminInfo().displayName || getAdminInfo().
 const isWide = computed(() => route.name === 'cockpit' || route.name === 'nation-cockpit')
 const isImmersive = computed(() => route.meta.immersive === true || route.name === 'home')
 const isCockpitActive = computed(() => route.name === 'cockpit' || route.name === 'nation-cockpit')
-const isAiActive = computed(() => route.name === 'ai-image' || route.name === 'ai-video')
 
 function closeIf(key) {
   if (openMenu.value === key) openMenu.value = ''

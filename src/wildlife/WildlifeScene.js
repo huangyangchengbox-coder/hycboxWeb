@@ -425,7 +425,7 @@ export class WildlifeScene {
       summary: spec.summary,
       subs: spec.creatures.map((item) => item.name)
     })
-    this.#fly(new THREE.Vector3(0, 1.8, 7), new THREE.Vector3(0, 0.4, 0), false)
+    this.#fly(new THREE.Vector3(0, 4.6, 14), new THREE.Vector3(0, 1.4, 0), false)
   }
 
   showSnakes() {
@@ -604,20 +604,23 @@ export class WildlifeScene {
       const group = new THREE.Group()
       group.visible = false
       const ground = new THREE.Mesh(
-        new THREE.CircleGeometry(8, 32),
+        new THREE.CircleGeometry(10, 32),
         new THREE.MeshStandardMaterial({ color: spec.fog, roughness: 1 })
       )
       ground.rotation.x = -Math.PI / 2
       group.add(ground)
       spec.creatures.forEach((creature, index) => {
-        const mesh = critter(creature.shape, creature.color, creature.id)
+        // 每个物种带自己的 height：史前巨兽明显大于始祖鸟，昆虫保持可辨认的放大尺度。
+        const height = creature.height || 2.0
+        const mesh = critter(creature.shape, creature.color, creature.id, height)
         const angle = (index / spec.creatures.length) * Math.PI * 1.6 - 0.4
-        mesh.position.set(Math.cos(angle) * 2.6, creature.shape === 'bird' ? 1.15 : 0.15, Math.sin(angle) * 2.6)
+        mesh.position.set(Math.cos(angle) * 5.0, 0.15, Math.sin(angle) * 5.0)
         const hit = new THREE.Mesh(
-          new THREE.SphereGeometry(0.5, 8, 8),
+          new THREE.SphereGeometry(Math.max(0.5, height * 0.35), 8, 8),
           new THREE.MeshBasicMaterial({ visible: false })
         )
         hit.position.copy(mesh.position)
+        hit.position.y += height * 0.45
         hit.userData = { id: creature.id, kind: 'special' }
         group.add(mesh, hit)
         if (creature.glow) {

@@ -16,24 +16,24 @@ import { snakesForZone } from './snakes.js'
 import { buildAtlasSnake } from './snakeBuilder.js'
 
 const CAM = {
-  // 一次只显示一个园区，镜头直接框住它（园区放大后最长边约 38 单位）。
+  // 一次只显示一个园区，镜头直接框住它（园区放大后最长边约 50 单位）。
   // 视点压到地面以下：画面整体上移，园区才不会落到底部导览栏后面。
-  fit: { pos: new THREE.Vector3(0, 30, 42), target: new THREE.Vector3(0, -9, 0) },
+  fit: { pos: new THREE.Vector3(0, 31, 44), target: new THREE.Vector3(0, -10, 0) },
   // 斜俯视、略拉远：方块动物整体入镜，不会被顶部标题或底部导览栏裁切
   focus: { pos: new THREE.Vector3(3.4, 4.2, 8.4), target: new THREE.Vector3(0, -0.6, 0) }
 }
 
-// 园区按 22 单位建，再整体放大：围栏、地形、标牌等比变大，不会显得空荡。
-const ZONE_SIZE = 22
+// 园区按 30 单位建，再整体放大：围栏、地形、标牌等比变大，给动物留出更宽的活动范围。
+const ZONE_SIZE = 30
 const ZONE_SCALE = 1.75
 const ZONE_SPAN = ZONE_SIZE * ZONE_SCALE
 // 动物/植物/蛇的间距倍率：比园区放大的倍数再多一点，才叫「分散」
-const SPREAD = ZONE_SCALE * 1.22
-// 生物模型自己的放大倍数：比园区小，于是园区更空、更像一片生境
-const ANIMAL_BASE_SCALE = 1.15
-const PLANT_SCALE = 1.25
-const SNAKE_SCALE = 0.8
-const LANDMARK_SCALE = 1.4
+const SPREAD = ZONE_SCALE * 1.35
+// 生物模型自己的放大倍数：园区变大后同步放大，保证在整片围栏视角下仍看得清
+const ANIMAL_BASE_SCALE = 1.5
+const PLANT_SCALE = 1.45
+const SNAKE_SCALE = 1.0
+const LANDMARK_SCALE = 1.55
 
 const EASE = (t) => t * t * (3 - 2 * t)
 
@@ -84,8 +84,8 @@ function hashSeed(text) {
 function fallbackSpot(index, count) {
   const cols = Math.min(Math.max(2, Math.ceil(Math.sqrt(count))), 4)
   return {
-    x: ((index % cols) - (cols - 1) / 2) * 3.6,
-    z: (Math.floor(index / cols) - Math.ceil(count / cols) / 2 + 0.5) * 4
+    x: ((index % cols) - (cols - 1) / 2) * (ZONE_SPAN / 10),
+    z: (Math.floor(index / cols) - Math.ceil(count / cols) / 2 + 0.5) * (ZONE_SPAN / 8)
   }
 }
 
@@ -97,13 +97,13 @@ function plantSpotFor(poly, animalSpots, item, index, total) {
   if (!poly || !animalSpots.length) return null
   const host = animalSpots[Math.floor((index * animalSpots.length) / Math.max(1, total))] || animalSpots[0]
   const base = (hashSeed(item.id) % 360) * (Math.PI / 180)
-  for (const dist of [3.2, 4.4, 2.6]) {
+  for (const dist of [4.2, 5.6, 3.2]) {
     for (const turn of [0, Math.PI, Math.PI / 2, -Math.PI / 2, Math.PI / 4, -Math.PI / 4]) {
       const angle = base + turn
       const x = host.x + Math.cos(angle) * dist
       const z = host.z + Math.sin(angle) * dist
       if (!pointInPolygon(x, z, poly)) continue
-      if (distanceToEdge(x, z, poly) < 1.8) continue
+      if (distanceToEdge(x, z, poly) < 2.4) continue
       return { x, z }
     }
   }
@@ -209,6 +209,8 @@ export class ZooScene {
     this.disposed = false
     this.entries = []
     this.zones = new Map()
+    // 园区场景分类：all / animal / plant / landmark / snake
+    this.filter = 'all'
     this.raycaster = new THREE.Raycaster()
     this.pointer = new THREE.Vector2()
   }
@@ -478,6 +480,40 @@ export class ZooScene {
     if (zone?.userData?.terrain) zone.userData.terrain.visible = visible
   }
 
+  /** 当前园区内哪些展品可见：受分类筛选和聚焦状态共同控制。 */
+  #entryVisible(entry) {
+    if (entry.habitatId !== this.zoneId) return false
+    if (this.filter !== 'all' && entry.kind !== this.filter) return false
+    if (this.mode === 'focus') return entry.id === this.focusedId
+    return true
+  }
+
+  #applyEntryVisibility() {
+    for (const entry of this.entries) {
+      const on = this.#entryVisible(entry)
+      entry.mesh.visible = on
+      entry.hit.visible = on
+    }
+  }
+
+  /**
+   * 切换园区内看到的场景类别：all / animal / plant / landmark / snake。
+   * 只改可见性，不动镜头，方便对照同一片围栏里的不同内容。
+   */
+  setFilter(kind) {
+    this.filter = kind || 'all'
+    if (this.mode === 'focus' && this.filter !== 'all') {
+      this.mode = 'zone'
+      this.focusedId = null
+      const item = this.zones.get(this.zoneId)
+      if (item) {
+        this.#setGeoSprites(item.zone, true)
+        this.#setTerrain(item.zone, true)
+      }
+    }
+    this.#applyEntryVisibility()
+  }
+
   /**
    * 一次只显示一片园区：其余 10 片围栏连里面的生物全部隐藏。
    * 园区被整体放大过，镜头直接框住这一片，动物才看得清、点得准。
@@ -496,11 +532,7 @@ export class ZooScene {
         this.#setTerrain(zoneItem.zone, true)
       }
     }
-    for (const entry of this.entries) {
-      const on = entry.habitatId === habitatId
-      entry.mesh.visible = on
-      entry.hit.visible = on
-    }
+    this.#applyEntryVisibility()
     this.#fly(CAM.fit.pos, CAM.fit.target, instant)
     return true
   }

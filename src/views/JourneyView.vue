@@ -5,8 +5,8 @@
 
     <!-- 极简控制条：不挂全站导航，保持沉浸 -->
     <div class="jr-controls">
-      <router-link class="jr-ctrl" to="/home" title="回到地球首页">
-        <span class="jr-ctrl-icon">⌂</span><span class="jr-ctrl-text">主页</span>
+      <router-link class="jr-ctrl" :to="{ path: '/portal', query: { final: '1' } }" title="返回穿越时空 · 星门菜单">
+        <span class="jr-ctrl-icon">←</span><span class="jr-ctrl-text">穿越时空</span>
       </router-link>
       <button type="button" class="jr-ctrl" title="搜索（⌘K）" @click="openSearch">
         <span class="jr-ctrl-icon">⌕</span><span class="jr-ctrl-text">搜索</span>

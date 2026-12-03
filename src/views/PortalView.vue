@@ -18,7 +18,7 @@
     <template v-if="finished">
       <header class="portal-top">
         <div class="brand">
-          <div class="brand-kicker">HYCBOX · 星门</div>
+          <div class="brand-kicker">HYCBOX · 穿越时空</div>
           <div class="brand-name">从地球到月球</div>
         </div>
         <div class="top-actions">
@@ -154,10 +154,11 @@
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { PortalScene, INTRO_END, STAGES } from '../portal/PortalScene.js'
 
 const router = useRouter()
+const route = useRoute()
 const canvasRef = ref(null)
 
 const stage = ref({ ...STAGES[0] })
@@ -240,7 +241,8 @@ function replay() {
     scene.dispose()
     scene = null
   }
-  requestAnimationFrame(() => mount())
+  // 重播必须真正从头播放：不能带上首次进入时的 final=1 直达参数
+  requestAnimationFrame(() => mount(false))
 }
 
 function goRegion(id) {
@@ -253,7 +255,7 @@ function goModule(mod) {
   router.push(mod.route)
 }
 
-function mount() {
+function mount(skipIntro = route.query.final === '1') {
   if (!canvasRef.value) return
   scene = new PortalScene(canvasRef.value, {
     onStage: (data) => {
@@ -264,6 +266,8 @@ function mount() {
     onEnd: () => { finished.value = true }
   })
   scene.init()
+  // 从各页面「返回穿越时空」进来时直接落在最终定格画面，不再重播 26 秒动画。
+  if (skipIntro) scene.skip()
   const timer = setInterval(() => {
     if (!scene || scene.finished) {
       clearInterval(timer)
