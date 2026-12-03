@@ -6,9 +6,14 @@
   <nav class="page-chrome" :class="{ flow }">
     <router-link class="pc-back" :to="backTo" title="返回穿越时空 · 星门菜单">
       <span class="pc-arrow">←</span>
-      穿越时空
+      <span class="pc-label">穿越时空</span>
     </router-link>
-    <div class="pc-tools"><slot /></div>
+    <div class="pc-tools">
+      <button type="button" class="pc-search" title="全站搜索（⌘K / Ctrl+K）" @click="openSearch">
+        <span aria-hidden="true">⌕</span><span class="pc-label">搜索</span>
+      </button>
+      <slot />
+    </div>
   </nav>
 </template>
 
@@ -19,6 +24,11 @@ defineProps({
 
 // 所有页面的「返回」统一回到星门入口的最终定格画面；final=1 让页面直接跳过开场动画。
 const backTo = { path: '/portal', query: { final: '1' } }
+
+// 与 SearchPalette 约定的全局事件，让全站搜索有可见入口，不必只靠快捷键
+function openSearch() {
+  window.dispatchEvent(new CustomEvent('hyc:open-search'))
+}
 </script>
 
 <style scoped>
@@ -79,6 +89,30 @@ const backTo = { path: '/portal', query: { final: '1' } }
   pointer-events: none;
 }
 
+.pc-search {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 180, 131, 0.38);
+  background: rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(6px);
+  color: rgba(255, 240, 208, 0.92);
+  font: inherit;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.pc-search:hover {
+  background: rgba(212, 180, 131, 0.22);
+  border-color: rgba(212, 180, 131, 0.7);
+  color: #fff;
+}
+
 :slotted(a),
 :slotted(button) {
   pointer-events: auto;
@@ -96,5 +130,37 @@ const backTo = { path: '/portal', query: { final: '1' } }
 :slotted(button):hover {
   color: #fff;
   background: rgba(255, 255, 255, 0.12);
+}
+
+/* 窄屏：工具条容易挤爆，按钮只留图标/短字，并允许横向滚动 */
+@media (max-width: 720px) {
+  .pc-back .pc-label,
+  .pc-search .pc-label {
+    display: none;
+  }
+
+  .pc-back,
+  .pc-search {
+    padding: 0.3rem 0.55rem;
+  }
+
+  .pc-tools {
+    gap: 0.3rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    max-width: calc(100vw - 5.5rem);
+  }
+
+  .pc-tools::-webkit-scrollbar {
+    display: none;
+  }
+
+  :slotted(a),
+  :slotted(button) {
+    padding: 0.28rem 0.5rem;
+    font-size: 12px;
+    white-space: nowrap;
+    flex: none;
+  }
 }
 </style>

@@ -95,17 +95,9 @@ async function build() {
   }
 
   // 后台页面（需登录，但索引仍可见；点击后路由守卫会引导登录）
-  for (const p of [
-    { id: 'cockpit', name: '小区数据仓', path: '/cockpit', desc: '小区多维数据驾驶舱' },
-    { id: 'nation-cockpit', name: '物流中国仓', path: '/nation-cockpit', desc: '全国物流数据驾驶舱' },
-    { id: 'cameras', name: '摄像头监控', path: '/cameras', desc: '萤石摄像头实时预览' },
-    { id: 'publish', name: '发布管理', path: '/publish', desc: '应用发布与上架' },
-    { id: 'hub-entries', name: '首页入口', path: '/hub-entries', desc: '首页入口配置' },
-    { id: 'city', name: '城市数字孪生', path: '/city', desc: '六张网 · 3D 智慧城市（管理员页面）' },
-    { id: 'ai-image', name: 'Agnes AI 图片', path: '/ai-image', desc: 'AI 图片生成' },
-    { id: 'ai-video', name: 'Agnes AI 视频', path: '/ai-video', desc: 'AI 视频生成' }
-  ]) {
-    out.push(item(`admin-${p.id}`, p.name, 'page', p.path, '', p.desc))
+  // 与 AdminLayout 共用同一份定义，避免菜单与搜索各写一份
+  for (const p of mods.ADMIN_MENU) {
+    out.push(item(`admin-${p.id}`, p.name, 'page', p.route, '', p.desc))
   }
 
   // 网球 17 个模式

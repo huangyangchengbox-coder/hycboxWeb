@@ -7,6 +7,8 @@ dist-check*
 dist-audit*
 dist-zoo-audit
 dist-tennis-audit
+dist-menu-audit
+dist-menu-v*
 # 三个小游戏由 games/build-games.mjs 从 games/*/src 生成，不入库
 public/minigames
 .DS_Store

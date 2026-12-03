@@ -16,24 +16,34 @@
             @mouseenter="openMenu = 'cockpit'"
             @mouseleave="closeIf('cockpit')"
           >
-            <button type="button" class="nav-link nav-trigger">
+            <button
+              type="button"
+              class="nav-link nav-trigger"
+              :aria-expanded="openMenu === 'cockpit'"
+              @click.stop="openMenu = openMenu === 'cockpit' ? '' : 'cockpit'"
+            >
               驾驶舱
               <span class="caret">▾</span>
             </button>
             <div class="dropdown-panel">
-              <router-link to="/cockpit" class="dropdown-item" active-class="active" @click="openMenu = ''">
-                小区数据仓
-              </router-link>
-              <router-link to="/nation-cockpit" class="dropdown-item" active-class="active" @click="openMenu = ''">
-                物流中国仓
-              </router-link>
+              <router-link
+                v-for="item in cockpitLinks"
+                :key="item.route"
+                :to="item.route"
+                class="dropdown-item"
+                active-class="active"
+                @click="openMenu = ''"
+              >{{ item.name }}</router-link>
             </div>
           </div>
 
-          <router-link to="/city" class="nav-link" active-class="active">城市</router-link>
-          <router-link to="/cameras" class="nav-link" active-class="active">摄像头</router-link>
-          <router-link to="/hub-entries" class="nav-link" active-class="active">首页入口</router-link>
-          <router-link to="/publish" class="nav-link" active-class="active">发布管理</router-link>
+          <router-link
+            v-for="item in plainLinks"
+            :key="item.route"
+            :to="item.route"
+            class="nav-link"
+            active-class="active"
+          >{{ item.name }}</router-link>
         </template>
         <router-link v-else to="/login" class="nav-link nav-login">登录</router-link>
       </nav>
@@ -49,9 +59,10 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getAdminInfo, getToken, logout } from '../api/auth'
+import { ADMIN_MENU } from '../site/modules.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -61,15 +72,35 @@ const displayName = computed(() => getAdminInfo().displayName || getAdminInfo().
 const isWide = computed(() => route.name === 'cockpit' || route.name === 'nation-cockpit')
 const isImmersive = computed(() => route.meta.immersive === true || route.name === 'home')
 const isCockpitActive = computed(() => route.name === 'cockpit' || route.name === 'nation-cockpit')
+// 菜单项集中在 site/modules.js，这里只按位置取用
+const cockpitLinks = ADMIN_MENU.slice(0, 2)
+const plainLinks = ADMIN_MENU.slice(2)
 
 function closeIf(key) {
   if (openMenu.value === key) openMenu.value = ''
+}
+
+// 触屏没有 hover，点开后需要点别处或按 Esc 才能收起
+function onDocClick() {
+  openMenu.value = ''
+}
+function onEsc(e) {
+  if (e.key === 'Escape') openMenu.value = ''
 }
 
 function onLogout() {
   logout()
   router.push('/login')
 }
+
+onMounted(() => {
+  document.addEventListener('click', onDocClick)
+  document.addEventListener('keydown', onEsc)
+})
+onUnmounted(() => {
+  document.removeEventListener('click', onDocClick)
+  document.removeEventListener('keydown', onEsc)
+})
 </script>
 
 <style scoped>

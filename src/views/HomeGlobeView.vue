@@ -126,7 +126,7 @@
     <div v-if="loaderDone && !error" class="bottom-bar">
       <template v-if="!inSpace && !onMoon">
         <div class="btn-row">
-          <router-link to="/portal" class="space-btn portal-entry">🌌 穿越时空</router-link>
+          <router-link :to="{ path: '/portal', query: { final: '1' } }" class="space-btn portal-entry">🌌 穿越时空</router-link>
           <button type="button" class="space-btn" @click="enterSpace">进入太空</button>
         </div>
       </template>

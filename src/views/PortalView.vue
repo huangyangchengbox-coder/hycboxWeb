@@ -26,6 +26,7 @@
           <button type="button" class="ghost-btn" @click="uiHidden = !uiHidden">
             {{ uiHidden ? '显示界面' : '隐藏界面' }}
           </button>
+          <router-link to="/journey" class="ghost-btn">知识穿越机</router-link>
           <router-link to="/home" class="ghost-btn">地球首页</router-link>
         </div>
       </header>
@@ -156,6 +157,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { PortalScene, INTRO_END, STAGES } from '../portal/PortalScene.js'
+import { PORTAL_STEPS } from '../site/modules.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -174,15 +176,8 @@ const visiblePoints = computed(() => (layout.value.points || []).filter((p) => p
 const earthPos = computed(() => layout.value.earth || null)
 const earthRadius = computed(() => layout.value.earthRadius || 80)
 
-// 与 space_boat_sonnet.html 的 STEPS 一致：六枚脚印沿 S 形左右交替
-const steps = [
-  { key: 'universe', name: '宇宙', icon: '🪐', color: '#7aa2ff', x: 24, y: 80, route: '/cosmos' },
-  { key: 'life', name: '生命', icon: '🌱', color: '#6be08a', x: 37, y: 89, route: '/micro' },
-  { key: 'knowledge', name: '知识', icon: '📚', color: '#ffd166', x: 50, y: 80, route: '/library' },
-  { key: 'sport', name: '运动', icon: '🏃', color: '#ff8a5c', x: 63, y: 89, route: '/sports' },
-  { key: 'game', name: '游戏', icon: '🎮', color: '#c58bff', x: 76, y: 80, route: '/games' },
-  { key: 'lab', name: '实验室', icon: '🔬', color: '#5fe3e0', x: 89, y: 89, route: '/lab' }
-].map((m, i) => ({ ...m, delay: (i * 0.14).toFixed(2) }))
+// 六枚脚印沿 S 形左右交替；入口定义集中在 site/modules.js，门户只保留视觉样式
+const steps = PORTAL_STEPS.map((m, i) => ({ ...m, delay: (i * 0.14).toFixed(2) }))
 
 // 脚印之间的路径点：从左到右的 S 形折线
 const stepPath = computed(() => {
@@ -441,6 +436,8 @@ onUnmounted(() => {
 .top-actions {
   display: flex;
   gap: 8px;
+  flex: none;
+  align-items: center;
 }
 
 .ghost-btn {
@@ -454,6 +451,9 @@ onUnmounted(() => {
   cursor: pointer;
   backdrop-filter: blur(6px);
   transition: 0.2s;
+  /* 中文按钮被挤时逐字换行会变成竖排，必须禁止 */
+  white-space: nowrap;
+  flex: none;
 }
 
 .ghost-btn:hover {
@@ -588,7 +588,8 @@ onUnmounted(() => {
 
 @keyframes pop {
   from { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
-  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  /* 终态用变量：窄屏靠 --s 整体缩小，动画 forwards 才不会把缩放顶回去 */
+  to { opacity: 1; transform: translate(-50%, -50%) scale(var(--s, 1)); }
 }
 
 .boot {
@@ -714,5 +715,37 @@ onUnmounted(() => {
 @media (max-width: 900px) {
   .region-tag { font-size: 10px; padding: 2px 6px; }
   .moon-heading { top: 6%; }
+}
+
+/* 窄屏六枚脚印按百分比排布，间距只有 ~50px，不缩会互相压住 */
+@media (max-width: 560px) {
+  .step { --s: 0.46; }
+  .moon-heading h2 { font-size: 15px; }
+  .moon-heading p { font-size: 11px; }
+  /* 顶部按钮改成两行后，月面标题要让开，否则叠在一起 */
+  .moon-heading { top: 104px; }
+
+  /* 窄屏顶部放不下 4 个按钮，标题让位，按钮横向滚动 */
+  .portal-top {
+    height: auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 8px 12px;
+  }
+
+  .top-actions {
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .top-actions::-webkit-scrollbar { display: none; }
+
+  .ghost-btn {
+    padding: 5px 11px;
+    font-size: 11.5px;
+  }
 }
 </style>

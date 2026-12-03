@@ -35,9 +35,6 @@ export const SITE_MODULES = [
     hint: '天体 · 引力 · 光',
     children: [
       { name: '宇宙探索', route: '/cosmos', desc: '程序化天体、轨道运动、镜头飞行' },
-      { name: '旋转黑洞', route: '/kerr', desc: '克尔度规下的吸积盘与光线弯曲' },
-      { name: '光谱', route: '/spectra', desc: '光的分解与色彩实验' },
-      { name: '公式像素', route: '/formula', desc: '从公式到像素的四个数值实验' },
       { name: '太阳系漫游', route: '/solarsystem', desc: '交互式 3D 太阳系：行星聚焦、比例切换、第一人称漫游' }
     ]
   },
@@ -77,8 +74,7 @@ export const SITE_MODULES = [
       { name: '运动科学', route: '/sports', desc: '网球、篮球、足球、羽毛球、乒乓球、游泳、田径的场地与物理' },
       { name: '网球世界', route: '/tennis', desc: '发球角度计算、挥拍骨架、旋转对比、球场规则' },
       { name: '滑板世界', route: '/skateboard', desc: '拖重心看受力矢量、Ollie 四阶段、四板型对比、轮咬警示' },
-      { name: '运动数学', route: '/sportmath', desc: '投篮抛体、任意球弧线、百米分段、心率区间：公式 + 3D + 平面图' },
-      { name: '运动科学', route: '/sports', desc: '网球、篮球、足球、羽毛球、乒乓球、游泳、田径的场地与物理' }
+      { name: '运动数学', route: '/sportmath', desc: '投篮抛体、任意球弧线、百米分段、心率区间：公式 + 3D + 平面图' }
     ]
   },
   {
@@ -102,7 +98,14 @@ export const SITE_MODULES = [
     icon: '🕹️',
     route: '/games',
     hint: '站内 3D 场景 + 小游戏',
-    children: []
+    // 站内展馆是 iframe 页面，统一收在游戏大厅下，供导航高亮与菜单入口使用
+    children: [
+      { name: '地形岛', route: '/terrain', desc: '四季地形与海况 3D 沙盘' },
+      { name: '光谱', route: '/spectra', desc: '棱镜分光与焦散光路实验' },
+      { name: '公式像素', route: '/formula', desc: '从公式到像素的四个数值实验' },
+      { name: '旋转黑洞', route: '/kerr', desc: '克尔度规下的吸积盘与光线弯曲' },
+      { name: '盐线港口', route: '/saltline', desc: '港口吊机 3D 场景' }
+    ]
   },
   {
     id: 'lab',
@@ -121,20 +124,44 @@ export const SITE_MODULES = [
   }
 ]
 
-/**
- * 游戏大厅里收录的站内可玩页面。
- * 这些路由不在任何一级模块的 children 里，但访问时导航应高亮「游戏大厅」。
- */
-const LOBBY_PAGES = ['/terrain', '/saltline', '/spectra', '/formula', '/kerr']
-
 /** 判断某个路由属于哪个一级模块，用于导航高亮。 */
 export function moduleOfPath(path) {
+  const clean = String(path || '').split('?')[0]
   for (const mod of SITE_MODULES) {
-    if (mod.route === path) return mod.id
-    if (mod.children.some((child) => child.route.split('?')[0] === path)) return mod.id
+    if (mod.route === clean) return mod.id
+    if (mod.children.some((child) => child.route.split('?')[0] === clean)) return mod.id
   }
-  // 光谱、公式像素归在「宇宙」下，所以先走上面的 children 判断；
-  // 地形岛、盐线港口只在游戏大厅出现，这里兜底
-  if (LOBBY_PAGES.includes(path)) return 'games'
   return ''
 }
+
+/**
+ * 门户页六枚脚印：从 SITE_MODULES 派生，位置与配色仍是门户视觉专用。
+ * 只改这里的 keys，新增脚印就能自动出现在门户页。
+ */
+const FOOTPRINT_STYLE = {
+  cosmos: { name: '宇宙', icon: '🪐', color: '#7aa2ff', x: 24, y: 80 },
+  life: { name: '生命', icon: '🌱', color: '#6be08a', x: 37, y: 89 },
+  knowledge: { name: '知识', icon: '📚', color: '#ffd166', x: 50, y: 80 },
+  sport: { name: '运动', icon: '🏃', color: '#ff8a5c', x: 63, y: 89 },
+  games: { name: '游戏', icon: '🎮', color: '#c58bff', x: 76, y: 80 },
+  lab: { name: '实验室', icon: '🔬', color: '#5fe3e0', x: 89, y: 89 }
+}
+export const PORTAL_STEPS = Object.entries(FOOTPRINT_STYLE).map(([id, style]) => {
+  const mod = SITE_MODULES.find((item) => item.id === id)
+  return { key: id, ...style, route: mod?.route || `/${id}` }
+})
+
+/**
+ * 后台导航：从 SITE_MODULES 派生管理相关入口。
+ * 管理页不在 SITE_MODULES 里（它们不面向普通用户），单独列在这里作为唯一数据源。
+ */
+export const ADMIN_MENU = [
+  { id: 'cockpit', name: '小区数据仓', route: '/cockpit', desc: '小区多维数据驾驶舱' },
+  { id: 'nation-cockpit', name: '物流中国仓', route: '/nation-cockpit', desc: '全国物流数据驾驶舱' },
+  { id: 'city', name: '城市', route: '/city', desc: '六张网 · 3D 智慧城市（管理员页面）' },
+  { id: 'cameras', name: '摄像头', route: '/cameras', desc: '萤石摄像头实时预览' },
+  { id: 'hub-entries', name: '首页入口', route: '/hub-entries', desc: '首页入口配置' },
+  { id: 'publish', name: '发布管理', route: '/publish', desc: '应用发布与上架' },
+  { id: 'ai-image', name: 'AI 生图', route: '/ai-image', desc: 'Agnes AI 图片生成' },
+  { id: 'ai-video', name: 'AI 生视频', route: '/ai-video', desc: 'Agnes AI 视频生成' }
+]
