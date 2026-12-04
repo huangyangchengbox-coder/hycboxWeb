@@ -2,7 +2,7 @@
  * 站点一级导航 —— 全站唯一菜单数据源。
  *
  * 信息架构（7 个一级模块，6 枚门户脚印）：
- *   入口(星门/地球/知识穿越) · 宇宙 · 生命 · 知识 · 运动 · 游戏 · 实验
+ *   入口(星门/地球/知识穿越) · 宇宙 · 生命 · 知识 · 运动 · 游戏 · 实验室
  *
  * children 里的每一项都带一个可选的 `group` 字段，用于在菜单面板里分组。
  * 同一个 group 的项要写在相邻位置（sectionsOf 按出现顺序归组）。
@@ -97,7 +97,7 @@ export const SITE_MODULES = [
   },
   {
     id: 'lab',
-    name: '实验',
+    name: '实验室',
     en: 'LAB',
     icon: '🔬',
     route: '/lab',
@@ -151,7 +151,7 @@ export const TOTAL_PAGES = SITE_MODULES.reduce((n, m) => n + m.children.length, 
 /**
  * 门户页六枚脚印：从 SITE_MODULES 派生，位置与配色仍是门户视觉专用。
  * 只改这里的 keys，新增脚印就能自动出现在门户页。
- * 顺序即脚印沿 S 形从左到右的顺序：宇宙 → 生命 → 知识 → 运动 → 游戏 → 实验。
+ * 顺序即脚印沿 S 形从左到右的顺序：宇宙 → 生命 → 知识 → 运动 → 游戏 → 实验室。
  */
 const FOOTPRINT_STYLE = {
   cosmos: { name: '宇宙', icon: '🪐', color: '#7aa2ff', x: 24, y: 80 },
@@ -159,7 +159,7 @@ const FOOTPRINT_STYLE = {
   knowledge: { name: '知识', icon: '📚', color: '#ffd166', x: 50, y: 80 },
   sport: { name: '运动', icon: '🏃', color: '#ff8a5c', x: 63, y: 89 },
   games: { name: '游戏', icon: '🎮', color: '#c58bff', x: 76, y: 80 },
-  lab: { name: '实验', icon: '🔬', color: '#5fe3e0', x: 89, y: 89 }
+  lab: { name: '实验室', icon: '🔬', color: '#5fe3e0', x: 89, y: 89 }
 }
 export const PORTAL_STEPS = Object.entries(FOOTPRINT_STYLE).map(([id, style]) => {
   const mod = moduleById(id)

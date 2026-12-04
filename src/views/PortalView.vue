@@ -57,6 +57,55 @@
         <span class="tag-dot"></span>{{ point.name }}
       </button>
 
+      <!-- 登月舱：停在宇航员左后方，舱门打开、舷梯放下来 -->
+      <svg class="lander" viewBox="0 0 180 170" aria-hidden="true">
+        <defs>
+          <linearGradient id="portal-foil" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#f2d98a" />
+            <stop offset=".45" stop-color="#c9a44f" />
+            <stop offset="1" stop-color="#7d622f" />
+          </linearGradient>
+          <linearGradient id="portal-lm-body" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#e6ebf0" />
+            <stop offset=".5" stop-color="#aeb7c1" />
+            <stop offset="1" stop-color="#707b88" />
+          </linearGradient>
+          <radialGradient id="portal-lm-shadow">
+            <stop offset="0" stop-color="#000" stop-opacity=".38" />
+            <stop offset="1" stop-color="#000" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <ellipse cx="90" cy="159" rx="76" ry="9" fill="url(#portal-lm-shadow)" />
+        <!-- 四条着陆腿与圆形脚垫 -->
+        <g stroke="#6f787c" stroke-width="5.5" stroke-linecap="round" fill="none">
+          <path d="M62 101 26 154M118 101 154 154M76 106 62 154M104 106 118 154" />
+        </g>
+        <g fill="#8b9498" stroke="#5e676b" stroke-width="1.2">
+          <ellipse cx="26" cy="155" rx="11" ry="3.4" /><ellipse cx="154" cy="155" rx="11" ry="3.4" />
+          <ellipse cx="62" cy="155" rx="9" ry="3" /><ellipse cx="118" cy="155" rx="9" ry="3" />
+        </g>
+        <!-- 下降级：金箔包裹 -->
+        <path d="M57 70h66l15 38H42Z" fill="url(#portal-foil)" stroke="#8a6d34" stroke-width="1.4" />
+        <path d="M58 78h64M50 92h80M46 101h88" stroke="#f7e2a0" stroke-width="1.6" opacity=".35" />
+        <path d="M68 72v34M112 72v34" stroke="#a2813d" stroke-width="1.4" opacity=".65" />
+        <rect x="48" y="104" width="84" height="11" rx="4" fill="#7b6131" />
+        <path d="M81 115h18l6 14H75Z" fill="#4b5257" stroke="#343b40" stroke-width="1.2" />
+        <!-- 上升级与打开的舱门 -->
+        <path d="M64 35h52l9 37H55Z" fill="url(#portal-lm-body)" stroke="#8995a1" stroke-width="1.3" />
+        <path d="M69 39h42l5 28H64Z" fill="#c3ccd6" opacity=".55" />
+        <rect x="72" y="45" width="27" height="27" rx="4" fill="#1b2735" stroke="#aeb8c4" stroke-width="1.4" />
+        <rect x="75" y="48" width="21" height="21" rx="3" fill="#2b3d52" />
+        <path d="M99 47l13-5v31l-13-5Z" fill="#8793a1" stroke="#5d6875" stroke-width="1.2" />
+        <path d="M79 54h13M79 60h13" stroke="#6fc7f0" stroke-width="1.2" opacity=".55" />
+        <!-- 舷梯 -->
+        <path d="M81 72v52M97 72v52" stroke="#c6cdd4" stroke-width="3" stroke-linecap="round" />
+        <path d="M81 83h16M81 94h16M81 105h16M81 116h16" stroke="#c6cdd4" stroke-width="2.2" stroke-linecap="round" />
+        <!-- 天线与姿态喷口 -->
+        <path d="M116 36l15-23" stroke="#aeb8c4" stroke-width="2.2" />
+        <ellipse cx="134" cy="11" rx="15" ry="6.5" fill="#d5dce4" stroke="#8f9aa6" stroke-width="1.2" transform="rotate(-24 134 11)" />
+        <path d="M55 36l-8-9M125 36l8-9" stroke="#98a3af" stroke-width="2" stroke-linecap="round" />
+      </svg>
+
       <!-- 宇航员：画面左侧，挥手。渐变 + 分件阴影，避免像纯色积木 -->
       <svg class="astro" viewBox="0 0 120 200" aria-hidden="true">
         <defs>
@@ -165,12 +214,10 @@
           @click="goModule(m)"
         >
           <span class="ring"></span>
-          <span class="pair">
-            <svg class="boot" viewBox="0 0 40 90"><use href="#portal-boot-shape" /></svg>
-            <svg class="boot" viewBox="0 0 40 90"><use href="#portal-boot-shape" /></svg>
-          </span>
+          <!-- 一枚大脚印，标识印在踩实的鞋底里，平时被月壤半掩 -->
+          <svg class="boot boot-main" viewBox="0 0 40 90"><use href="#portal-boot-shape" /></svg>
           <span class="badge"><span class="bi">{{ m.icon }}</span></span>
-          <span class="lab">{{ m.name }}<em v-if="m.count > 1" class="lab-n">{{ m.count }}</em></span>
+          <span class="dust"></span>
         </button>
       </div>
 
@@ -379,6 +426,7 @@ onUnmounted(() => {
 .hidden .earth-label,
 .hidden .region-tag,
 .hidden .astro,
+.hidden .lander,
 .hidden .step,
 .hidden .trail {
   opacity: 0;
@@ -610,14 +658,28 @@ onUnmounted(() => {
   box-shadow: 0 0 8px currentColor;
 }
 
-/* 宇航员：左下角，挥手动画 */
+/* 登月舱：左后方着陆，舷梯朝向宇航员 */
+.lander {
+  position: absolute;
+  z-index: 5;
+  --lh: min(27vh, 250px, 38vw);
+  height: var(--lh);
+  left: 9.5%;
+  bottom: 3%;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.5));
+  transition: opacity 0.4s;
+  pointer-events: none;
+}
+
+/* 宇航员：刚从舱门出来，站在舷梯旁挥手 */
 .astro {
   position: absolute;
   z-index: 6;
-  --ah: min(34vh, 330px, 46vw);
+  --ah: min(33vh, 310px, 44vw);
   height: var(--ah);
-  left: max(9vw, calc(var(--ah) * 0.32));
-  bottom: 4%;
+  left: 15%;
+  bottom: 3%;
   transform: translateX(-50%);
   filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.45));
   transition: opacity 0.4s;
@@ -680,6 +742,17 @@ onUnmounted(() => {
   opacity: 0.62;
 }
 
+/* 六枚入口脚印：比中途的小脚印大一档，标识才有地方嵌进去 */
+.boot-main {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(11px * 4.2 * var(--k));
+  height: calc(11px * 8.4 * var(--k));
+  transform: translate(-50%, -50%) rotate(var(--r)) scale(1.02, 0.62);
+  opacity: 0.98;
+}
+
 .step {
   pointer-events: auto;
   cursor: pointer;
@@ -692,106 +765,192 @@ onUnmounted(() => {
   outline: none;
 }
 
-.pair {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  display: flex;
-  gap: calc(11px * 0.5 * var(--k));
-  transform: translate(-50%, -50%) rotate(var(--r));
-}
-
-.pair .boot:nth-child(2) { margin-top: calc(11px * 1.5 * var(--k)); }
-
 .ring {
   position: absolute;
   left: 50%;
-  top: 50%;
-  width: calc(11px * 9);
-  height: calc(11px * 9);
+  top: calc(50% - 11px * var(--k) * 0.9);
+  width: calc(11px * 7);
+  height: calc(11px * 7);
   border: 2px solid var(--c);
   border-radius: 50%;
-  opacity: 0;
+  opacity: 0.18;
+  filter: grayscale(1);
   animation: ring 2.4s infinite;
   pointer-events: none;
+  transition: filter 0.3s 0.15s, opacity 0.3s 0.15s;
 }
+
+.step:hover .ring { filter: none; opacity: 1; }
 
 @keyframes ring {
   0% { transform: translate(-50%, -50%) scale(0.4, 0.18); opacity: 0.9; }
   100% { transform: translate(-50%, -50%) scale(1.3, 0.58); opacity: 0; }
 }
 
+/* 标识嵌在踩实的鞋底里；平时和脚印同为月壤灰，像被灰尘半掩 */
 .badge {
   position: absolute;
   left: 50%;
-  bottom: calc(50% + 11px * var(--k) * 2);
-  width: calc(11px * 5.5);
-  height: calc(11px * 5.5);
-  transform: translateX(-50%);
-  animation: float 3s ease-in-out infinite;
-}
-
-@keyframes float { 50% { transform: translate(-50%, -7px); } }
-
-.bi {
-  width: 100%;
-  height: 100%;
+  top: calc(50% - 11px * var(--k) * 0.9);
+  width: calc(11px * 3.2 * var(--k));
+  height: calc(11px * 3.2 * var(--k));
+  transform: translate(-50%, -50%);
   border-radius: 50%;
+  overflow: hidden;
+  background-image:
+    radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.85) 0 6%, transparent 26%),
+    radial-gradient(circle at 66% 70%, var(--c) 0 16%, transparent 46%),
+    radial-gradient(circle at 50% 50%, #0a1323 0 66%, #162238 100%);
+  background-size: 170% 170%, 160% 160%, 100% 100%;
+  background-position: 12% 12%, 88% 88%, center;
+  border: 2px solid rgba(158, 158, 158, 0.6);
+  box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.62), 0 0 4px rgba(0, 0, 0, 0.35);
+  filter: grayscale(1) brightness(0.68);
   display: grid;
   place-items: center;
-  font-size: calc(11px * 2.9);
-  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.38), rgba(16, 22, 48, 0.8));
-  border: 2px solid var(--c);
-  box-shadow: 0 0 16px var(--c), inset 0 0 12px rgba(255, 255, 255, 0.18);
-  transition: 0.2s;
+  transition: filter 0.38s 0.16s, border-color 0.38s 0.16s, box-shadow 0.38s 0.16s;
 }
 
-.step:hover .bi {
-  transform: scale(1.22);
-  box-shadow: 0 0 34px var(--c), inset 0 0 14px rgba(255, 255, 255, 0.3);
+/* 液体层：灰尘吹开之后才显形，色团和环向流光一起转动 */
+.badge::before {
+  content: '';
+  position: absolute;
+  inset: -55%;
+  z-index: 1;
+  opacity: 0;
+  background-image:
+    radial-gradient(circle at 28% 32%, rgba(255, 255, 255, 0.8) 0 8%, transparent 26%),
+    radial-gradient(circle at 72% 68%, var(--c) 0 26%, transparent 52%),
+    conic-gradient(from 0deg, transparent 0 25%, var(--c) 38%, rgba(255, 255, 255, 0.35) 46%, var(--c) 54%, transparent 68% 100%);
+  background-size: 180% 180%, 170% 170%, 100% 100%;
+  background-position: 0% 0%, 100% 100%, center;
+  filter: blur(1.5px);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  transition: opacity 0.3s 0.22s;
 }
 
-/* 按下时徽章先缩一下，再弹出模块面板，点击有落点感 */
-.step:active .bi {
-  transform: scale(0.86);
-  box-shadow: 0 0 44px var(--c);
+.badge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(ellipse 62% 24% at 50% 118%, rgba(255, 255, 255, 0.5), transparent 72%);
+  transform: translateY(30%);
+  opacity: 0.35;
+  pointer-events: none;
 }
 
-.lab {
+.step:hover .badge::after {
+  animation: badgeWave 1.6s ease-in-out 0.22s infinite;
+}
+
+.step:hover .badge {
+  filter: none;
+  border-color: var(--c);
+  box-shadow: inset 0 0 16px rgba(255, 255, 255, 0.28), 0 0 32px var(--c);
+  animation: badgeLiquid 2.8s linear 0.12s infinite;
+}
+
+.step:hover .badge::before {
+  opacity: 1;
+  animation: badgeFluid 2.2s linear 0.22s infinite, badgeSwirl 3.4s linear 0.22s infinite;
+}
+
+@keyframes badgeLiquid {
+  0% { background-position: 12% 12%, 88% 88%, center; }
+  33% { background-position: 92% 28%, 8% 72%, center; }
+  66% { background-position: 30% 92%, 70% 8%, center; }
+  100% { background-position: 12% 12%, 88% 88%, center; }
+}
+
+@keyframes badgeFluid {
+  0% { background-position: 0% 0%, 100% 100%, center; }
+  50% { background-position: 100% 38%, 0% 62%, center; }
+  100% { background-position: 0% 0%, 100% 100%, center; }
+}
+
+@keyframes badgeSwirl {
+  from { transform: rotate(0deg) scale(1); }
+  to { transform: rotate(360deg) scale(1.06); }
+}
+
+@keyframes badgeWave {
+  0%, 100% { transform: translateY(42%); opacity: 0.3; }
+  50% { transform: translateY(-38%); opacity: 0.9; }
+}
+
+/* 盖在标识上的月壤：平时与脚印同色，悬停时被风吹散 */
+.dust {
   position: absolute;
   left: 50%;
-  top: calc(50% + 11px * var(--k) * 3.3);
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font-size: max(12px, calc(11px * 1.5));
-  letter-spacing: 0.2em;
-  text-indent: 0.2em;
-  padding: 2px 10px;
-  border-radius: 99px;
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid var(--c);
-  transition: 0.2s;
+  top: calc(50% - 11px * var(--k) * 0.9);
+  width: calc(11px * 3.5 * var(--k));
+  height: calc(11px * 3.5 * var(--k));
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  z-index: 3;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 26% 62%, rgba(196, 196, 196, 0.95) 0 30%, transparent 58%),
+    radial-gradient(circle at 68% 36%, rgba(154, 154, 154, 0.9) 0 28%, transparent 55%),
+    linear-gradient(120deg, rgba(182, 182, 182, 0.82), rgba(116, 116, 116, 0.62));
+  box-shadow: inset 0 0 8px rgba(60, 60, 60, 0.5);
+  transition: opacity 0.38s ease, transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.step:hover .lab { background: var(--c); color: #000; }
-
-/* 脚印标签右上角的页面数：一眼看出这个模块里还有几个页面 */
-.lab-n {
-  display: inline-block;
-  margin-left: 5px;
-  padding: 0 4px;
-  border-radius: 99px;
-  font-style: normal;
-  font-size: 0.78em;
-  line-height: 1.5;
-  background: var(--c);
-  color: #06080f;
+.dust::before {
+  content: '';
+  position: absolute;
+  left: 18%;
+  top: 42%;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #d8d8d8;
+  box-shadow: 5px -4px 0 #bcbcbc, 10px 3px 0 #e0e0e0, -4px 7px 0 #a9a9a9, 15px -7px 0 #efefef;
+  transition: transform 0.52s ease, opacity 0.4s ease;
 }
 
-.step:hover .lab-n {
-  background: #06080f;
-  color: var(--c);
+.dust::after {
+  content: '';
+  position: absolute;
+  inset: -18%;
+  background: linear-gradient(100deg, transparent 32%, rgba(255, 255, 255, 0.45) 48%, transparent 62%);
+  opacity: 0;
 }
+
+.step:hover .dust {
+  opacity: 0;
+  transform: translate(calc(-50% + 16px), calc(-50% - 7px)) scale(1.35) rotate(10deg);
+}
+
+.step:hover .dust::before { transform: translate(24px, -12px); opacity: 0; }
+.step:hover .dust::after { animation: gust 0.55s ease-out; }
+
+@keyframes gust {
+  0% { opacity: 0.85; transform: translateX(-55%); }
+  100% { opacity: 0; transform: translateX(65%); }
+}
+
+.bi {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  font-size: calc(11px * 2.1 * var(--k));
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85), 0 0 8px rgba(0, 0, 0, 0.6);
+  filter: grayscale(1) brightness(0.62);
+  opacity: 0.58;
+  transition: transform 0.2s, filter 0.38s 0.16s, opacity 0.38s 0.16s;
+}
+
+.step:hover .bi { transform: scale(1.12); filter: none; opacity: 1; }
+
+/* 按下时徽章先缩一下，再弹出模块面板，点击有落点感 */
+.step:active .bi { transform: scale(0.9); }
 
 .toast {
   position: absolute;
