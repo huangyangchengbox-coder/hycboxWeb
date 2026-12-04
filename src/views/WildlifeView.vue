@@ -492,7 +492,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import WorldMenu from '../components/WorldMenu.vue'
 import { CATEGORIES, DIETS, HABITATS, allAnimals } from '../wildlife/habitats.js'
 import { PLANT_CATEGORIES, PLANTS_BY_REGION, allPlants, plantCategoryName } from '../wildlife/plants.js'
@@ -520,6 +520,7 @@ const plantCategories = PLANT_CATEGORIES
 const diets = DIETS
 const sections = SECTIONS
 const route = useRoute()
+const router = useRouter()
 const foodLinks = FOOD_LINKS
 const lifeStages = LIFE_STAGES
 const migrations = MIGRATIONS
@@ -694,9 +695,9 @@ function openSection(id) {
     return
   }
   if (id === 'migration') {
-    view.value = 'migration'
-    scene?.showMigration()
-    scene?.setMonth(month.value)
+    // 迁徙已经独立成专题页（3D 现场 + 2D 路线图），这里只负责把物种带过去
+    const species = migrationFocus.value || ''
+    router.push({ path: '/migration', query: species ? { species } : {} })
     return
   }
   if (id === 'deep' || id === 'prehistoric' || id === 'insect') {
@@ -759,9 +760,9 @@ function openLandmark(lm) {
     return
   }
   if (lm.target === 'migration') {
-    migrationFocus.value = lm.focus || ''
-    openSection('migration')
-    returnTo.value = lm.region
+    // 三个迁徙路标都通向独立的迁徙专题页，并带上要看的物种
+    const species = lm.focus || ''
+    router.push({ path: '/migration', query: species ? { species } : {} })
     return
   }
   zooScene?.focusLandmark(lm.id)
