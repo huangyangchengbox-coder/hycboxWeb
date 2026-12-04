@@ -67,7 +67,7 @@
             class="trail"
             :style="trailStyle(m, i, j)"
           >
-            <svg class="boot" :style="{ transform: `rotate(${trailAngle(m, i)}deg) scale(1.02, .62)` }" viewBox="0 0 40 90">
+            <svg class="boot" :style="{ transform: `rotate(${trailAngle(m, i)}deg)` }" viewBox="0 0 100 48">
               <use href="#portal-boot-shape" />
             </svg>
           </span>
@@ -89,7 +89,7 @@
         >
           <span class="ring"></span>
           <!-- 一枚大脚印，标识（图标+文字）压在鞋底里，平时被月壤半掩 -->
-          <svg class="boot boot-main" viewBox="0 0 40 90"><use href="#portal-boot-shape" /></svg>
+          <svg class="boot boot-main" viewBox="0 0 100 48"><use href="#portal-boot-shape" /></svg>
           <span class="logo-box">
             <span class="logo-content">
               <span class="logo-icon">{{ m.icon }}</span><span class="logo-text">{{ m.name }}</span>
@@ -113,29 +113,28 @@
           <stop offset=".5" stop-color="#41434b" />
           <stop offset="1" stop-color="#666970" />
         </linearGradient>
-        <symbol id="portal-boot-shape" viewBox="0 0 40 90">
-          <!-- Apollo 月面靴底：上宽下略窄的圆角矩形，踩进月壤后四周挤出松土 -->
+        <symbol id="portal-boot-shape" viewBox="0 0 100 48">
+          <!-- 横向的 Apollo 月面靴底：踩进月壤后四周挤出松土 -->
           <g fill="#c9cacc" opacity=".34">
-            <rect x="4" y="2" width="32" height="88" rx="13" transform="translate(1 1.8)" />
+            <rect x="3" y="3" width="94" height="42" rx="18" transform="translate(1 1.6)" />
           </g>
           <!-- 压实凹坑 -->
-          <rect x="5.5" y="3.5" width="29" height="85" rx="12" fill="url(#portal-print-pit)" opacity=".9" />
+          <rect x="4.5" y="4.5" width="91" height="39" rx="16" fill="url(#portal-print-pit)" opacity=".9" />
           <!-- 坑壁：一侧暗、一侧反光，制造下陷体积 -->
-          <rect x="5.5" y="3.5" width="29" height="85" rx="12" fill="none" stroke="#1e2026" stroke-width="1.8" opacity=".55" />
-          <path d="M26 6Q34 6 34 16v60q0 10-8 12" fill="none" stroke="#f2f2f3" stroke-width="1.3" opacity=".48" stroke-linecap="round" />
-          <!-- Apollo 靴底横向防滑纹（横条），中间留空给标识 -->
-          <g fill="none" stroke="#0f1116" stroke-width="2.6" opacity=".42" stroke-linecap="round">
-            <path d="M11 14h18M9.5 23h21M9 32h22M9 41h22M9.5 60h21M11 69h18M13 78h14" />
+          <rect x="4.5" y="4.5" width="91" height="39" rx="16" fill="none" stroke="#1e2026" stroke-width="1.8" opacity=".55" />
+          <path d="M20 7q-12 0-13 11v12q1 11 13 12" fill="none" stroke="#f2f2f3" stroke-width="1.3" opacity=".48" stroke-linecap="round" />
+          <!-- Apollo 靴底横向防滑纹（竖条），中间留空给标识 -->
+          <g fill="none" stroke="#0f1116" stroke-width="2.6" opacity=".4" stroke-linecap="round">
+            <path d="M20 13v22M29 12v24M38 12v24M62 12v24M71 12v24M80 13v22" />
           </g>
-          <g fill="none" stroke="#d8d9dc" stroke-width="1" opacity=".34" stroke-linecap="round">
-            <path d="M11 15.5h18M9.5 24.5h21M9 33.5h22M9 42.5h22M9.5 61.5h21M11 70.5h18M13 79.5h14" />
+          <g fill="none" stroke="#d8d9dc" stroke-width="1" opacity=".32" stroke-linecap="round">
+            <path d="M21.5 13v22M30.5 12v24M39.5 12v24M63.5 12v24M72.5 12v24M81.5 13v22" />
           </g>
           <!-- 边缘散落的月壤颗粒 -->
           <g fill="#ececee" opacity=".55">
-            <circle cx="2.5" cy="20" r="1" /><circle cx="37.5" cy="27" r="1.2" />
-            <circle cx="4" cy="55" r=".9" /><circle cx="36" cy="52" r="1" />
-            <circle cx="3.5" cy="72" r="1" /><circle cx="36.5" cy="80" r="1.1" />
-            <circle cx="12" cy="89.5" r=".9" /><circle cx="29" cy="88.5" r="1" />
+            <circle cx="2.5" cy="16" r="1" /><circle cx="97.5" cy="22" r="1.2" />
+            <circle cx="5" cy="44" r=".9" /><circle cx="95" cy="40" r="1" />
+            <circle cx="24" cy="45.5" r=".9" /><circle cx="76" cy="45.5" r="1" />
           </g>
         </symbol>
       </defs>
@@ -185,7 +184,7 @@ const steps = computed(() => PORTAL_STEPS.map((m, i) => {
 
 // 脚印之间的路径点：从宇航员脚下出发，向右前方铺开的交错足迹
 const stepPath = computed(() => {
-  const start = isNarrow.value ? { x: 12, y: 80, s: 0.55 } : { x: 16, y: 69, s: 0.6 }
+  const start = isNarrow.value ? { x: 12, y: 80, s: 0.55 } : { x: 20, y: 70, s: 0.6 }
   const pts = [start, ...steps.value]
   return pts.slice(0, -1).map((a, i) => ({ a, b: pts[i + 1] }))
 })
@@ -197,16 +196,14 @@ function stepScale(m) {
 function stepAngle(m) {
   const list = steps.value
   const i = list.findIndex((s) => s.key === m.key)
-  const next = list[i + 1] || m
-  const dx = (next.x - m.x)
-  const dy = (next.y - m.y)
-  return (Math.atan2(dx, -dy) * 180 / Math.PI).toFixed(1)
+  // 横向靴底只做小幅摆动；角度太大会把脚印竖起来，标识就嵌不进鞋底
+  const wobble = [ -14, 12, -10, 14, -12, 10 ]
+  return (wobble[i % wobble.length] ?? 0).toFixed(1)
 }
 
 function trailAngle(seg, i) {
-  const dx = (seg.b.x - seg.a.x)
-  const dy = (seg.b.y - seg.a.y)
-  return (Math.atan2(dx, -dy) * 180 / Math.PI).toFixed(1)
+  // 小脚印跟随左右交替轻微摆动，和主脚印的靴底方向一致
+  return ((i % 2 ? 10 : -10) + (seg.a.x - 16) * 0.1).toFixed(1)
 }
 
 function trailStyle(seg, i, j) {
@@ -580,10 +577,8 @@ onUnmounted(() => {
 
 .boot {
   display: block;
-  width: calc(11px * 2.6 * var(--k));
-  height: calc(11px * 5.2 * var(--k));
-  /* 俯视月面：鞋印是被压扁的，不是竖着的靴子图标 */
-  transform: scale(1.02, 0.72);
+  width: calc(11px * 5 * var(--k));
+  height: calc(11px * 2.4 * var(--k));
   transform-origin: 50% 50%;
   /* 下缘反光 + 上缘暗影，做出坑壁的一点点体积 */
   filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.28)) drop-shadow(0 -1px 1px rgba(0, 0, 0, 0.32));
@@ -591,19 +586,19 @@ onUnmounted(() => {
 }
 
 .trail .boot {
-  width: calc(11px * 1.15 * var(--k));
-  height: calc(11px * 2.6 * var(--k));
+  width: calc(11px * 2.8 * var(--k));
+  height: calc(11px * 1.34 * var(--k));
   opacity: 0.42;
 }
 
-/* 六枚入口脚印：比中途的小脚印大一档，标识才有地方嵌进去 */
+/* 六枚入口脚印：横向靴底要足够宽，横排的图标+文字才能完整嵌进去 */
 .boot-main {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: calc(11px * 4.2 * var(--k));
-  height: calc(11px * 8.4 * var(--k));
-  transform: translate(-50%, -50%) rotate(var(--r)) scale(1, 0.8);
+  width: calc(11px * 9.2 * var(--k));
+  height: calc(11px * 4.4 * var(--k));
+  transform: translate(-50%, -50%) rotate(var(--r));
   opacity: 0.98;
 }
 
@@ -614,15 +609,15 @@ onUnmounted(() => {
   border: 0;
   padding: 0;
   color: #fff;
-  width: calc(11px * 8 * var(--k));
-  height: calc(11px * 8 * var(--k));
+  width: calc(11px * 12 * var(--k));
+  height: calc(11px * 7 * var(--k));
   outline: none;
 }
 
 .ring {
   position: absolute;
   left: 50%;
-  top: calc(50% - 11px * var(--k) * 0.25);
+  top: 50%;
   width: calc(11px * 7);
   height: calc(11px * 7);
   border: 2px solid var(--c);
@@ -653,7 +648,7 @@ onUnmounted(() => {
 .logo-box {
   position: absolute;
   left: 50%;
-  top: calc(50% - 11px * var(--k) * 0.25);
+  top: 50%;
   transform: translate(-50%, -50%);
   z-index: 2;
   display: flex;

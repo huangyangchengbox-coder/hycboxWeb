@@ -18,10 +18,6 @@ const MAT = {
   suitSide: standard(0xc3cdd8, { flatShading: false, roughness: 0.82 }),
   pack: standard(0xa8b4c2, { flatShading: false, roughness: 0.85 }),
   boot: standard(0x788494),
-  gold: standard(0xd9ad4f, { metalness: 0.42, roughness: 0.42 }),
-  goldDark: standard(0x8b6a2c, { metalness: 0.35, roughness: 0.55 }),
-  metal: standard(0xbcc6d0, { metalness: 0.35, roughness: 0.5 }),
-  metalDark: standard(0x707b87, { metalness: 0.3, roughness: 0.6 }),
   glass: standard(0x8e6b28, { metalness: 0.72, roughness: 0.14, emissive: 0x1b1204 }),
   panel: standard(0x33415a, { emissive: 0x0a1830 }),
   red: new THREE.MeshBasicMaterial({ color: 0xff6a5c }),
@@ -49,63 +45,6 @@ function strut(parent, a, b, radius, material) {
   m.quaternion.setFromUnitVectors(UP, dir.normalize())
   parent.add(m)
   return m
-}
-
-function createLander() {
-  const g = new THREE.Group()
-
-  // 月面上的长影，压扁的圆面即可
-  mesh(g, new THREE.CircleGeometry(4.6, 40), MAT.shadow, [0, 0.03, 0.4], [-Math.PI / 2, 0, 0], [1, 0.62, 1])
-
-  // 四条着陆腿、脚垫与斜撑
-  const feet = [[-3.1, -1.9], [3.1, -1.9], [-2.4, 2.2], [2.4, 2.2]]
-  feet.forEach(([x, z]) => {
-    strut(g, V(x * 0.45, 2.6, z * 0.35), V(x, 0.12, z), 0.1, MAT.metalDark)
-    strut(g, V(x, 0.18, z), V(x * 0.72, 1.9, z * 0.6), 0.05, MAT.metalDark)
-    mesh(g, new THREE.CylinderGeometry(0.5, 0.58, 0.15, 16), MAT.metal, [x, 0.08, z])
-  })
-
-  // 下降级：金箔包裹的八角体
-  mesh(g, new THREE.CylinderGeometry(2.05, 2.45, 1.45, 8), MAT.gold, [0, 2.55, 0], [0, Math.PI / 8, 0])
-  mesh(g, new THREE.CylinderGeometry(2.5, 2.5, 0.22, 8), MAT.goldDark, [0, 1.9, 0], [0, Math.PI / 8, 0])
-  for (let i = 0; i < 8; i += 1) {
-    const a = i * Math.PI / 4
-    strut(
-      g,
-      V(Math.cos(a) * 2.1, 1.95, Math.sin(a) * 2.1),
-      V(Math.cos(a) * 2.05, 3.2, Math.sin(a) * 2.05),
-      0.025,
-      MAT.goldDark
-    )
-  }
-
-  // 上升级、顶锥、舷窗
-  mesh(g, new THREE.CylinderGeometry(1.25, 1.65, 2.2, 8), MAT.metal, [0, 4.35, 0], [0, Math.PI / 8, 0])
-  mesh(g, new THREE.ConeGeometry(1.25, 0.85, 8), MAT.metal, [0, 5.85, 0], [0, Math.PI / 8, 0])
-  mesh(g, new THREE.BoxGeometry(0.75, 0.55, 0.08), MAT.glass, [-0.62, 4.55, 1.42])
-  mesh(g, new THREE.BoxGeometry(0.75, 0.55, 0.08), MAT.glass, [0.62, 4.55, 1.42])
-  mesh(g, new THREE.BoxGeometry(0.5, 0.45, 0.08), MAT.glass, [0, 5.05, 1.28])
-
-  // 打开的舱门与舷梯
-  mesh(g, new THREE.BoxGeometry(1.05, 1.5, 0.1), MAT.metalDark, [1.15, 4.25, 1.15], [0, -0.55, 0])
-  mesh(g, new THREE.BoxGeometry(0.9, 1.35, 0.08), MAT.glass, [0.15, 4.25, 1.5])
-  strut(g, V(-0.45, 3.35, 1.55), V(-0.78, 0.15, 2.35), 0.055, MAT.metal)
-  strut(g, V(0.45, 3.35, 1.55), V(0.78, 0.15, 2.35), 0.055, MAT.metal)
-  for (let i = 0; i < 6; i += 1) {
-    const u = i / 5
-    const y = 3.2 - u * 3
-    const z = 1.58 + u * 0.72
-    const w = 0.45 + u * 0.33
-    strut(g, V(-w, y, z), V(w, y, z), 0.035, MAT.metal)
-  }
-
-  // 天线和姿控喷口
-  strut(g, V(1.1, 5.6, 0), V(2.1, 7.0, -0.2), 0.045, MAT.metal)
-  mesh(g, new THREE.ConeGeometry(0.62, 0.22, 16), MAT.metal, [2.15, 7.05, -0.2], [0, 0, Math.PI / 2 - 0.35])
-  mesh(g, new THREE.CylinderGeometry(0.18, 0.28, 0.5, 10), MAT.metalDark, [-1.7, 2.0, 0.6], [0, 0, 0.25])
-  mesh(g, new THREE.CylinderGeometry(0.18, 0.28, 0.5, 10), MAT.metalDark, [1.7, 2.0, 0.6], [0, 0, -0.25])
-
-  return g
 }
 
 function createAstronaut() {
@@ -168,17 +107,16 @@ function createAstronaut() {
   return g
 }
 
-/** 返回以月壤表面为原点的出舱小场景。 */
+/** 返回以月壤表面为原点的出舱宇航员（着陆器已去掉，只留宇航员）。 */
 export function createMoonFigures() {
   const group = new THREE.Group()
-  const lander = createLander()
   const astro = createAstronaut()
+  // 保持和原「着陆器+宇航员」组合相同的世界位置：group 在 x=-13.8，astro 相对偏移 4.6
   astro.position.set(4.6, 0, 1.6)
   astro.rotation.y = -0.18
-  group.add(lander, astro)
+  group.add(astro)
 
   group.userData = {
-    lander,
     astro,
     update(t) {
       const { arm, forearm } = astro.userData

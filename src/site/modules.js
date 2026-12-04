@@ -155,9 +155,9 @@ export const TOTAL_PAGES = SITE_MODULES.reduce((n, m) => n + m.children.length, 
  */
 // 图标与配色对齐参考页 moon_footer_max.html；脚印从宇航员脚下向右前方铺开，越近越大
 const FOOTPRINT_STYLE = {
-  cosmos: { name: '宇宙', icon: '🪐', color: '#a18cd1', x: 19, y: 72, s: 0.72 },
-  life: { name: '生命', icon: '🧬', color: '#38ef7d', x: 26, y: 79, s: 0.82 },
-  knowledge: { name: '知识', icon: '📖', color: '#ffd200', x: 33, y: 73, s: 0.9 },
+  cosmos: { name: '宇宙', icon: '🪐', color: '#a18cd1', x: 23, y: 73, s: 0.72 },
+  life: { name: '生命', icon: '🧬', color: '#38ef7d', x: 31, y: 80, s: 0.82 },
+  knowledge: { name: '知识', icon: '📖', color: '#ffd200', x: 40, y: 74, s: 0.9 },
   sport: { name: '运动', icon: '⚡', color: '#ff416c', x: 41, y: 82, s: 0.99 },
   games: { name: '游戏', icon: '🎮', color: '#00f2fe', x: 49, y: 76, s: 1.08 },
   lab: { name: '实验室', icon: '⚗️', color: '#00c6ff', x: 58, y: 86, s: 1.18 }
