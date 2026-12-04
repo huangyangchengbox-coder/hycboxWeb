@@ -88,10 +88,14 @@
           @click="goModule(m)"
         >
           <span class="ring"></span>
-          <!-- 一枚大脚印，标识印在踩实的鞋底里，平时被月壤半掩 -->
+          <!-- 一枚大脚印，标识（图标+文字）压在鞋底里，平时被月壤半掩 -->
           <svg class="boot boot-main" viewBox="0 0 40 90"><use href="#portal-boot-shape" /></svg>
-          <span class="badge"><span class="bi">{{ m.icon }}</span></span>
-          <span class="dust"></span>
+          <span class="logo-box">
+            <span class="logo-content">
+              <span class="logo-icon">{{ m.icon }}</span><span class="logo-text">{{ m.name }}</span>
+            </span>
+            <span class="dust-cover"></span>
+          </span>
         </button>
       </div>
 
@@ -645,59 +649,83 @@ onUnmounted(() => {
 .fp-games { --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 200'%3E%3Cpath fill='%23ff0844' fill-opacity='0.7' d='M0,110 C150,10 350,210 500,110 C650,10 700,190 800,110 L800,200 L0,200 Z'/%3E%3C/svg%3E"); --grad: linear-gradient(135deg, #00dbde 0%, #fc00ff 50%, #00f2fe 100%); }
 .fp-lab { --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 200'%3E%3Cpath fill='%2370ff00' fill-opacity='0.65' d='M0,100 C130,200 370,0 500,100 C630,200 720,0 800,100 L800,200 L0,200 Z'/%3E%3C/svg%3E"); --grad: linear-gradient(135deg, #00c6ff 0%, #0072ff 50%, #a8ff78 100%); }
 
-/* 标识先压成月壤里的暗凹槽，图标呈岩石雕刻的灰 */
-.badge {
+/* 标识凹槽：平时和脚印同为月壤灰，像压进泥土里 */
+.logo-box {
   position: absolute;
   left: 50%;
   top: calc(50% - 11px * var(--k) * 0.25);
-  width: calc(11px * 3.4 * var(--k));
-  height: calc(11px * 3.4 * var(--k));
   transform: translate(-50%, -50%);
-  border-radius: 50%;
-  overflow: hidden;
-  background: linear-gradient(145deg, rgba(46, 46, 49, 0.88), rgba(22, 22, 25, 0.94));
-  border: 1px solid rgba(120, 120, 124, 0.42);
-  box-shadow: inset 2px 3px 6px rgba(0, 0, 0, 0.85), inset -1px -1px 3px rgba(255, 255, 255, 0.08), 0 1px 1px rgba(255, 255, 255, 0.08);
-  display: grid;
-  place-items: center;
-  transition: background 0.5s, border-color 0.5s 0.15s, box-shadow 0.5s 0.15s;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(2px * var(--k));
+  padding: calc(2.5px * var(--k)) calc(5px * var(--k));
+  border-radius: 99px;
+  background: rgba(30, 30, 32, 0.4);
+  box-shadow: inset 2px 3px 5px rgba(0, 0, 0, 0.8), 1px 1px 1px rgba(255, 255, 255, 0.1);
+  transition: background 0.6s, box-shadow 0.6s;
 }
 
-/* 液体层：风吹开灰尘后显形，专属波浪 + 渐变横向翻滚流动 */
-.badge::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  opacity: 0;
+/* 图标 + 文字同色：平时月壤灰带岩石雕刻高光阴影；准备好液体背景但默认隐藏 */
+.logo-content {
+  display: flex;
+  align-items: center;
+  gap: calc(2px * var(--k));
+  white-space: nowrap;
+  font-size: calc(11px * 1.35 * var(--k));
+  font-weight: 900;
+  letter-spacing: calc(1px * var(--k));
+  color: rgba(75, 75, 80, 0.7);
+  text-shadow: -1px -1px 1px rgba(0, 0, 0, 0.9), 1px 1px 1px rgba(255, 255, 255, 0.15);
   background-image: var(--wave), var(--grad);
-  background-size: 200% 200%, 200% 200%;
+  background-size: 200% 200%;
   background-position: 0% 60%, 0% 50%;
-  pointer-events: none;
-  transition: opacity 0.35s 0.2s;
+  -webkit-background-clip: text;
+  background-clip: text;
+  transition: color 0.6s ease, text-shadow 0.6s ease, filter 0.6s ease;
 }
 
-.badge::after {
-  content: '';
+.logo-icon { font-size: calc(11px * 1.5 * var(--k)); line-height: 1; }
+
+/* 掩埋标识的月尘：不规则的灰色团块 */
+.dust-cover {
   position: absolute;
-  inset: 0;
-  z-index: 3;
-  border-radius: 50%;
-  background: radial-gradient(ellipse 60% 28% at 50% 8%, rgba(255, 255, 255, 0.45), transparent 72%);
+  inset: calc(-4px * var(--k));
+  z-index: 5;
   pointer-events: none;
-  opacity: 0.45;
+  border-radius: 99px;
+  /* 只堆几团不规则浮尘，中间留缝，平时能隐约看到月壤灰的雕刻文字 */
+  background:
+    radial-gradient(ellipse 42% 60% at 18% 62%, #48484b 12%, transparent 70%),
+    radial-gradient(ellipse 46% 58% at 84% 40%, #3d3d40 14%, transparent 72%),
+    radial-gradient(ellipse 40% 46% at 52% 12%, #424245 10%, transparent 68%),
+    radial-gradient(ellipse 60% 34% at 50% 96%, #3f3f42 12%, transparent 72%);
+  filter: blur(1.5px);
+  opacity: 0.9;
+  transform: translate(0, 0) scale(1);
+  transition: transform 1.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 1s ease, filter 1.2s ease;
 }
 
-/* 悬停：凹槽变深并透出彩色液体，图标文字变透明只留发光 */
-.step:hover .badge {
-  background: rgba(10, 10, 14, 0.88);
-  border-color: var(--c);
-  box-shadow: inset 4px 6px 12px #000, inset -2px -2px 6px rgba(255, 255, 255, 0.1), 0 0 16px var(--c);
+/* 悬停 1：一阵风把月尘向右上方吹散虚化 */
+.step:hover .dust-cover {
+  transform: translate(calc(34px * var(--k)), calc(-16px * var(--k))) scale(1.4) rotate(8deg);
+  opacity: 0;
+  filter: blur(12px);
 }
 
-.step:hover .badge::before {
-  opacity: 1;
+/* 悬停 2：凹槽变深并透出专属辉光 */
+.step:hover .logo-box {
+  background: rgba(10, 10, 14, 0.85);
+  box-shadow: inset 4px 6px 12px #000, inset -2px -2px 6px rgba(255, 255, 255, 0.1), 0 0 15px var(--c);
+}
+
+/* 悬停 3：文字变透明让底部液体显现，波浪横向翻滚流转 */
+.step:hover .logo-content {
+  color: transparent;
+  text-shadow: 0 0 12px var(--c);
   animation: liquidFlow 3s linear infinite;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.8));
 }
 
 @keyframes liquidFlow {
@@ -706,70 +734,7 @@ onUnmounted(() => {
   100% { background-position: 200% 60%, 0% 50%; }
 }
 
-/* 掩埋标识的月尘：不规则灰色团块，平时盖满标识 */
-.dust {
-  position: absolute;
-  left: 50%;
-  top: calc(50% - 11px * var(--k) * 0.25);
-  width: calc(11px * 4.4 * var(--k));
-  height: calc(11px * 4.4 * var(--k));
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  z-index: 5;
-  pointer-events: none;
-  background-image:
-    radial-gradient(circle at 20% 50%, #48484b 15%, transparent 62%),
-    radial-gradient(circle at 80% 70%, #3d3d40 25%, transparent 66%),
-    radial-gradient(circle at 50% 20%, #424245 14%, transparent 56%),
-    linear-gradient(120deg, rgba(120, 120, 124, 0.9), rgba(70, 70, 74, 0.85));
-  filter: blur(1px);
-  transition: opacity 0.9s ease, transform 1.05s cubic-bezier(0.16, 1, 0.3, 1), filter 0.9s ease;
-}
-
-.dust::before {
-  content: '';
-  position: absolute;
-  left: 16%;
-  top: 40%;
-  width: 2px;
-  height: 2px;
-  border-radius: 50%;
-  background: #d8d8d8;
-  box-shadow: 6px -5px 0 #bcbcbc, 12px 4px 0 #e0e0e0, -5px 8px 0 #a9a9a9, 18px -8px 0 #efefef;
-  transition: transform 0.9s ease, opacity 0.7s ease;
-}
-
-/* 悬停：一阵风把月尘向右上方吹散、虚化、消失 */
-.step:hover .dust {
-  opacity: 0;
-  transform: translate(calc(-50% + 34px), calc(-50% - 16px)) scale(1.4) rotate(8deg);
-  filter: blur(7px);
-}
-
-.step:hover .dust::before { transform: translate(34px, -20px); opacity: 0; }
-
-/* 图标平时是月壤灰雕刻：暗面高光 + 亮面阴影，和脚印同一质感 */
-.bi {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  height: 100%;
-  display: grid;
-  place-items: center;
-  font-size: calc(11px * 2 * var(--k));
-  color: rgba(75, 75, 80, 0.7);
-  text-shadow: -1px -1px 1px rgba(0, 0, 0, 0.9), 1px 1px 1px rgba(255, 255, 255, 0.15);
-  filter: grayscale(1);
-  transition: transform 0.2s, filter 0.4s 0.3s, opacity 0.4s 0.3s;
-}
-
-/* 液体显形后图标浮在液面上，带一圈彩色辉光，像浸在流动的液体里 */
-.step:hover .bi {
-  transform: scale(1.06);
-  filter: drop-shadow(0 0 6px var(--c)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
-}
-
-.step:active .bi { transform: scale(0.9); }
+.step:active .logo-content { transform: scale(0.9); }
 
 .toast {
   position: absolute;

@@ -153,14 +153,14 @@ export const TOTAL_PAGES = SITE_MODULES.reduce((n, m) => n + m.children.length, 
  * 只改这里的 keys，新增脚印就能自动出现在门户页。
  * 顺序即脚印沿 S 形从左到右的顺序：宇宙 → 生命 → 知识 → 运动 → 游戏 → 实验室。
  */
-// 脚印从宇航员脚下（约 x18% y68%）向画面右前方铺开，越近越大，形成出舱后走过的足迹
+// 图标与配色对齐参考页 moon_footer_max.html；脚印从宇航员脚下向右前方铺开，越近越大
 const FOOTPRINT_STYLE = {
-  cosmos: { name: '宇宙', icon: '🪐', color: '#7aa2ff', x: 21, y: 74, s: 0.76 },
-  life: { name: '生命', icon: '🌱', color: '#6be08a', x: 30, y: 81, s: 0.86 },
-  knowledge: { name: '知识', icon: '📚', color: '#ffd166', x: 40, y: 75, s: 0.95 },
-  sport: { name: '运动', icon: '🏃', color: '#ff8a5c', x: 50, y: 83, s: 1.04 },
-  games: { name: '游戏', icon: '🎮', color: '#c58bff', x: 61, y: 77, s: 1.14 },
-  lab: { name: '实验室', icon: '🔬', color: '#5fe3e0', x: 72, y: 85, s: 1.26 }
+  cosmos: { name: '宇宙', icon: '🪐', color: '#a18cd1', x: 19, y: 72, s: 0.72 },
+  life: { name: '生命', icon: '🧬', color: '#38ef7d', x: 26, y: 79, s: 0.82 },
+  knowledge: { name: '知识', icon: '📖', color: '#ffd200', x: 33, y: 73, s: 0.9 },
+  sport: { name: '运动', icon: '⚡', color: '#ff416c', x: 41, y: 82, s: 0.99 },
+  games: { name: '游戏', icon: '🎮', color: '#00f2fe', x: 49, y: 76, s: 1.08 },
+  lab: { name: '实验室', icon: '⚗️', color: '#00c6ff', x: 58, y: 86, s: 1.18 }
 }
 export const PORTAL_STEPS = Object.entries(FOOTPRINT_STYLE).map(([id, style]) => {
   const mod = moduleById(id)
