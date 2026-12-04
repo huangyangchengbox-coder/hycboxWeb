@@ -67,9 +67,10 @@
             class="trail"
             :style="trailStyle(m, i, j)"
           >
-            <svg class="boot" :style="{ transform: `rotate(${trailAngle(m, i)}deg)` }" viewBox="0 0 100 48">
-              <use href="#portal-boot-shape" />
-            </svg>
+            <span
+              class="footprint-wrap"
+              :style="{ transform: `translate(-50%, -50%) rotate(${trailAngle(m, i)}deg)` }"
+            ><span class="footprint"><span class="soil-texture"></span></span></span>
           </span>
         </template>
 
@@ -86,18 +87,26 @@
             '--d': m.delay + 's'
           }"
           @click="goModule(m)"
+          @mouseenter="dustBurst(m, $event)"
+          @mouseleave="dustStop"
         >
-          <span class="ring"></span>
-          <!-- 一枚大脚印，标识（图标+文字）压在鞋底里，平时被月壤半掩 -->
-          <svg class="boot boot-main" viewBox="0 0 100 48"><use href="#portal-boot-shape" /></svg>
-          <span class="logo-box">
-            <span class="logo-content">
-              <span class="logo-icon">{{ m.icon }}</span><span class="logo-text">{{ m.name }}</span>
+          <!-- 直接照参考页：横向深坑脚印 + 月壤噪点 + 挖空的防滑纹 + 凹槽标识 + 浮尘 -->
+          <span class="footprint-wrap">
+            <span class="footprint">
+              <span class="soil-texture"></span>
+              <span class="logo-box">
+                <span class="logo-content">
+                  <span class="logo-icon">{{ m.icon }}</span><span class="logo-text">{{ m.name }}</span>
+                </span>
+                <span class="dust-cover"></span>
+              </span>
             </span>
-            <span class="dust-cover"></span>
           </span>
         </button>
       </div>
+
+      <!-- 风吹月尘粒子层 -->
+      <canvas ref="windRef" class="wind-canvas"></canvas>
 
       <div v-if="toast" class="toast">{{ toast }}</div>
     </template>
@@ -113,6 +122,11 @@
           <stop offset=".5" stop-color="#41434b" />
           <stop offset="1" stop-color="#666970" />
         </linearGradient>
+        <!-- 照参考页：浮尘的不规则掩埋边缘 -->
+        <filter id="portal-dust-filter">
+          <feTurbulence type="fractalNoise" baseFrequency="0.15" numOctaves="4" result="dustNoise" />
+          <feDisplacementMap in="SourceGraphic" in2="dustNoise" scale="14" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
         <symbol id="portal-boot-shape" viewBox="0 0 100 48">
           <!-- 横向的 Apollo 月面靴底：踩进月壤后四周挤出松土 -->
           <g fill="#c9cacc" opacity=".34">
@@ -143,7 +157,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { PortalScene, INTRO_END, STAGES } from '../portal/PortalScene.js'
 import { PORTAL_STEPS } from '../site/modules.js'
@@ -151,6 +165,7 @@ import { PORTAL_STEPS } from '../site/modules.js'
 const router = useRouter()
 const route = useRoute()
 const canvasRef = ref(null)
+const windRef = ref(null)
 
 const stage = ref({ ...STAGES[0] })
 const stageIndex = ref(0)
@@ -184,7 +199,7 @@ const steps = computed(() => PORTAL_STEPS.map((m, i) => {
 
 // 脚印之间的路径点：从宇航员脚下出发，向右前方铺开的交错足迹
 const stepPath = computed(() => {
-  const start = isNarrow.value ? { x: 12, y: 80, s: 0.55 } : { x: 20, y: 70, s: 0.6 }
+  const start = isNarrow.value ? { x: 12, y: 80, s: 0.55 } : { x: 23, y: 71, s: 0.6 }
   const pts = [start, ...steps.value]
   return pts.slice(0, -1).map((a, i) => ({ a, b: pts[i + 1] }))
 })
@@ -255,6 +270,89 @@ function goModule(mod) {
   window.dispatchEvent(new CustomEvent('hyc:open-menu', { detail: { module: mod.key } }))
 }
 
+// ---- 风吹月尘粒子：照参考页，鼠标悬停脚印时喷发灰尘 + 彩色流光 ----
+let windCtx = null
+let windW = 0
+let windH = 0
+let windRaf = 0
+let activeMod = null
+const windParticles = []
+
+function resizeWind() {
+  if (!windRef.value) return
+  windW = windRef.value.width = window.innerWidth
+  windH = windRef.value.height = window.innerHeight
+}
+
+class DustParticle {
+  constructor(cx, cy, isGlow = false, glowColor = '#fff') {
+    this.x = cx + (Math.random() - 0.5) * 90
+    this.y = cy + (Math.random() - 0.5) * 34
+    this.vx = Math.random() * 4 + 2.2
+    this.vy = -(Math.random() * 1.8 + 0.3) + Math.sin(this.x * 0.05)
+    this.size = isGlow ? (Math.random() * 2.2 + 1) : (Math.random() * 3.4 + 1)
+    this.alpha = Math.random() * 0.7 + 0.3
+    this.decay = Math.random() * 0.012 + 0.008
+    this.isGlow = isGlow
+    this.color = isGlow ? glowColor : `rgb(${95 + Math.random() * 35}, ${95 + Math.random() * 35}, ${100 + Math.random() * 35})`
+  }
+  update() {
+    this.x += this.vx
+    this.y += this.vy
+    this.vx *= 1.01
+    this.vy -= 0.02
+    this.alpha -= this.decay
+  }
+  draw(ctx) {
+    if (this.alpha <= 0) return
+    ctx.save()
+    ctx.globalAlpha = Math.max(0, this.alpha)
+    ctx.fillStyle = this.color
+    if (this.isGlow) {
+      ctx.shadowBlur = 10
+      ctx.shadowColor = this.color
+    }
+    ctx.beginPath()
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+}
+
+function dustBurst(mod, e) {
+  activeMod = mod
+  const r = e.currentTarget.getBoundingClientRect()
+  const cx = r.left + r.width / 2
+  const cy = r.top + r.height / 2
+  for (let i = 0; i < 46; i += 1) windParticles.push(new DustParticle(cx, cy))
+}
+
+function dustStop() { activeMod = null }
+
+function animateWind() {
+  windRaf = requestAnimationFrame(animateWind)
+  if (!windCtx) return
+  windCtx.clearRect(0, 0, windW, windH)
+
+  if (activeMod) {
+    const step = document.querySelector(`.step.fp-${activeMod.key}`)
+    if (step) {
+      const r = step.getBoundingClientRect()
+      const cx = r.left + r.width / 2
+      const cy = r.top + r.height / 2
+      if (Math.random() > 0.35) windParticles.push(new DustParticle(cx, cy))
+      if (Math.random() > 0.55) windParticles.push(new DustParticle(cx, cy, true, activeMod.color))
+    }
+  }
+
+  for (let i = windParticles.length - 1; i >= 0; i -= 1) {
+    const p = windParticles[i]
+    p.update()
+    p.draw(windCtx)
+    if (p.alpha <= 0) windParticles.splice(i, 1)
+  }
+}
+
 function mount(skipIntro = route.query.final === '1') {
   if (!canvasRef.value) return
   scene = new PortalScene(canvasRef.value, {
@@ -277,16 +375,31 @@ function mount(skipIntro = route.query.final === '1') {
   }, 120)
 }
 
-function syncNarrow() { isNarrow.value = window.innerWidth <= 560 }
+function syncNarrow() { isNarrow.value = window.innerWidth <= 560; resizeWind() }
+
+function startWind() {
+  if (windCtx || !windRef.value) return
+  windCtx = windRef.value.getContext('2d')
+  resizeWind()
+  cancelAnimationFrame(windRaf)
+  animateWind()
+}
+
+// 脚印只在 finished 后出现，画布也要等它出现再初始化
+watch(finished, (v) => { if (v) requestAnimationFrame(startWind) })
 
 onMounted(() => {
   window.addEventListener('resize', syncNarrow)
   mount()
+  if (finished.value) requestAnimationFrame(startWind)
 })
 
 onUnmounted(() => {
   window.removeEventListener('resize', syncNarrow)
   clearTimeout(toastTimer)
+  cancelAnimationFrame(windRaf)
+  windCtx = null
+  windParticles.length = 0
   scene?.dispose()
   scene = null
 })
@@ -575,31 +688,58 @@ onUnmounted(() => {
   to { opacity: 1; transform: translate(-50%, -50%) scale(var(--s, 1)); }
 }
 
-.boot {
-  display: block;
-  width: calc(11px * 5 * var(--k));
-  height: calc(11px * 2.4 * var(--k));
-  transform-origin: 50% 50%;
-  /* 下缘反光 + 上缘暗影，做出坑壁的一点点体积 */
-  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.28)) drop-shadow(0 -1px 1px rgba(0, 0, 0, 0.32));
-  opacity: 0.92;
-}
-
-.trail .boot {
-  width: calc(11px * 2.8 * var(--k));
-  height: calc(11px * 1.34 * var(--k));
-  opacity: 0.42;
-}
-
-/* 六枚入口脚印：横向靴底要足够宽，横排的图标+文字才能完整嵌进去 */
-.boot-main {
+/* 直接照参考页：横向圆角脚印本体 + 深坑多层内阴影 */
+.footprint-wrap {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: calc(11px * 9.2 * var(--k));
-  height: calc(11px * 4.4 * var(--k));
   transform: translate(-50%, -50%) rotate(var(--r));
-  opacity: 0.98;
+  transition: transform 0.4s ease;
+}
+
+.footprint {
+  position: relative;
+  width: calc(11px * 10 * var(--k));
+  height: calc(11px * 4.6 * var(--k));
+  border-radius: 45px 55px 55px 45px / 50px;
+  background-color: #38383b;
+  /* 踩进月壤：内凹暗影 + 外沿反光 + 一圈隆起的松土 */
+  box-shadow:
+    inset 8px 12px 15px rgba(0, 0, 0, 0.9),
+    inset -4px -6px 10px rgba(255, 255, 255, 0.15),
+    -4px -6px 8px rgba(0, 0, 0, 0.7),
+    5px 8px 12px rgba(255, 255, 255, 0.12),
+    0 0 0 6px rgba(50, 50, 53, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 鞋底防滑横纹：两边留出中间给标识 */
+.footprint::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0, transparent 8px,
+    rgba(0, 0, 0, 0.45) 9px, rgba(0, 0, 0, 0.5) 12px,
+    rgba(255, 255, 255, 0.08) 14px
+  );
+  -webkit-mask-image: radial-gradient(ellipse 65% 70% at center, transparent 45%, black 60%);
+  mask-image: radial-gradient(ellipse 65% 70% at center, transparent 45%, black 60%);
+  pointer-events: none;
+}
+
+/* 脚印内的月壤颗粒感层 */
+.soil-texture {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.25'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+  pointer-events: none;
 }
 
 .step {
@@ -614,26 +754,14 @@ onUnmounted(() => {
   outline: none;
 }
 
-.ring {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: calc(11px * 7);
-  height: calc(11px * 7);
-  border: 2px solid var(--c);
-  border-radius: 50%;
-  opacity: 0.18;
-  filter: grayscale(1);
-  animation: ring 2.4s infinite;
-  pointer-events: none;
-  transition: filter 0.3s 0.15s, opacity 0.3s 0.15s;
-}
-
-.step:hover .ring { filter: none; opacity: 1; }
-
-@keyframes ring {
-  0% { transform: translate(-50%, -50%) scale(0.4, 0.18); opacity: 0.9; }
-  100% { transform: translate(-50%, -50%) scale(1.3, 0.58); opacity: 0; }
+/* trail 小脚印沿用深坑脚印本体，缩小即可 */
+.trail .footprint {
+  width: calc(11px * 2.8 * var(--k));
+  height: calc(11px * 1.34 * var(--k));
+  box-shadow:
+    inset 3px 4px 6px rgba(0, 0, 0, 0.85),
+    inset -1px -2px 4px rgba(255, 255, 255, 0.12),
+    0 0 0 2px rgba(50, 50, 53, 0.5);
 }
 
 /* 六个标识各自的液体波浪贴图 + 专属渐变，风格取自参考页面 */
@@ -696,8 +824,8 @@ onUnmounted(() => {
     radial-gradient(ellipse 46% 58% at 84% 40%, #3d3d40 14%, transparent 72%),
     radial-gradient(ellipse 40% 46% at 52% 12%, #424245 10%, transparent 68%),
     radial-gradient(ellipse 60% 34% at 50% 96%, #3f3f42 12%, transparent 72%);
-  filter: blur(1.5px);
-  opacity: 0.9;
+  filter: url(#portal-dust-filter) blur(1px);
+  opacity: 0.92;
   transform: translate(0, 0) scale(1);
   transition: transform 1.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 1s ease, filter 1.2s ease;
 }
@@ -706,7 +834,17 @@ onUnmounted(() => {
 .step:hover .dust-cover {
   transform: translate(calc(34px * var(--k)), calc(-16px * var(--k))) scale(1.4) rotate(8deg);
   opacity: 0;
-  filter: blur(12px);
+  filter: url(#portal-dust-filter) blur(12px);
+}
+
+/* 物理风吹月尘粒子画布 */
+.wind-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 9;
+  pointer-events: none;
 }
 
 /* 悬停 2：凹槽变深并透出专属辉光 */
