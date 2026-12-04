@@ -57,134 +57,7 @@
         <span class="tag-dot"></span>{{ point.name }}
       </button>
 
-      <!-- 登月舱：停在宇航员左后方，舱门打开、舷梯放下来 -->
-      <svg class="lander" viewBox="0 0 180 170" aria-hidden="true">
-        <defs>
-          <linearGradient id="portal-foil" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#f2d98a" />
-            <stop offset=".45" stop-color="#c9a44f" />
-            <stop offset="1" stop-color="#7d622f" />
-          </linearGradient>
-          <linearGradient id="portal-lm-body" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#e6ebf0" />
-            <stop offset=".5" stop-color="#aeb7c1" />
-            <stop offset="1" stop-color="#707b88" />
-          </linearGradient>
-          <radialGradient id="portal-lm-shadow">
-            <stop offset="0" stop-color="#000" stop-opacity=".38" />
-            <stop offset="1" stop-color="#000" stop-opacity="0" />
-          </radialGradient>
-        </defs>
-        <ellipse cx="90" cy="159" rx="76" ry="9" fill="url(#portal-lm-shadow)" />
-        <!-- 四条着陆腿与圆形脚垫 -->
-        <g stroke="#6f787c" stroke-width="5.5" stroke-linecap="round" fill="none">
-          <path d="M62 101 26 154M118 101 154 154M76 106 62 154M104 106 118 154" />
-        </g>
-        <g fill="#8b9498" stroke="#5e676b" stroke-width="1.2">
-          <ellipse cx="26" cy="155" rx="11" ry="3.4" /><ellipse cx="154" cy="155" rx="11" ry="3.4" />
-          <ellipse cx="62" cy="155" rx="9" ry="3" /><ellipse cx="118" cy="155" rx="9" ry="3" />
-        </g>
-        <!-- 下降级：金箔包裹 -->
-        <path d="M57 70h66l15 38H42Z" fill="url(#portal-foil)" stroke="#8a6d34" stroke-width="1.4" />
-        <path d="M58 78h64M50 92h80M46 101h88" stroke="#f7e2a0" stroke-width="1.6" opacity=".35" />
-        <path d="M68 72v34M112 72v34" stroke="#a2813d" stroke-width="1.4" opacity=".65" />
-        <rect x="48" y="104" width="84" height="11" rx="4" fill="#7b6131" />
-        <path d="M81 115h18l6 14H75Z" fill="#4b5257" stroke="#343b40" stroke-width="1.2" />
-        <!-- 上升级与打开的舱门 -->
-        <path d="M64 35h52l9 37H55Z" fill="url(#portal-lm-body)" stroke="#8995a1" stroke-width="1.3" />
-        <path d="M69 39h42l5 28H64Z" fill="#c3ccd6" opacity=".55" />
-        <rect x="72" y="45" width="27" height="27" rx="4" fill="#1b2735" stroke="#aeb8c4" stroke-width="1.4" />
-        <rect x="75" y="48" width="21" height="21" rx="3" fill="#2b3d52" />
-        <path d="M99 47l13-5v31l-13-5Z" fill="#8793a1" stroke="#5d6875" stroke-width="1.2" />
-        <path d="M79 54h13M79 60h13" stroke="#6fc7f0" stroke-width="1.2" opacity=".55" />
-        <!-- 舷梯 -->
-        <path d="M81 72v52M97 72v52" stroke="#c6cdd4" stroke-width="3" stroke-linecap="round" />
-        <path d="M81 83h16M81 94h16M81 105h16M81 116h16" stroke="#c6cdd4" stroke-width="2.2" stroke-linecap="round" />
-        <!-- 天线与姿态喷口 -->
-        <path d="M116 36l15-23" stroke="#aeb8c4" stroke-width="2.2" />
-        <ellipse cx="134" cy="11" rx="15" ry="6.5" fill="#d5dce4" stroke="#8f9aa6" stroke-width="1.2" transform="rotate(-24 134 11)" />
-        <path d="M55 36l-8-9M125 36l8-9" stroke="#98a3af" stroke-width="2" stroke-linecap="round" />
-      </svg>
-
-      <!-- 宇航员：画面左侧，挥手。渐变 + 分件阴影，避免像纯色积木 -->
-      <svg class="astro" viewBox="0 0 120 200" aria-hidden="true">
-        <defs>
-          <linearGradient id="portal-suit" x1="0" y1="0" x2="1" y2="0.9">
-            <stop offset="0" stop-color="#fcfdff" />
-            <stop offset=".45" stop-color="#e1e7ef" />
-            <stop offset="1" stop-color="#a3adbd" />
-          </linearGradient>
-          <linearGradient id="portal-suit-side" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stop-color="#cbd3de" />
-            <stop offset="1" stop-color="#8995a6" />
-          </linearGradient>
-          <linearGradient id="portal-pack" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#c8d0da" />
-            <stop offset="1" stop-color="#737f90" />
-          </linearGradient>
-          <radialGradient id="portal-visor" cx=".28" cy=".22" r=".95">
-            <stop offset="0" stop-color="#bfe4ff" />
-            <stop offset=".28" stop-color="#4b83d3" />
-            <stop offset=".68" stop-color="#12255a" />
-            <stop offset="1" stop-color="#060b20" />
-          </radialGradient>
-          <radialGradient id="portal-astro-shadow">
-            <stop offset="0" stop-color="#000" stop-opacity=".42" />
-            <stop offset="1" stop-color="#000" stop-opacity="0" />
-          </radialGradient>
-        </defs>
-        <ellipse cx="69" cy="193" rx="40" ry="7" fill="url(#portal-astro-shadow)" />
-        <g class="astro-body">
-          <!-- 生命维持背包藏在躯干后面，只露侧边 -->
-          <rect x="17" y="80" width="31" height="60" rx="9" fill="url(#portal-pack)" stroke="#667383" stroke-width="1.1" />
-          <rect x="20" y="86" width="24" height="14" rx="3" fill="#8b98a9" opacity=".7" />
-          <path d="M45 88q8 3 7 13" fill="none" stroke="#7d8a9c" stroke-width="2.6" stroke-linecap="round" />
-          <!-- 双腿：分节、膝部铰链 -->
-          <path d="M45 130h21v45q0 5-5 5H48q-5 0-5-5Z" fill="url(#portal-suit)" stroke="#98a3b2" stroke-width="1.1" />
-          <path d="M66 130h21v45q0 5-5 5H71q-5 0-5-5Z" fill="url(#portal-suit-side)" stroke="#8894a4" stroke-width="1.1" />
-          <path d="M46 152h19M47 157h18M67 152h19M68 157h18" stroke="#93a0b0" stroke-width="1.5" opacity=".7" fill="none" />
-          <rect x="45" y="145" width="21" height="3.5" rx="1.8" fill="#cbd3dd" opacity=".85" />
-          <rect x="66" y="145" width="21" height="3.5" rx="1.8" fill="#b2bcc9" opacity=".85" />
-          <!-- 月面靴 -->
-          <path d="M43 178h23v9q0 6-7 6H43q-4 0-4-5v-5q0-5 4-5Z" fill="#939dad" stroke="#687382" stroke-width="1.2" />
-          <path d="M66 178h23q4 0 4 5v5q0 5-4 5H66Z" fill="#7e899a" stroke="#5f6a79" stroke-width="1.2" />
-          <path d="M39 192h27M66 192h27" stroke="#c6ccd5" stroke-width="2.2" opacity=".5" stroke-linecap="round" />
-          <!-- 躯干：肩宽腰收，侧缝与胸部控制台 -->
-          <path d="M48 73q-14 2-17 16l-2 30q0 17 13 22h34q13-5 13-22l-2-30q-3-14-17-16Z" fill="url(#portal-suit)" stroke="#99a4b3" stroke-width="1.3" />
-          <path d="M76 79q6 5 6 17v30q0 9-6 14" fill="none" stroke="#9aa5b4" stroke-width="1.6" opacity=".6" />
-          <path d="M43 82q-4 5-4 14v28" fill="none" stroke="#fff" stroke-width="1.4" opacity=".55" />
-          <rect x="52" y="91" width="27" height="18" rx="5" fill="#3e4a61" stroke="#8a97a9" stroke-width="1" />
-          <rect x="55" y="94" width="21" height="12" rx="3" fill="#28334a" />
-          <path d="M57 98h17M57 102h11" stroke="#7fd0ff" stroke-width="1.3" opacity=".75" stroke-linecap="round" />
-          <path d="M60 116h11l-2 7h-7Z" fill="#c9d2de" stroke="#98a3b2" stroke-width=".7" />
-          <!-- 左臂自然下垂，带手套 -->
-          <g transform="rotate(-6 42 86)">
-            <rect x="29" y="83" width="17" height="47" rx="8" fill="url(#portal-suit-side)" stroke="#98a3b2" stroke-width="1.1" />
-            <path d="M31 110h13" stroke="#a9b4c3" stroke-width="2" opacity=".65" />
-            <path d="M31 126q7-5 14 0v9q0 7-7 7t-7-7Z" fill="#adb8c7" stroke="#7f8b9c" stroke-width="1" />
-            <path d="M33 131h10" stroke="#e3e9f1" stroke-width="1.2" opacity=".7" />
-          </g>
-          <!-- 右臂挥手：肩关节固定在躯干上，手臂绕它转动 -->
-          <circle cx="84" cy="84" r="10" fill="#b5bfcd" stroke="#8692a3" stroke-width="1" />
-          <g transform="rotate(20 89 84)">
-            <g class="astro-arm">
-              <circle cx="89" cy="84" r="9" fill="#b5bfcd" stroke="#8692a3" stroke-width="1" />
-              <rect x="83" y="40" width="16" height="46" rx="8" fill="url(#portal-suit)" stroke="#98a3b2" stroke-width="1.1" />
-              <path d="M84 62h14" stroke="#a9b4c3" stroke-width="2" opacity=".65" />
-              <path d="M82 37q10-7 19 0v8q0 8-9.5 8T82 45Z" fill="#b9c3d1" stroke="#7f8b9c" stroke-width="1" />
-              <path d="M85 33v9M90 31v10M95 33v9" stroke="#e3e9f1" stroke-width="1.1" opacity=".6" stroke-linecap="round" />
-            </g>
-          </g>
-          <!-- 头盔：颈环 + 圆壳 + 深色面罩，去掉卡通化的圆形倒影 -->
-          <rect x="58" y="67" width="27" height="10" rx="4" fill="#9aa6b6" stroke="#79869a" stroke-width="1" />
-          <circle cx="70" cy="46" r="28" fill="url(#portal-suit)" stroke="#939fb0" stroke-width="1.7" />
-          <circle cx="70" cy="46" r="24" fill="none" stroke="#fff" stroke-width="1.1" opacity=".5" />
-          <ellipse cx="77" cy="48" rx="18.5" ry="15.5" fill="url(#portal-visor)" stroke="#5f6b7d" stroke-width="1.5" />
-          <path d="M65 39q7-6 15-4" fill="none" stroke="#fff" stroke-width="3.4" opacity=".38" stroke-linecap="round" />
-          <path d="M84 57q3-3 5-7" fill="none" stroke="#8fc7ff" stroke-width="1.8" opacity=".35" stroke-linecap="round" />
-        </g>
-      </svg>
-
+      <!-- 着陆器与宇航员已改为 Three.js 3D 模型，见 PortalScene.moonFigures -->
       <!-- 六枚脚印 + 它们之间的小脚印：沿 S 形排列，点击徽章进模块 -->
       <div class="steps">
         <template v-for="(m, i) in stepPath" :key="'seg' + i">
@@ -236,25 +109,35 @@
           <stop offset="1" stop-color="#666970" />
         </linearGradient>
         <symbol id="portal-boot-shape" viewBox="0 0 40 90">
-          <!-- 踩踏时挤到四周的浅色月壤 -->
+          <!-- 人脚轮廓：五个脚趾 → 前脚掌 → 收窄的足弓 → 脚跟；外圈是挤出的月壤 -->
           <g fill="#c9cacc" opacity=".3">
-            <path d="M19 1.5C31 1.5 39 15 38.5 34C38 48 31 56 20 56C9 56 2 48 1.5 34C1 15 8 1.5 19 1.5Z" transform="translate(1.2 1.8)" />
-            <path d="M8 59C13 56 27 56 32 59C36 71 31 89 20 89C9 89 4 71 8 59Z" transform="translate(1.2 1.8)" />
+            <ellipse cx="8" cy="13" rx="3" ry="4.2" transform="translate(.9 1.5)" />
+            <ellipse cx="14.5" cy="8.5" rx="3.3" ry="4.8" transform="translate(.9 1.5)" />
+            <ellipse cx="21" cy="7.5" rx="3.4" ry="5" transform="translate(.9 1.5)" />
+            <ellipse cx="27.5" cy="8.5" rx="3.2" ry="4.6" transform="translate(.9 1.5)" />
+            <ellipse cx="33" cy="13" rx="2.8" ry="3.8" transform="translate(.9 1.5)" />
+            <path d="M20 16C31 16 36 24 35 37C34 48 28 53 20 53C12 53 6 48 5 37C4 24 9 16 20 16Z" transform="translate(.9 1.5)" />
+            <ellipse cx="20" cy="72" rx="10.5" ry="14" transform="translate(.9 1.5)" />
           </g>
-          <!-- 压实部分 -->
+          <!-- 压实凹坑 -->
           <g fill="url(#portal-print-pit)" opacity=".86">
-            <path d="M20 3C30.5 3 36.5 16 35.6 33C34.8 46 29 53 20 53C11 53 5.2 46 4.4 33C3.5 16 9.5 3 20 3Z" />
-            <path d="M10 61C14.5 58.2 25.5 58.2 30 61C33.5 72 29 85.5 20 85.5C11 85.5 6.5 72 10 61Z" />
+            <ellipse cx="8" cy="13" rx="2.4" ry="3.4" />
+            <ellipse cx="14.5" cy="8.5" rx="2.7" ry="3.9" />
+            <ellipse cx="21" cy="7.5" rx="2.8" ry="4.1" />
+            <ellipse cx="27.5" cy="8.5" rx="2.6" ry="3.7" />
+            <ellipse cx="33" cy="13" rx="2.2" ry="3" />
+            <path d="M20 18C29 18 34 25 33 37C32 46 27 51 20 51C13 51 8 46 7 37C6 25 11 18 20 18Z" />
+            <ellipse cx="20" cy="72" rx="9.4" ry="12.8" />
           </g>
-          <!-- 坑壁：一侧暗、一侧反光，制造下陷的体积 -->
+          <!-- 坑壁一侧暗一侧亮，脚跟与足弓都有一点下陷体积 -->
           <g fill="none" stroke-linecap="round">
-            <path d="M20 3C11 3 5 16 4.6 33C4 46 10 53 20 53M10 61C6.5 72 11 85.5 20 85.5" stroke="#202228" stroke-width="1.7" opacity=".65" />
-            <path d="M20 3C30 3 36 16 35.4 33M30 61C33.5 72 29 85.5 20 85.5" stroke="#f2f2f3" stroke-width="1.3" opacity=".5" />
+            <path d="M20 18C11 18 6 25 7 37C8 46 13 51 20 51M11 60C9 66 11 80 20 85" stroke="#202228" stroke-width="1.6" opacity=".62" />
+            <path d="M20 18C29 18 34 25 33 37M29 60C31 66 29 80 20 85" stroke="#f2f2f3" stroke-width="1.2" opacity=".5" />
           </g>
-          <!-- Apollo 月面靴的横向防滑纹 -->
-          <g fill="none" stroke="#aeb2ba" stroke-width="1.9" opacity=".3" stroke-linecap="round">
-            <path d="M10 12H30M8 21H32M7 30H33M8 39H32M10 47H30" />
-            <path d="M12 67H28M10.5 74H29.5M12 81H28" />
+          <!-- 脚掌细纹，不再是靴底横条 -->
+          <g fill="none" stroke="#aeb2ba" stroke-width="1.2" opacity=".24" stroke-linecap="round">
+            <path d="M11 27H29M9 34H31M10 41H30M12 47H28" />
+            <path d="M13 66H27M12 73H28M14 80H26" />
           </g>
           <!-- 边缘散落的月壤颗粒 -->
           <g fill="#ececee" opacity=".55">
@@ -425,8 +308,6 @@ onUnmounted(() => {
 .hidden .moon-heading,
 .hidden .earth-label,
 .hidden .region-tag,
-.hidden .astro,
-.hidden .lander,
 .hidden .step,
 .hidden .trail {
   opacity: 0;
@@ -658,47 +539,6 @@ onUnmounted(() => {
   box-shadow: 0 0 8px currentColor;
 }
 
-/* 登月舱：左后方着陆，舷梯朝向宇航员 */
-.lander {
-  position: absolute;
-  z-index: 5;
-  --lh: min(27vh, 250px, 38vw);
-  height: var(--lh);
-  left: 9.5%;
-  bottom: 3%;
-  transform: translateX(-50%);
-  filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.5));
-  transition: opacity 0.4s;
-  pointer-events: none;
-}
-
-/* 宇航员：刚从舱门出来，站在舷梯旁挥手 */
-.astro {
-  position: absolute;
-  z-index: 6;
-  --ah: min(33vh, 310px, 44vw);
-  height: var(--ah);
-  left: 15%;
-  bottom: 3%;
-  transform: translateX(-50%);
-  filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.45));
-  transition: opacity 0.4s;
-  pointer-events: none;
-}
-
-.astro-arm {
-  transform-origin: 89px 84px;
-  animation: wave 1.8s ease-in-out infinite;
-}
-
-@keyframes wave {
-  0%, 100% { transform: rotate(-10deg); }
-  50% { transform: rotate(14deg); }
-}
-
-.astro-body { animation: bob 3.4s ease-in-out infinite; }
-@keyframes bob { 50% { transform: translateY(-3px); } }
-
 /* 脚印入口：沿 S 形排列，带小脚印与图标徽章 */
 .steps {
   position: absolute;
@@ -749,7 +589,7 @@ onUnmounted(() => {
   top: 50%;
   width: calc(11px * 4.2 * var(--k));
   height: calc(11px * 8.4 * var(--k));
-  transform: translate(-50%, -50%) rotate(var(--r)) scale(1.02, 0.62);
+  transform: translate(-50%, -50%) rotate(var(--r)) scale(1, 0.8);
   opacity: 0.98;
 }
 
@@ -768,7 +608,7 @@ onUnmounted(() => {
 .ring {
   position: absolute;
   left: 50%;
-  top: calc(50% - 11px * var(--k) * 0.9);
+  top: calc(50% - 11px * var(--k) * 0.25);
   width: calc(11px * 7);
   height: calc(11px * 7);
   border: 2px solid var(--c);
@@ -791,9 +631,9 @@ onUnmounted(() => {
 .badge {
   position: absolute;
   left: 50%;
-  top: calc(50% - 11px * var(--k) * 0.9);
-  width: calc(11px * 3.2 * var(--k));
-  height: calc(11px * 3.2 * var(--k));
+  top: calc(50% - 11px * var(--k) * 0.25);
+  width: calc(11px * 3 * var(--k));
+  height: calc(11px * 3 * var(--k));
   transform: translate(-50%, -50%);
   border-radius: 50%;
   overflow: hidden;
@@ -884,9 +724,9 @@ onUnmounted(() => {
 .dust {
   position: absolute;
   left: 50%;
-  top: calc(50% - 11px * var(--k) * 0.9);
-  width: calc(11px * 3.5 * var(--k));
-  height: calc(11px * 3.5 * var(--k));
+  top: calc(50% - 11px * var(--k) * 0.25);
+  width: calc(11px * 3.3 * var(--k));
+  height: calc(11px * 3.3 * var(--k));
   transform: translate(-50%, -50%);
   border-radius: 50%;
   z-index: 3;

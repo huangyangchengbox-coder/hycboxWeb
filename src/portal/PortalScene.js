@@ -15,6 +15,7 @@ import * as THREE from 'three'
 import { REGION_OUTLINES } from '../wildlife/regionShapes.js'
 import { HABITATS } from '../wildlife/habitats.js'
 import { dotTexture, earthTexture, glowTexture, rocketTexture } from './textures.js'
+import { createMoonFigures } from './moonFigures.js'
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const lerp = (a, b, t) => a + (b - a) * t
@@ -122,6 +123,7 @@ export class PortalScene {
     this.#buildSolar()
     this.#buildEarth()
     this.#buildMoon()
+    this.#buildMoonFigures()
     this.#buildRocket()
 
     this.clock = new THREE.Clock()
@@ -454,6 +456,16 @@ export class PortalScene {
     }
   }
 
+  #buildMoonFigures() {
+    // 3D 着陆器与宇航员：直接放在定格相机能看到的世界坐标上，不跟随月面球冠缩放。
+    // 原点在月壤表面；x=-15.5 对应画面左侧约 10%，z 稍微靠近镜头让比例更大。
+    const figures = createMoonFigures()
+    figures.position.set(-13.8, -6.7, 3.2)
+    figures.visible = false
+    this.scene.add(figures)
+    this.moonFigures = figures
+  }
+
   #buildRocket() {
     const sprite = this.#sprite(rocketTexture(), 0xffffff, 4.2)
     sprite.material.blending = THREE.NormalBlending
@@ -485,6 +497,13 @@ export class PortalScene {
     const ndc = new THREE.Vector3(2 * 0.72 - 1, 1 - 2 * 0.27, 0.5)
     const dir = ndc.unproject(cam).sub(cam.position).normalize()
     this.earthFinal = cam.position.clone().addScaledVector(dir, 28)
+
+    // 窄屏的可见半宽只有桌面的 1/3，3D 出舱小场景必须往画面中间收并缩小，
+    // 否则着陆器会被视锥直接裁掉。
+    const narrow = clamp((1.6 - this.camera.aspect) / 1.14)
+    this.figuresX = lerp(-13.8, -2.6, narrow)
+    this.figuresScaleBase = lerp(1, 0.7, narrow)
+    if (this.moonFigures) this.moonFigures.position.x = this.figuresX
   }
 
   #pick(event) {
@@ -553,7 +572,7 @@ export class PortalScene {
     this.#resize()
   }
 
-  #update(t, dt) {
+  #update(t, dt, realTime = t) {
     const time = this.reduced ? t * 2.4 : t
 
     // ---- 星空 / 大爆炸 ----
@@ -631,6 +650,16 @@ export class PortalScene {
     )
     this.moonGroup.scale.setScalar(lerp(0.4, 1, sstep(17, 20.5, time)))
 
+    // 出舱模型在飞船落地后才出现，随后宇航员持续挥手
+    const figuresVisible = time > 20.5
+    this.moonFigures.visible = figuresVisible
+    if (figuresVisible) {
+      this.moonFigures.scale.setScalar(
+        lerp(0.86, 1, sstep(20.5, 23.5, time)) * (this.figuresScaleBase || 1)
+      )
+      this.moonFigures.userData.update?.(realTime)
+    }
+
     // ---- 飞船：从地球附近飞向月球 ----
     const flying = time > 17 && time < 24.5
     this.rocket.visible = flying
@@ -701,7 +730,7 @@ export class PortalScene {
         }
       }
       const animT = this.finished ? 26 + this.clock.elapsedTime * 0.001 : this.t
-      this.#update(animT, dt)
+      this.#update(animT, dt, this.clock.elapsedTime)
       this.renderer.render(this.scene, this.camera)
     }
     tick()
