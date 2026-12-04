@@ -161,6 +161,7 @@ export class MigrationAtlas {
     this.last = performance.now()
     this.uiAcc = 0
     this.disposed = false
+    this.paused = false
 
     this.#bind()
     this.resize()
@@ -792,6 +793,12 @@ export class MigrationAtlas {
     this.speedMul = v
   }
 
+  /** 切到 3D 现场时停掉 2D 的逐帧绘制。 */
+  setPaused(on) {
+    this.paused = on
+    if (!on) this.last = performance.now()
+  }
+
   setOptions(next) {
     Object.assign(this.options, next)
   }
@@ -811,6 +818,10 @@ export class MigrationAtlas {
     const frame = (now) => {
       if (this.disposed) return
       requestAnimationFrame(frame)
+      if (this.paused) {
+        this.last = now
+        return
+      }
       const dt = Math.min((now - this.last) / 1000, 0.1)
       this.last = now
       if (this.playing) this.clock = (this.clock + dt * this.BASE_MPS * this.speedMul) % 12

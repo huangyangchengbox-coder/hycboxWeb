@@ -69,7 +69,7 @@
             type="button"
             class="rchip"
             :class="{ on: group === g.id }"
-            @click="group = g.id"
+            @click="setGroup(g.id)"
           >{{ g.name }}</button>
         </div>
         <div class="rail-list">
@@ -236,6 +236,7 @@
               :value="Math.round(clock * 100)"
               aria-label="月份"
               @input="onScrub"
+              @change="onScrubEnd"
             />
           </div>
           <select v-model.number="speed" class="spd" aria-label="播放速度">
@@ -341,6 +342,7 @@ const state3d = reactive({ fps: 0, status: '穿越草原', herd: 0, birds: 0 })
 
 let scene = null
 let atlas = null
+let resumeAfterScrub = false
 
 /* ---------- 派生 ---------- */
 const visibleSpecies = computed(() =>
@@ -480,13 +482,16 @@ function measureInsets() {
   const H = window.innerHeight
   const narrow = W <= 900
   const rail = railRef.value?.getBoundingClientRect()
-  const info = infoRef.value?.getBoundingClientRect()
+  const infoEl = infoRef.value
+  const info = infoEl?.getBoundingClientRect()
   const top = topRef.value?.getBoundingClientRect()
   const bottom = bottomRef.value?.getBoundingClientRect()
   const railShown = rail && (narrow ? railOpen.value : true) && rail.width > 0
+  // 档案面板只是透明隐藏，DOM 仍在；不判断 show 的话总览时右侧会白白空出 340px
+  const infoShown = infoEl && infoEl.classList.contains('show') && info && info.width > 0
   return {
     left: railShown ? Math.max(0, rail.right) : 0,
-    right: info && info.width > 0 ? Math.max(0, W - info.left) : 0,
+    right: infoShown ? Math.max(0, W - info.left) : 0,
     top: top ? top.bottom : 60,
     bottom: bottom ? Math.max(0, H - bottom.top) : 0
   }
@@ -528,7 +533,19 @@ function togglePlay() {
 function onScrub(e) {
   const v = parseFloat(e.target.value) / 100
   clock.value = v
-  atlas?.setClock(v)
+  if (!atlas) return
+  // 拖动时先暂停，松手再恢复，否则时间轴会和自动播放互相拉扯
+  if (!resumeAfterScrub && playing.value) {
+    resumeAfterScrub = true
+    atlas.setPlaying(false)
+  }
+  atlas.setClock(v)
+}
+
+function onScrubEnd() {
+  if (!resumeAfterScrub) return
+  resumeAfterScrub = false
+  if (playing.value) atlas?.setPlaying(true)
 }
 
 function syncOptions() {
@@ -543,6 +560,13 @@ function pickSpecies(id) {
   syncQuery()
 }
 
+function setGroup(id) {
+  group.value = id
+  // 当前物种被筛掉时回到总览，免得档案还在、清单里却找不到它
+  const stillVisible = SPECIES.some((sp) => sp.id === focus.value && (id === 'all' || sp.group === id))
+  if (focus.value !== 'all' && !stillVisible) pickSpecies('all')
+}
+
 function setMode(id) {
   if (mode.value === id) return
   mode.value = id
@@ -551,6 +575,7 @@ function setMode(id) {
     scene?.setPaused(true)
     nextTick(() => {
       ensureAtlas()
+      atlas?.setPaused(false)
       atlas?.resize()
       atlas?.setFocus(focus.value)
       atlas?.setPlaying(playing.value)
@@ -558,6 +583,7 @@ function setMode(id) {
       atlas?.setOptions(opts)
     })
   } else {
+    atlas?.setPaused(true)
     nextTick(() => {
       ensureScene()
       scene?.resize()
@@ -607,7 +633,10 @@ onMounted(() => {
   }
   window.addEventListener('resize', onResize)
   onKey = (e) => {
-    if (e.code === 'Space' && mode.value === 'atlas') {
+    // 焦点在按钮/滑块里时不要把空格抢走，否则会既点按钮又切播放
+    const tag = e.target?.tagName
+    const inControl = ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(tag)
+    if (e.code === 'Space' && mode.value === 'atlas' && !inControl) {
       e.preventDefault()
       togglePlay()
     }

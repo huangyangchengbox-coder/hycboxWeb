@@ -233,7 +233,7 @@ export class GrasslandScene {
     this.cameraMode = options.camera || 'orbit'
     this.herdSize = options.herd ?? 150
 
-    this.clock = new THREE.Clock()
+    this.lastTime = performance.now()
     this.T = 0
     this.herdU = 0.02
     this.waterF = 1
@@ -260,7 +260,7 @@ export class GrasslandScene {
     const renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.low ? 1.5 : 2))
     renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.shadowMap.type = THREE.PCFShadowMap
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.0
     renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -285,7 +285,7 @@ export class GrasslandScene {
     scene.add(this.hemi)
     const sun = new THREE.DirectionalLight(0xfff0d8, 3)
     sun.castShadow = true
-    sun.shadow.mapSize.set(this.low ? 1024 : 2048, this.low ? 1024 : 2048)
+    sun.shadow.mapSize.set(this.low ? 1024 : 1536, this.low ? 1024 : 1536)
     const sc = sun.shadow.camera
     sc.left = -70
     sc.right = 70
@@ -345,15 +345,16 @@ export class GrasslandScene {
       uniform vec3 top;uniform vec3 mid;uniform vec3 sunDir;uniform vec3 sunColor;uniform float sunI;uniform float night;
       varying vec3 vDir;
       void main(){
-        vec3 d=normalize(vDir);float h=d.y;
-        vec3 col=mix(mid,top,pow(clamp(h,0.0,1.0),0.5));
-        col=mix(col,mid*0.6,clamp(-h*3.0,0.0,1.0));
+        vec3 d=normalize(vDir);float h=clamp(d.y,0.0,1.0);
+        vec3 col=mix(mid,top,sqrt(h));
+        col=mix(col,mid*0.6,clamp(-d.y*3.0,0.0,1.0));
         float s=max(dot(d,sunDir),0.0);
-        col+=sunColor*(pow(s,6.0)*0.18+pow(s,64.0)*0.35)*sunI;
-        col+=sunColor*smoothstep(0.99935,0.9997,s)*4.0*sunI;
+        float s2=s*s;
+        float s8=s2*s2*s2*s2;
+        col+=sunColor*(s2*0.18+s8*0.35)*sunI;
+        col+=sunColor*step(0.9994,s)*3.0*sunI;
         float m=max(dot(d,-sunDir),0.0);
-        col+=vec3(0.85,0.9,1.0)*smoothstep(0.9993,0.9996,m)*1.5*night;
-        col+=vec3(0.4,0.5,0.8)*pow(m,60.0)*0.15*night;
+        col+=vec3(0.85,0.9,1.0)*step(0.9994,m)*1.2*night;
         gl_FragColor=vec4(col,1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -392,7 +393,7 @@ export class GrasslandScene {
   #buildTerrain() {
     const W = 800
     const D = 560
-    const g = new THREE.PlaneGeometry(W, D, this.low ? 200 : 320, this.low ? 140 : 224)
+    const g = new THREE.PlaneGeometry(W, D, this.low ? 160 : 240, this.low ? 112 : 168)
     g.rotateX(-Math.PI / 2)
     const pos = g.attributes.position
     const cnt = pos.count
@@ -528,7 +529,7 @@ export class GrasslandScene {
       new THREE.MeshLambertMaterial({ color: 0xffffff }),
       G
     )
-    grass.receiveShadow = true
+    grass.receiveShadow = false
     k = 0
     tries = 0
     while (k < G && tries < 40000) {
@@ -610,6 +611,13 @@ export class GrasslandScene {
         if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose?.()
       })
     }
+    if (this.herdGroup) {
+      this.scene.remove(this.herdGroup)
+      this.herdGroup.traverse((o) => {
+        if (o.isInstancedMesh) o.dispose?.()
+        if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose?.()
+      })
+    }
     const group = new THREE.Group()
     this.herdGroup = group
     this.herd = []
@@ -646,44 +654,52 @@ export class GrasslandScene {
       if (ok) pts.push([al, la])
     }
 
-    for (const [along, lat] of pts) {
-      const type = Math.random() < 0.28 ? 1 : 0
-      const g = new THREE.Group()
-      const body = new THREE.Mesh(type ? zbGeo : wbGeo, type ? this.zbMat : this.wbMat)
+    const data = pts.map(([along, lat]) => ({
+      type: Math.random() < 0.28 ? 1 : 0,
+      scale: (Math.random() < 0.12 ? 0.62 : 1) * (0.92 + Math.random() * 0.16),
+      along,
+      lat,
+      f1: 0.3 + Math.random() * 0.4,
+      p1: Math.random() * 6.28,
+      f2: 0.2 + Math.random() * 0.3,
+      p2: Math.random() * 6.28,
+      gait: 0.9 + Math.random() * 0.25,
+      ph: Math.random() * 6.28,
+      x: 0,
+      y: 0,
+      z: 0,
+      water: false
+    }))
+
+    // 实例化：150 头动物从 750 次绘制压到 4 次。逐帧只更新实例矩阵，步态不变。
+    this.bodyInst = []
+    this.legInst = []
+    for (let type = 0; type < 2; type += 1) {
+      const count = data.filter((a) => a.type === type).length
+      const body = new THREE.InstancedMesh(
+        type ? zbGeo : wbGeo,
+        type ? this.zbMat : this.wbMat,
+        Math.max(1, count)
+      )
+      body.count = count
       body.castShadow = true
-      g.add(body)
-      const legs = []
-      const hip = type ? 0.8 : 0.85
-      for (const [x, z] of [[0.5, 0.2], [0.5, -0.2], [-0.5, 0.2], [-0.5, -0.2]]) {
-        const l = new THREE.Mesh(this.legGeo, type ? this.zbLegMat : this.wbLegMat)
-        l.position.set(x, hip, z)
-        if (type) l.scale.y = 0.92
-        l.castShadow = true
-        g.add(l)
-        legs.push(l)
-      }
-      const calf = Math.random() < 0.12
-      const sc = (type ? 0.95 : 1) * (calf ? 0.62 : 1) * (0.92 + Math.random() * 0.16)
-      g.scale.setScalar(sc)
-      group.add(g)
-      this.herd.push({
-        g,
-        legs,
-        scale: sc,
-        along,
-        lat,
-        f1: 0.3 + Math.random() * 0.4,
-        p1: Math.random() * 6.28,
-        f2: 0.2 + Math.random() * 0.3,
-        p2: Math.random() * 6.28,
-        gait: 0.9 + Math.random() * 0.25,
-        ph: Math.random() * 6.28,
-        x: 0,
-        y: 0,
-        z: 0,
-        water: false
-      })
+      body.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+      const legs = new THREE.InstancedMesh(
+        this.legGeo,
+        type ? this.zbLegMat : this.wbLegMat,
+        Math.max(4, count * 4)
+      )
+      legs.count = count * 4
+      legs.castShadow = false
+      legs.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+      group.add(body, legs)
+      this.bodyInst[type] = body
+      this.legInst[type] = legs
     }
+    const idx = [0, 0]
+    for (const a of data) a.idx = idx[a.type]++
+
+    this.herd = data
     this.scene.add(group)
     this.herdCount = this.herd.length
   }
@@ -917,7 +933,7 @@ export class GrasslandScene {
   /** 切到 2D 地图时停掉渲染，别在后台白烧 GPU。 */
   setPaused(on) {
     this.paused = on
-    if (!on) this.clock.getDelta()
+    if (!on) this.lastTime = performance.now()
   }
 
   resize() {
@@ -931,7 +947,10 @@ export class GrasslandScene {
   /* ---------- 主循环 ---------- */
   #tick() {
     if (this.disposed) return
-    const dt = Math.min(this.clock.getDelta(), 0.05)
+    const now = performance.now()
+    const rawDt = Math.min((now - this.lastTime) / 1000, 0.5)
+    const dt = Math.min(rawDt, 0.05)
+    this.lastTime = now
     if (this.paused) return
     this.T += dt
     const T = this.T
@@ -952,6 +971,20 @@ export class GrasslandScene {
 
     const gaitRate = 2.7 * this.speed
     const amp = clamp(this.speed / 3, 0, 1) * 0.6
+    // 复用的矩阵对象：逐帧不要 new，否则 150 头动物每秒制造上千个临时对象
+    if (!this.mBody) {
+      this.mPos = new THREE.Vector3()
+      this.mScale = new THREE.Vector3()
+      this.mQuatY = new THREE.Quaternion()
+      this.mQuatZ = new THREE.Quaternion()
+      this.mBody = new THREE.Matrix4()
+      this.mLeg = new THREE.Matrix4()
+      this.mWorld = new THREE.Matrix4()
+      this.YAXIS = new THREE.Vector3(0, 1, 0)
+      this.ZAXIS = new THREE.Vector3(0, 0, 1)
+      this.LEG_X = [0.5, 0.5, -0.5, -0.5]
+      this.LEG_Z = [0.2, -0.2, 0.2, -0.2]
+    }
     for (const a of this.herd) {
       const u = this.herdU + (a.along + Math.sin(T * a.f1 + a.p1) * 1.2) / PATH_L
       pathAt(u, tmp2)
@@ -963,16 +996,33 @@ export class GrasslandScene {
       a.ph += dt * gaitRate * a.gait
       const s = Math.sin(a.ph)
       const bob = Math.abs(s) * 0.05 * clamp(this.speed / 3, 0, 1)
-      a.g.position.set(x, gy + bob * a.scale, z)
-      a.g.rotation.y = Math.atan2(-tmp2.tz, tmp2.tx) + Math.sin(T * a.f1 * 2 + a.p2) * 0.05
-      a.legs[0].rotation.z = s * amp
-      a.legs[3].rotation.z = s * amp
-      a.legs[1].rotation.z = -s * amp
-      a.legs[2].rotation.z = -s * amp
+      const ry = Math.atan2(-tmp2.tz, tmp2.tx) + Math.sin(T * a.f1 * 2 + a.p2) * 0.05
+      const sc = a.scale * (a.type ? 0.95 : 1)
+
+      this.mPos.set(x, gy + bob * a.scale, z)
+      this.mScale.setScalar(sc)
+      this.mQuatY.setFromAxisAngle(this.YAXIS, ry)
+      this.mBody.compose(this.mPos, this.mQuatY, this.mScale)
+      this.bodyInst[a.type].setMatrixAt(a.idx, this.mBody)
+
+      const hip = a.type ? 0.8 : 0.85
+      const swing = [s * amp, -s * amp, -s * amp, s * amp]
+      for (let j = 0; j < 4; j += 1) {
+        this.mPos.set(this.LEG_X[j], hip, this.LEG_Z[j])
+        this.mScale.set(1, a.type ? 0.92 : 1, 1)
+        this.mQuatZ.setFromAxisAngle(this.ZAXIS, swing[j])
+        this.mLeg.compose(this.mPos, this.mQuatZ, this.mScale)
+        this.mWorld.multiplyMatrices(this.mBody, this.mLeg)
+        this.legInst[a.type].setMatrixAt(a.idx * 4 + j, this.mWorld)
+      }
       a.x = x
       a.y = gy
       a.z = z
       a.water = h < WATER + 0.15
+    }
+    for (let t = 0; t < 2; t += 1) {
+      this.bodyInst[t].instanceMatrix.needsUpdate = true
+      this.legInst[t].instanceMatrix.needsUpdate = true
     }
     this.#spawnParticles(dt, this.speed)
     this.#updateParticles(dt)
@@ -1057,7 +1107,7 @@ export class GrasslandScene {
     this.renderer.render(this.scene, this.camera)
 
     /* 状态回报 */
-    this.fpsAcc += dt
+    this.fpsAcc += rawDt
     this.fpsN += 1
     this.infoAcc += dt
     if (this.infoAcc > 0.4) {
