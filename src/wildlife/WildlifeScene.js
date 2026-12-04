@@ -9,6 +9,7 @@ import { MIGRATIONS, SPECIALS } from './features.js'
 import { bubbleField, clearCreatureCaches, critter, portraitAnimal } from './creatures.js'
 import { createFlock } from './flocks.js'
 import { buildAtlasSnake } from './snakeBuilder.js'
+import { buildPrehistoricScenery } from './prehistoricScenery.js'
 
 function visiblePath(path) {
   const lats = path.map((item) => item[0])
@@ -177,7 +178,7 @@ export class WildlifeScene {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.scene = new THREE.Scene()
     this.scene.fog = new THREE.Fog(0x07140f, 12, 28)
-    this.camera = new THREE.PerspectiveCamera(48, 1, 0.05, 80)
+    this.camera = new THREE.PerspectiveCamera(48, 1, 0.05, 260)
     this.controls = new OrbitControls(this.camera, this.canvas)
     this.controls.enableDamping = true
     this.controls.minDistance = 1.4
@@ -233,7 +234,7 @@ export class WildlifeScene {
     if (this.snakeGroup) this.snakeGroup.visible = false
     if (this.portraitGroup) this.portraitGroup.visible = false
     this.#showFlock(false)
-    this.scene.fog.color.set('#07140f')
+    this.#resetViewMood('#07140f')
     this.renderer.setClearColor(0x07140f, 1)
     this.selectedId = null
     this.onSelect?.(null)
@@ -253,7 +254,7 @@ export class WildlifeScene {
     this.#showFlock(true)
     for (const [key, item] of this.habitatGroups) item.visible = key === id
     const habitat = HABITATS.find((item) => item.id === id)
-    this.scene.fog.color.set(habitat.fog)
+    this.#resetViewMood(habitat.fog)
     this.renderer.setClearColor(habitat.fog, 1)
     this.selectedId = null
     this.onSelect?.({ type: 'habitat', ...habitat })
@@ -279,7 +280,7 @@ export class WildlifeScene {
     this.#showFlock(false)
     this.portraitGroup.visible = true
     this.#setPortraitModel(meta)
-    this.scene.fog.color.set('#1c2622')
+    this.#resetViewMood('#1c2622')
     this.renderer.setClearColor(0x1c2622, 1)
     this.ambient.intensity = 0.62
     this.selectedId = meta.id
@@ -396,7 +397,7 @@ export class WildlifeScene {
     if (this.snakeGroup) this.snakeGroup.visible = false
     if (this.portraitGroup) this.portraitGroup.visible = false
     this.#showFlock(false)
-    this.scene.fog.color.set('#07140f')
+    this.#resetViewMood('#07140f')
     this.renderer.setClearColor(0x07140f, 1)
     this.selectedId = null
     this.onSelect?.({ type: 'migration', ...MIGRATIONS[0] })
@@ -417,6 +418,16 @@ export class WildlifeScene {
     for (const [key, item] of this.specialGroups) item.visible = key === id
     const spec = SPECIALS[id]
     this.scene.fog.color.set(spec.fog)
+    this.scene.fog.near = spec.fogRange?.[0] ?? 12
+    this.scene.fog.far = spec.fogRange?.[1] ?? 28
+    this.controls.maxDistance = spec.maxDistance || 12
+    if (spec.ambient != null) {
+      // 史前地貌层次多，靠环境光把远山、树林和动物从暗部里拉出来
+      this.ambient.intensity = spec.ambient
+      this.sun.intensity = spec.sun ?? 1.6
+    } else {
+      this.setHour(this.hour)
+    }
     this.renderer.setClearColor(spec.fog, 1)
     this.onSelect?.({
       type: 'zone',
@@ -425,7 +436,12 @@ export class WildlifeScene {
       summary: spec.summary,
       subs: spec.creatures.map((item) => item.name)
     })
-    this.#fly(new THREE.Vector3(0, 4.6, 14), new THREE.Vector3(0, 1.4, 0), false)
+    const cam = spec.camera
+    this.#fly(
+      new THREE.Vector3(...(cam?.pos || [0, 4.6, 14])),
+      new THREE.Vector3(...(cam?.target || [0, 1.4, 0])),
+      false
+    )
   }
 
   showSnakes() {
@@ -460,9 +476,18 @@ export class WildlifeScene {
     this.setHour(this.hour)
   }
 
+  /** 普通场景统一用近雾、近机位；史前世界在 showSpecial 里单独放宽。 */
+  #resetViewMood(color) {
+    this.scene.fog.color.set(color)
+    this.scene.fog.near = 12
+    this.scene.fog.far = 28
+    if (this.controls) this.controls.maxDistance = 12
+    this.setHour(this.hour)
+  }
+
   #paintSnakeScene(thermal) {
     const color = thermal ? '#3a140c' : '#142016'
-    this.scene.fog.color.set(color)
+    this.#resetViewMood(color)
     this.renderer.setClearColor(color, 1)
     this.ambient.intensity = thermal ? 0.22 : 0.5
   }
@@ -603,18 +628,27 @@ export class WildlifeScene {
     for (const [id, spec] of Object.entries(SPECIALS)) {
       const group = new THREE.Group()
       group.visible = false
-      const ground = new THREE.Mesh(
-        new THREE.CircleGeometry(10, 32),
-        new THREE.MeshStandardMaterial({ color: spec.fog, roughness: 1 })
-      )
-      ground.rotation.x = -Math.PI / 2
-      group.add(ground)
+      if (id === 'prehistoric') {
+        // 史前世界换成真正的地貌布景：远山、火山、河流、针叶林、树蕨和岩石
+        const scenery = buildPrehistoricScenery()
+        group.add(scenery)
+        group.userData.animate = scenery.userData.animate
+      } else {
+        const ground = new THREE.Mesh(
+          new THREE.CircleGeometry(10, 32),
+          new THREE.MeshStandardMaterial({ color: spec.fog, roughness: 1 })
+        )
+        ground.rotation.x = -Math.PI / 2
+        group.add(ground)
+      }
       spec.creatures.forEach((creature, index) => {
         // 每个物种带自己的 height：史前巨兽明显大于始祖鸟，昆虫保持可辨认的放大尺度。
         const height = creature.height || 2.0
         const mesh = critter(creature.shape, creature.color, creature.id, height)
         const angle = (index / spec.creatures.length) * Math.PI * 1.6 - 0.4
-        mesh.position.set(Math.cos(angle) * 5.0, 0.15, Math.sin(angle) * 5.0)
+        const [px, pz] = creature.at || [Math.cos(angle) * 5.0, Math.sin(angle) * 5.0]
+        mesh.position.set(px, creature.y ?? 0.15, pz)
+        mesh.rotation.y = creature.rot ?? 0
         const hit = new THREE.Mesh(
           new THREE.SphereGeometry(Math.max(0.5, height * 0.35), 8, 8),
           new THREE.MeshBasicMaterial({ visible: false })
@@ -635,6 +669,7 @@ export class WildlifeScene {
           section: id,
           anchor: mesh,
           base: mesh.position.clone(),
+          baseRot: mesh.rotation.y,
           hit,
           meta: { ...creature, section: id, sectionName: spec.name }
         })
@@ -734,6 +769,15 @@ export class WildlifeScene {
       const home = body.kind === 'animal' ? body.habitatId === this.view : body.section === this.view
       if (!home) continue
       body.anchor.userData.animate?.(t, body.base.x)
+      if (body.kind === 'special') {
+        // 史前展台是「情景复原」而不是漫游：保持设计好的站位和朝向，
+        // 只留呼吸起伏，避免巨齿鲨爬上岸、暴龙原地打转。
+        body.anchor.position.copy(body.base)
+        body.anchor.position.y = body.base.y + Math.sin(t * 0.9 + body.base.x) * 0.01
+        body.anchor.rotation.y = body.baseRot ?? body.anchor.rotation.y
+        body.hit.position.copy(body.anchor.position)
+        continue
+      }
       const swim = body.anchor.userData.motion === 'swim'
       const radius = swim ? 0.85 : 0.28
       const a = t * (swim ? 0.35 : 0.55) + body.base.x
@@ -742,6 +786,9 @@ export class WildlifeScene {
       body.anchor.position.y = body.base.y + Math.sin(t * 0.9 + body.base.x) * (swim ? 0.07 : 0.012)
       body.anchor.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a))
       body.hit.position.copy(body.anchor.position)
+    }
+    if (this.view === 'prehistoric') {
+      this.specialGroups.get('prehistoric')?.userData.animate?.(t, dt)
     }
     if (this.view === 'snakes') this.snakeModel?.userData.animate?.(t)
     if (this.view === 'portrait') {

@@ -104,14 +104,19 @@ export const SPECIALS = {
   prehistoric: {
     name: '史前',
     summary: '不同地质时代不能当成同一片草原。这里只作并置示意，并标明时代。',
-    fog: '#2a2218',
+        fog: '#5a4030',
+        fogRange: [24, 120],
+        maxDistance: 42,
+        ambient: 1.05,
+        sun: 1.95,
+        camera: { pos: [0, 6.8, 19], target: [0, 2.6, -1.6] },
     creatures: [
-      { id: 'trex', name: '暴龙', shape: 'tall', color: '#8a5a3a', height: 3.4, size: '体长约 12 m', text: '白垩纪晚期的大型兽脚类，不是和猛犸象同时代。' },
-      { id: 'mammoth', name: '真猛犸象', shape: 'quad', color: '#6a5344', height: 2.9, size: '肩高约 3.5 m', text: '更新世冰河时期的长鼻类。' },
-      { id: 'saber', name: '剑齿虎', shape: 'quad', color: '#c4a06a', height: 2.0, size: '体长约 2.7 m', text: '更新世的猫科动物，以长犬齿著称。' },
-      { id: 'meg', name: '巨齿鲨', shape: 'shark', color: '#7a8794', height: 2.6, size: '体长约 18 m', text: '中新世到上新世的巨型鲨鱼，早已灭绝。' },
-      { id: 'archaeopteryx', name: '始祖鸟', shape: 'bird', color: '#8a7a5a', height: 1.5, size: '体长约 0.5 m', text: '侏罗纪晚期，长着羽毛却还有牙齿和长尾。化石出自德国索伦霍芬石灰岩。' },
-      { id: 'sinosauropteryx', name: '中华龙鸟', shape: 'quad', color: '#b08a5a', height: 1.7, size: '体长约 1 m', text: '白垩纪早期的小型兽脚类，化石出自辽宁西部，是第一批确认带羽毛的恐龙之一。' }
+      { id: 'trex', name: '暴龙', shape: 'tall', color: '#8a5a3a', height: 3.4, size: '体长约 12 m', text: '白垩纪晚期的大型兽脚类，不是和猛犸象同时代。', at: [-2.4, 0.8], rot: 1.15 },
+      { id: 'mammoth', name: '真猛犸象', shape: 'quad', color: '#6a5344', height: 2.9, size: '肩高约 3.5 m', text: '更新世冰河时期的长鼻类。', at: [4.4, -1.4], rot: -1.0 },
+      { id: 'saber', name: '剑齿虎', shape: 'quad', color: '#c4a06a', height: 2.0, size: '体长约 2.7 m', text: '更新世的猫科动物，以长犬齿著称。', at: [-3.6, 4.6], rot: 1.0 },
+      { id: 'meg', name: '巨齿鲨', shape: 'shark', color: '#7a8794', height: 2.6, size: '体长约 18 m', text: '中新世到上新世的巨型鲨鱼，早已灭绝。', at: [-9.4, -5.3], y: -0.5, rot: 1.5 },
+      { id: 'archaeopteryx', name: '始祖鸟', shape: 'bird', color: '#8a7a5a', height: 1.5, size: '体长约 0.5 m', text: '侏罗纪晚期，长着羽毛却还有牙齿和长尾。化石出自德国索伦霍芬石灰岩。', at: [5.6, -3.2], y: 1.5, rot: -0.6 },
+      { id: 'sinosauropteryx', name: '中华龙鸟', shape: 'quad', color: '#b08a5a', height: 1.7, size: '体长约 1 m', text: '白垩纪早期的小型兽脚类，化石出自辽宁西部，是第一批确认带羽毛的恐龙之一。', at: [-1.2, -5.0], rot: 0.45 }
     ]
   },
   insect: {

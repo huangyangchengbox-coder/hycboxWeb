@@ -656,12 +656,15 @@ export class ZooScene {
     const size = box.getSize(new THREE.Vector3())
     const center = box.getCenter(new THREE.Vector3())
     const aspect = this.camera.aspect || 1
-    const distV = Math.max(1.2, size.y) / 0.42 / 0.828
-    const distH = Math.max(1.2, Math.max(size.x, size.z)) / 0.58 / (0.828 * aspect)
-    // 再留 12% 余量：直立姿态（熊猫/企鹅）容易顶到画面上沿
-    const dist = Math.max(distV, distH, 3.2) * 1.12
+    const distV = Math.max(1.2, size.y) / 0.5 / 0.828
+    const distH = Math.max(1.2, Math.max(size.x, size.z)) / 0.68 / (0.828 * aspect)
+    // 再留一点余量：右侧还有档案面板，主体偏左时才不会被压住
+    const dist = Math.max(distV, distH, 3.2) * 1.14
+    // 机位以「侧面」为主：模型统一朝 +z，正对镜头时四足动物会被压缩成一个方箱，
+    // 只有侧 3/4 才看得出体长、颈长和四肢比例（犀牛、河马、马科尤其明显）。
+    // 偏角接近 75°，剩下的 15° 用来保留立体感——纯侧视会像一张剪影贴图。
     this.#fly(
-      center.clone().add(new THREE.Vector3(dist * 0.3, dist * 0.26, dist * 0.9)),
+      center.clone().add(new THREE.Vector3(dist * 0.93, dist * 0.29, dist * 0.24)),
       center.clone().add(new THREE.Vector3(0, -size.y * 0.04, 0)),
       instant
     )

@@ -1243,60 +1243,90 @@ function makeTheropod(o = {}) {
   const g = new THREE.Group()
   root.add(g)
 
-  const torso = createBox(1.7, 1.7, 3.4, body, 0, 2.1, 0)
-  torso.rotation.x = -0.1
-  torso.add(createBox(1.45, 0.45, 2.9, belly, 0, -0.62, 0))
+  const torso = new THREE.Group()
+  torso.position.y = 2.2
+  torso.rotation.x = -0.05
   g.add(torso)
+  // 前胸深、腰腹收、后臀稳，避免一根长条
+  torso.add(createBox(1.65, 1.75, 3.5, body))
+  torso.add(createBox(1.85, 1.9, 1.35, body, 0, 0.05, 1.15))
+  torso.add(createBox(1.55, 1.6, 1.2, body, 0, 0.0, -1.35))
+  torso.add(createBox(1.3, 0.4, 3.0, belly, 0, -0.65, 0.05))
 
-  // 带羽毛恐龙的背棘
+  // 背脊 / 羽毛恐龙的背棘
   if (o.feathered) {
+    for (let i = 0; i < 6; i += 1) {
+      const f = createBox(0.4, 0.55, 0.18, feather, 0, 0.98, 1.1 - i * 0.42)
+      f.rotation.x = -0.3
+      torso.add(f)
+    }
+  } else {
     for (let i = 0; i < 5; i += 1) {
-      const f = createBox(0.46, 0.5, 0.2, feather, 0, 2.92, 1.1 - i * 0.55)
-      f.rotation.x = -0.35
-      g.add(f)
+      torso.add(createBox(0.18, 0.22, 0.18, dark, 0, 0.92, 0.9 - i * 0.45))
     }
   }
 
+  const neck = createBox(1.05, 1.15, 1.25, body, 0, 0.55, 1.9)
+  neck.rotation.x = -0.35
+  torso.add(neck)
+
   const head = new THREE.Group()
-  head.position.set(0, 2.9, 1.9)
-  head.add(createBox(1.35, 1.25, 1.9, body, 0, 0, 0.6))
-  head.add(createBox(1.15, 0.42, 1.75, belly, 0, -0.72, 0.7))
-  for (let i = 0; i < 5; i += 1) {
-    const x = -0.45 + i * 0.225
-    head.add(createBox(0.12, 0.26, 0.12, M.white, x, -0.45, 1.45))
-    head.add(createBox(0.1, 0.2, 0.1, M.white, x, -0.86, 1.4))
+  head.position.set(0, 0.98, 2.35)
+  torso.add(head)
+  head.add(createBox(1.5, 1.3, 1.95, body, 0, 0, 0.55))
+  head.add(createBox(1.3, 0.75, 1.85, body, 0, 0.08, 1.3))
+  head.add(createBox(1.2, 0.45, 1.7, belly, 0, -0.62, 0.75))
+  head.add(createBox(1.05, 0.35, 1.5, dark, 0, -0.95, 0.65))
+  // 上下颌牙齿
+  for (let i = 0; i < 8; i += 1) {
+    const x = -0.5 + i * 0.143
+    head.add(createBox(0.11, 0.28, 0.11, M.white, x, -0.4, 1.95))
+    head.add(createBox(0.1, 0.24, 0.1, M.white, x, -0.78, 1.78))
   }
-  ;[0.55, -0.55].forEach((x) => {
-    head.add(createBox(0.2, 0.18, 0.12, M.eyeGold, x, 0.25, 1.2))
-    head.add(createBox(0.1, 0.14, 0.12, M.black, x, 0.25, 1.28))
+  ;[0.52, -0.52].forEach((x) => {
+    head.add(createBox(0.32, 0.3, 0.1, dark, x, 0.38, 1.12))
+    head.add(createBox(0.24, 0.2, 0.1, M.eyeGold, x, 0.38, 1.18))
+    head.add(createBox(0.12, 0.16, 0.1, M.black, x, 0.38, 1.24))
+    head.add(createBox(0.36, 0.12, 0.2, dark, x, 0.58, 1.12))
+    head.add(createBox(0.14, 0.1, 0.12, dark, x * 0.55, 0.2, 2.2))
   })
-  if (o.crest) head.add(createBox(0.4, 0.5, 0.6, feather, 0, 0.88, 0.2))
-  g.add(head)
+  if (o.crest) head.add(createBox(0.4, 0.55, 0.65, feather, 0, 0.9, 0.15))
 
   // 标志性的小前肢
-  ;[0.85, -0.85].forEach((x) => {
-    const arm = createBox(0.26, 0.85, 0.26, body, x, 2.0, 1.25)
-    arm.rotation.x = -0.7
-    arm.add(createBox(0.22, 0.2, 0.42, dark, 0, -0.4, 0.2))
-    g.add(arm)
+  ;[0.92, -0.92].forEach((x) => {
+    const arm = new THREE.Group()
+    arm.position.set(x, 0.05, 1.35)
+    const upper = createBox(0.26, 0.72, 0.26, body, 0, -0.3, 0.1)
+    upper.rotation.x = -0.7
+    arm.add(upper)
+    const claw = createBox(0.18, 0.18, 0.4, dark, 0, -0.62, 0.36)
+    arm.add(claw)
+    torso.add(arm)
   })
 
-  ;[0.62, -0.62].forEach((x) => {
-    g.add(createBox(0.72, 1.35, 0.95, body, x, 1.15, -0.5))
-    g.add(createBox(0.48, 1.2, 0.55, body, x, 0.35, -0.25))
-    g.add(createBox(0.6, 0.28, 1.0, dark, x, -0.1, 0.15))
+  const legs = []
+  ;[0.72, -0.72].forEach((x) => {
+    const leg = new THREE.Group()
+    leg.position.set(x, 1.6, -0.45)
+    leg.add(createBox(0.9, 1.4, 1.1, body, 0, -0.45, 0))
+    leg.add(createBox(0.52, 1.2, 0.6, body, 0, -1.35, 0.05))
+    leg.add(createBox(0.76, 0.3, 1.3, dark, 0, -1.95, 0.28))
+    leg.add(createBox(0.2, 0.16, 0.3, M.white, 0.22, -1.98, 0.85))
+    leg.add(createBox(0.2, 0.16, 0.3, M.white, -0.22, -1.98, 0.85))
+    g.add(leg)
+    legs.push(leg)
   })
 
   const tail = new THREE.Group()
-  tail.position.set(0, 2.1, -1.7)
-  g.add(tail)
+  tail.position.set(0, 0.05, -1.75)
+  torso.add(tail)
   const segs = []
   let parent = tail
-  for (let i = 0; i < 6; i += 1) {
+  for (let i = 0; i < 7; i += 1) {
     const seg = new THREE.Group()
-    seg.position.set(0, 0, i === 0 ? 0 : -0.65)
-    const s = 0.75 - i * 0.09
-    seg.add(createBox(s, s, 0.75, o.feathered && i % 2 ? feather : body, 0, 0, -0.35))
+    seg.position.set(0, i === 0 ? 0 : -0.02, i === 0 ? 0 : -0.6)
+    const s = 0.78 - i * 0.085
+    seg.add(createBox(s, s, 0.68, o.feathered && i % 2 ? feather : body, 0, 0, -0.32))
     parent.add(seg)
     segs.push(seg)
     parent = seg
@@ -1308,13 +1338,15 @@ function makeTheropod(o = {}) {
     root,
     update(t) {
       const k = t * 2.2
-      tail.rotation.y = Math.sin(k) * 0.22
+      tail.rotation.y = Math.sin(k) * 0.2
       segs.forEach((seg, i) => { seg.rotation.y = Math.sin(k - i * 0.45) * 0.1 })
       head.rotation.y = Math.sin(t * 0.9) * 0.08
+      legs.forEach((leg, i) => { leg.rotation.x = Math.sin(t * 1.6 + i * Math.PI) * 0.08 })
       if (acting) {
         timer += 1 / 60
         g.position.y = Math.abs(Math.sin(timer * 9)) * 0.35
-        if (timer > 1.1) { acting = false; g.position.y = 0 }
+        head.rotation.x = -0.22
+        if (timer > 1.1) { acting = false; g.position.y = 0; head.rotation.x = 0 }
       }
     },
     trigger() { acting = true; timer = 0 }
@@ -1416,6 +1448,1232 @@ function makeInsect(o = {}) {
   }
 }
 
+/* ================================================================== *
+ * 大体型哺乳类专用骨架
+ * ------------------------------------------------------------------ *
+ * 通用四足能换颜色，但换不出「河马的桶身短腿」「犀牛的装甲双角」
+ * 「猩猩的长臂无尾」「海豹的鳍脚」。下面这些物种单独建骨架，
+ * 保证在园区小尺寸下也能靠轮廓认出来。
+ * ================================================================== */
+
+/** 成对眼睛：眼窝 + 眼白 + 瞳孔 + 高光。 */
+function addEyes(head, { x = 0.4, y = 0.3, z = 0.85, s = 1, socket = true } = {}) {
+  ;[x, -x].forEach((ex) => {
+    if (socket) head.add(createBox(0.34 * s, 0.32 * s, 0.08, M.black, ex, y, z))
+    head.add(createBox(0.24 * s, 0.24 * s, 0.1, M.eyeWhite, ex, y, z + 0.04))
+    head.add(createBox(0.13 * s, 0.15 * s, 0.1, M.black, ex, y, z + 0.1))
+    head.add(createBox(0.05 * s, 0.05 * s, 0.06, M.eyeWhite, ex - ex * 0.2, y + 0.06 * s, z + 0.12))
+  })
+}
+
+/** 河马：桶状躯干 + 极短四肢 + 头顶眼睛 + 能张开的宽嘴。 */
+function makeHippo(o = {}) {
+  const skin = mat(o.color || '#7a6a5a')
+  const belly = mat(o.belly || '#9c8c7a')
+  const dark = mat(o.dark || '#3a2e26')
+  // 吻部略浅一档：全是同一种棕色时，头和身子会糊成一整块砖
+  const muzzleSkin = mat(o.muzzle || '#a89179')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const body = new THREE.Group()
+  body.position.y = 2.0
+  g.add(body)
+  // 躯干要明显比头宽：头身同宽时整只就成了一块砖
+  body.add(createBox(2.6, 1.62, 4.2, skin))
+  body.add(createBox(2.3, 0.42, 3.8, belly, 0, -0.74, 0.1))
+  ;[-1.4, -0.55, 0.3, 1.05].forEach((z) => {
+    body.add(createBox(2.64, 0.1, 0.16, dark, 0, 0.5, z))
+  })
+
+  const head = new THREE.Group()
+  head.position.set(0, -0.05, 2.15)
+  body.add(head)
+  // 头要明显小于躯干：河马的头只占体长约三成，头一大整只就成了一块砖
+  head.add(createBox(1.86, 1.18, 0.6, mat(o.neck || '#87735e'), 0, 0.2, -0.3))
+  // 河马的头是「前低后高」：颅顶有一道隆起的眉弓，吻部再压低
+  head.add(createBox(1.5, 1.05, 0.95, skin, 0, 0, 0.42))
+  head.add(createBox(1.44, 0.26, 0.5, skin, 0, 0.56, 0.5))
+  const muzzle = new THREE.Group()
+  muzzle.position.set(0, -0.4, 0.9)
+  head.add(muzzle)
+  muzzle.add(createBox(1.62, 0.76, 1.0, muzzleSkin, 0, 0, 0.32))
+  muzzle.add(createBox(1.46, 0.24, 0.9, belly, 0, -0.34, 0.35))
+  // 张开的宽嘴：深色口腔 + 下唇，比一条黑线更像河马
+  muzzle.add(createBox(1.48, 0.4, 0.24, dark, 0, -0.14, 0.76))
+  muzzle.add(createBox(1.54, 0.2, 0.26, belly, 0, -0.42, 0.74))
+  ;[0.46, -0.46].forEach((x) => {
+    muzzle.add(createBox(0.24, 0.18, 0.2, dark, x, 0.32, 0.5))
+    muzzle.add(createBox(0.14, 0.4, 0.14, M.white, x, -0.38, 0.7))
+  })
+  // 眼睛长在头顶两侧，是河马最直观的特征：凸起的眼包 + 顶面朝上的瞳
+  ;[0.5, -0.5].forEach((x) => {
+    head.add(createBox(0.34, 0.22, 0.34, skin, x, 0.66, 0.56))
+    head.add(createBox(0.2, 0.1, 0.18, M.black, x, 0.76, 0.58))
+    head.add(createBox(0.07, 0.05, 0.06, M.eyeWhite, x - x * 0.2, 0.79, 0.61))
+  })
+  ;[0.66, -0.66].forEach((x) => {
+    head.add(createBox(0.24, 0.26, 0.2, skin, x, 0.58, -0.02))
+  })
+
+  const legs = []
+  ;[[0.98, 1.42], [-0.98, 1.42], [0.98, -1.42], [-0.98, -1.42]].forEach(([x, z]) => {
+    const leg = new THREE.Group()
+    leg.position.set(x, 1.15, z)
+    // 腿用毛色而不是深色：深色腿会和身下的阴影糊在一起，看起来像没有腿
+    leg.add(createBox(0.86, 1.3, 0.92, skin, 0, -0.55, 0))
+    leg.add(createBox(0.94, 0.22, 1.02, dark, 0, -1.2, 0.08))
+    g.add(leg)
+    legs.push(leg)
+  })
+
+  const tail = new THREE.Group()
+  tail.position.set(0, 0.5, -2.3)
+  tail.add(createBox(0.18, 0.45, 0.18, skin, 0, -0.1, -0.15))
+  tail.add(createBox(0.22, 0.26, 0.55, dark, 0, -0.34, -0.45))
+  body.add(tail)
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    update(t) {
+      head.rotation.y = Math.sin(t * 0.6) * 0.12
+      legs.forEach((leg, i) => { leg.rotation.x = Math.sin(t * 1.4 + i * 1.6) * 0.12 })
+      tail.rotation.y = Math.sin(t * 2.2) * 0.3
+      if (acting) {
+        timer += 1 / 60
+        muzzle.rotation.x = Math.min(0.45, timer * 3)
+        if (timer > 1.2) { acting = false; muzzle.rotation.x = 0 }
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
+/** 犀牛：厚甲桶身 + 短腿 + 前长后短的双角 + 尖耳。 */
+function makeRhino(o = {}) {
+  const skin = mat(o.color || '#6a625c')
+  const dark = mat(o.dark || '#3a3632')
+  const horn = mat(o.hornColor || '#d8d0b8')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const body = new THREE.Group()
+  body.position.y = 1.9
+  g.add(body)
+  // 犀牛是「长桶」而不是「高箱」：加长、压低，四肢才露得出来
+  body.add(createBox(2.5, 1.75, 3.9, skin))
+  body.add(createBox(2.15, 0.45, 3.5, dark, 0, -0.78, 0.05))
+  // 肩峰：两层递收的方块，比一整块「背上的箱子」自然
+  body.add(createBox(2.15, 0.34, 1.45, skin, 0, 0.86, 0.62))
+  body.add(createBox(1.85, 0.26, 1.0, skin, 0, 1.02, 0.6))
+  // 背甲分片
+  ;[-1.35, -0.25, 0.85].forEach((z, i) => {
+    body.add(createBox(2.54, 0.16, 0.2, dark, 0, 0.74 - i * 0.1, z))
+  })
+
+  // 头颈：整颗头向前下方垂，才不是「身体延长了一截」。
+  // 头一压低，背线就成了最高点，犀牛的轮廓才立得住。
+  const head = new THREE.Group()
+  head.position.set(0, 0.02, 2.05)
+  head.rotation.x = 0.26
+  body.add(head)
+  head.add(createBox(1.15, 0.92, 1.2, skin, 0, 0, 0.1))
+  head.add(createBox(1.3, 1.05, 0.7, skin, 0, 0.04, -0.55))
+  head.add(createBox(0.92, 0.66, 1.0, skin, 0, -0.28, 1.0))
+  head.add(createBox(0.84, 0.24, 0.9, dark, 0, -0.54, 1.02))
+  // 双角：前角长而向前，后角短。
+  // 角要「上细下粗」才像角，一根等宽方柱从正面看就是一块白板。
+  const hornFront = new THREE.Group()
+  hornFront.position.set(0, 0.28, 1.15)
+  hornFront.rotation.x = -0.24
+  head.add(hornFront)
+  ;[[0.4, 0.42, 0], [0.28, 0.34, 0.36], [0.15, 0.24, 0.62]].forEach(([w, h, y]) => {
+    hornFront.add(createBox(w, h, w * 0.92, horn, 0, y, 0))
+  })
+  const hornBack = new THREE.Group()
+  hornBack.position.set(0, 0.3, 0.28)
+  head.add(hornBack)
+  ;[[0.3, 0.28, 0], [0.18, 0.2, 0.24]].forEach(([w, h, y]) => {
+    hornBack.add(createBox(w, h, w, horn, 0, y, 0))
+  })
+  // 眼睛加浅色眼圈，深色皮肤上才看得见
+  ;[0.5, -0.5].forEach((x) => {
+    head.add(createBox(0.3, 0.32, 0.24, skin, x, 0.28, 0.52))
+    head.add(createBox(0.22, 0.22, 0.1, M.eyeWhite, x, 0.26, 0.66))
+    head.add(createBox(0.13, 0.15, 0.1, M.black, x, 0.26, 0.71))
+  })
+  ;[0.62, -0.62].forEach((x) => {
+    const ear = createBox(0.3, 0.44, 0.22, skin, x, 0.66, -0.5)
+    ear.rotation.z = x > 0 ? -0.2 : 0.2
+    head.add(ear)
+  })
+
+  const legs = []
+  ;[[0.9, 1.45], [-0.9, 1.45], [0.9, -1.45], [-0.9, -1.45]].forEach(([x, z]) => {
+    const leg = new THREE.Group()
+    leg.position.set(x, 1.05, z)
+    leg.add(createBox(0.82, 1.15, 0.86, skin, 0, -0.48, 0))
+    leg.add(createBox(0.9, 0.26, 1.0, dark, 0, -1.04, 0.06))
+    g.add(leg)
+    legs.push(leg)
+  })
+
+  const tail = new THREE.Group()
+  tail.position.set(0, 0.4, -2.0)
+  tail.add(createBox(0.16, 0.5, 0.16, skin, 0, -0.12, -0.15))
+  tail.add(createBox(0.2, 0.2, 0.4, dark, 0, -0.4, -0.4))
+  body.add(tail)
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    update(t) {
+      head.rotation.y = Math.sin(t * 0.5) * 0.1
+      legs.forEach((leg, i) => { leg.rotation.x = Math.sin(t * 1.3 + i * 1.7) * 0.1 })
+      tail.rotation.y = Math.sin(t * 2.4) * 0.28
+      if (acting) {
+        timer += 1 / 60
+        head.rotation.x = Math.sin(timer * 10) * 0.12
+        if (timer > 1) { acting = false; head.rotation.x = 0 }
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
+/** 猿类：粗壮躯干 + 比腿更长的前臂 + 无尾 + 突出的眉弓。 */
+function makeApe(o = {}) {
+  const fur = mat(o.color || '#2a2a2a')
+  const face = mat(o.face || '#3a3230')
+  const belly = mat(o.belly || '#4a4a4a')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const torso = new THREE.Group()
+  torso.position.set(0, 2.15, 0)
+  torso.rotation.x = 0.12
+  g.add(torso)
+  torso.add(createBox(2.3, 2.5, 1.9, fur))
+  torso.add(createBox(1.9, 1.0, 1.5, belly, 0, -0.7, 0.3))
+  torso.add(createBox(2.4, 1.1, 1.4, fur, 0, 1.0, 0.15))
+  if (o.saddle) {
+    // 银背：成年雄性大猩猩背部的浅色鞍状毛
+    torso.add(createBox(2.34, 0.9, 1.7, mat(o.saddle), 0, 0.65, -0.15))
+  }
+
+  const head = new THREE.Group()
+  head.position.set(0, 1.55, 0.75)
+  torso.add(head)
+  head.add(createBox(1.35, 1.3, 1.2, fur, 0, 0, 0))
+  head.add(createBox(1.05, 0.85, 0.3, face, 0, -0.08, 0.6))
+  head.add(createBox(1.15, 0.22, 0.24, fur, 0, 0.42, 0.62))
+  head.add(createBox(0.7, 0.34, 0.2, face, 0, -0.45, 0.68))
+  ;[0.3, -0.3].forEach((x) => {
+    head.add(createBox(0.12, 0.1, 0.08, M.black, x, -0.38, 0.8))
+  })
+  addEyes(head, { x: 0.3, y: 0.12, z: 0.66, s: 0.85, socket: false })
+  ;[0.72, -0.72].forEach((x) => {
+    head.add(createBox(0.24, 0.34, 0.18, fur, x, 0.18, -0.05))
+    head.add(createBox(0.12, 0.2, 0.06, face, x, 0.18, 0.05))
+  })
+
+  const arms = []
+  ;[1.15, -1.15].forEach((x) => {
+    const arm = new THREE.Group()
+    arm.position.set(x, 0.95, 0.15)
+    arm.add(createBox(0.62, 1.55, 0.62, fur, 0, -0.6, 0))
+    arm.add(createBox(0.54, 1.45, 0.54, fur, 0, -1.9, 0.05))
+    arm.add(createBox(0.66, 0.32, 0.8, face, 0, -2.68, 0.15))
+    g.add(arm)
+    arms.push(arm)
+  })
+
+  const legs = []
+  ;[0.62, -0.62].forEach((x) => {
+    const leg = new THREE.Group()
+    leg.position.set(x, 1.35, -0.35)
+    leg.add(createBox(0.72, 1.1, 0.78, fur, 0, -0.45, 0))
+    leg.add(createBox(0.6, 0.95, 0.62, fur, 0, -1.3, 0.02))
+    leg.add(createBox(0.68, 0.26, 0.92, face, 0, -1.86, 0.12))
+    g.add(leg)
+    legs.push(leg)
+  })
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    update(t) {
+      head.rotation.y = Math.sin(t * 0.7) * 0.16
+      arms.forEach((arm, i) => { arm.rotation.x = Math.sin(t * 1.2 + i * Math.PI) * 0.16 })
+      legs.forEach((leg, i) => { leg.rotation.x = Math.sin(t * 1.2 + i * Math.PI) * 0.1 })
+      if (acting) {
+        timer += 1 / 60
+        arms.forEach((arm, i) => { arm.rotation.x = Math.sin(timer * 12 + i * Math.PI) * 0.5 })
+        g.position.y = Math.abs(Math.sin(timer * 7)) * 0.25
+        if (timer > 1.2) { acting = false; g.position.y = 0 }
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
+/** 海豹 / 海象：无腿的纺锤身 + 前鳍 + 后鳍，海象加长牙。 */
+function makeSeal(o = {}) {
+  const skin = mat(o.color || '#6a625c')
+  const belly = mat(o.belly || '#c8c0b4')
+  const dark = mat(o.dark || '#2a2622')
+  const bulk = !!o.bulk
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const body = new THREE.Group()
+  body.position.y = bulk ? 0.78 : 0.95
+  g.add(body)
+  body.add(createBox(bulk ? 2.4 : 1.9, bulk ? 1.5 : 1.35, bulk ? 3.6 : 3.2, skin))
+  body.add(createBox(bulk ? 2.5 : 2.0, bulk ? 1.6 : 1.45, bulk ? 1.5 : 1.4, skin, 0, 0.05, bulk ? 1.5 : 1.35))
+  body.add(createBox(bulk ? 1.9 : 1.5, bulk ? 1.1 : 1.0, bulk ? 1.7 : 1.5, skin, 0, 0.02, bulk ? -2.1 : -1.9))
+  body.add(createBox(bulk ? 2.0 : 1.5, 0.35, bulk ? 3.4 : 3.0, belly, 0, bulk ? -0.7 : -0.62, 0.1))
+
+  const head = new THREE.Group()
+  head.position.set(0, bulk ? 0.22 : 0.3, bulk ? 2.6 : 2.3)
+  body.add(head)
+  head.add(createBox(bulk ? 1.55 : 1.25, bulk ? 1.2 : 1.05, bulk ? 1.4 : 1.2, skin, 0, 0, 0.25))
+  head.add(createBox(bulk ? 1.1 : 0.9, bulk ? 0.7 : 0.6, bulk ? 0.75 : 0.65, skin, 0, bulk ? -0.34 : -0.28, bulk ? 1.1 : 1.0))
+  head.add(createBox(bulk ? 0.38 : 0.3, 0.22, 0.18, dark, 0, bulk ? -0.22 : -0.18, bulk ? 1.52 : 1.36))
+  addEyes(head, {
+    x: bulk ? 0.44 : 0.36,
+    y: bulk ? 0.16 : 0.14,
+    z: bulk ? 1.0 : 0.82,
+    s: bulk ? 1 : 0.9,
+    socket: false
+  })
+  ;[0.22, 0.12, 0, -0.12, -0.22].forEach((x) => {
+    const w = createBox(0.02, 0.02, bulk ? 0.6 : 0.5, dark, x, bulk ? -0.4 : -0.34, bulk ? 1.46 : 1.3)
+    w.rotation.y = x * 0.8
+    head.add(w)
+  })
+  ;[bulk ? 0.72 : 0.62, bulk ? -0.72 : -0.62].forEach((x) => {
+    head.add(createBox(0.16, 0.14, 0.2, dark, x, bulk ? 0.5 : 0.44, 0.0))
+  })
+  if (o.tusks) {
+    ;[0.34, -0.34].forEach((x) => {
+      const tusk = createBox(0.17, bulk ? 1.3 : 1.0, 0.17, M.white, x, bulk ? -0.92 : -0.72, bulk ? 1.48 : 1.28)
+      tusk.rotation.x = 0.1
+      head.add(tusk)
+    })
+  }
+  if (o.spots) {
+    for (let i = 0; i < 14; i += 1) {
+      const s = 0.16 + (i % 3) * 0.05
+      const side = i % 2 ? 1 : -1
+      body.add(createBox(0.12, s, s, dark, side * 0.96, 0.15 - (i % 4) * 0.28, -1.2 + Math.floor(i / 2) * 0.45))
+    }
+  }
+  if (o.harp) {
+    body.add(createBox(0.5, 0.12, 2.2, dark, 0.42, 0.68, -0.3))
+    body.add(createBox(0.5, 0.12, 2.2, dark, -0.42, 0.68, -0.3))
+    body.add(createBox(1.0, 0.12, 0.5, dark, 0, 0.68, -1.2))
+  }
+
+  const flippers = []
+  ;[1, -1].forEach((s) => {
+    const f = new THREE.Group()
+    f.position.set(s * (bulk ? 1.2 : 0.9), bulk ? -0.28 : -0.15, bulk ? 1.1 : 0.9)
+    f.add(createBox(bulk ? 1.3 : 0.9, 0.18, bulk ? 0.85 : 0.62, skin, s * 0.35, 0, -0.1))
+    f.rotation.y = s * 0.5
+    g.add(f)
+    flippers.push(f)
+  })
+  ;[1, -1].forEach((s) => {
+    const f = new THREE.Group()
+    f.position.set(s * (bulk ? 0.6 : 0.45), -0.05, bulk ? -2.95 : -2.55)
+    f.add(createBox(bulk ? 0.7 : 0.55, 0.14, bulk ? 1.2 : 0.95, skin, s * 0.1, 0, -0.35))
+    f.rotation.y = s * 0.22
+    g.add(f)
+    flippers.push(f)
+  })
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    update(t) {
+      head.rotation.y = Math.sin(t * 0.8) * 0.14
+      body.rotation.z = Math.sin(t * 1.1) * 0.03
+      flippers.forEach((f, i) => { f.rotation.z = Math.sin(t * 2 + i * 1.3) * 0.18 })
+      if (acting) {
+        timer += 1 / 60
+        g.position.y = Math.sin(timer * 8) * 0.12
+        flippers.forEach((f, i) => { f.rotation.z = Math.sin(timer * 18 + i) * 0.45 })
+        if (timer > 1.1) { acting = false; g.position.y = 0 }
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
+/** 猫科：细长身 + 长腿 + 小头 + 长尾；猎豹加泪痕，豹类加斑点。 */
+function makeCat(o = {}) {
+  const fur = mat(o.color || '#d8a860')
+  const belly = mat(o.belly || '#f2e2c4')
+  const dark = mat(o.dark || '#3a2a18')
+  const bulk = o.robust ? 1.18 : 1
+  // 猎豹要「窄而高」：整组横向收一下，四肢再拉长，才不是一只染了斑点的猫
+  const slim = o.slender ? 0.84 : 1
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const body = new THREE.Group()
+  body.position.y = 2.15
+  body.scale.x = slim
+  g.add(body)
+  body.add(createBox(1.38 * bulk, 1.15, 3.1, fur))
+  body.add(createBox(1.66 * bulk, 1.4, 1.1, fur, 0, 0.08, 1.1))
+  body.add(createBox(1.52 * bulk, 1.3, 1.05, fur, 0, 0.02, -1.1))
+  body.add(createBox(1.2 * bulk, 0.34, 2.7, belly, 0, -0.55, 0.05))
+
+  if (o.spots) {
+    for (let i = 0; i < 36; i += 1) {
+      const s = 0.15 + (i % 3) * 0.04
+      const side = i % 2 ? 1 : -1
+      body.add(createBox(0.1, s, s, dark, side * 0.71, 0.36 - (i % 5) * 0.22, -1.4 + Math.floor(i / 2) * 0.2))
+    }
+    // 胸前和肩部也要有斑点，否则正面看还是一只纯色猫
+    for (let i = 0; i < 8; i += 1) {
+      const s = 0.12 + (i % 2) * 0.04
+      body.add(createBox(s, s, 0.08, dark, -0.5 + (i % 4) * 0.33, 0.34 - Math.floor(i / 4) * 0.45, 1.64))
+    }
+    for (let i = 0; i < 5; i += 1) {
+      const s = 0.11 + (i % 2) * 0.03
+      body.add(createBox(s, s, 0.08, dark, -0.4 + i * 0.2, 0.5, 1.65))
+    }
+  }
+  if (o.rosettes) {
+    for (let i = 0; i < 12; i += 1) {
+      const side = i % 2 ? 1 : -1
+      const z = -1.3 + Math.floor(i / 2) * 0.5
+      const y = 0.2 - (i % 3) * 0.28
+      body.add(createBox(0.16, 0.16, 0.16, dark, side * 0.79, y, z))
+      body.add(createBox(0.28, 0.06, 0.06, dark, side * 0.79, y + 0.1, z))
+      body.add(createBox(0.06, 0.28, 0.06, dark, side * 0.79, y, z + 0.12))
+    }
+  }
+
+  const head = new THREE.Group()
+  head.position.set(0, 0.62, 1.58)
+  // 猫科的头相对身体要小，头一大就变成卡通狗
+  head.scale.setScalar(0.86)
+  body.add(head)
+  head.add(createBox(1.1, 1.0, 1.05, fur, 0, 0, 0.2))
+  head.add(createBox(0.72, 0.52, 0.6, belly, 0, -0.3, 0.78))
+  head.add(createBox(0.2, 0.16, 0.14, M.pink, 0, -0.2, 1.05))
+  head.add(createBox(0.5, 0.08, 0.1, dark, 0, -0.42, 1.02))
+  addEyes(head, { x: 0.36, y: 0.14, z: 0.68, s: 0.85, socket: false })
+  if (o.tear) {
+    // 猎豹的泪痕：从内眼角一直拉到嘴角，正面必须看得见
+    ;[0.28, -0.28].forEach((x) => {
+      const tear = createBox(0.11, 0.52, 0.08, dark, x, -0.12, 0.9)
+      tear.rotation.z = x > 0 ? -0.08 : 0.08
+      head.add(tear)
+    })
+  }
+  ;[0.46, -0.46].forEach((x) => {
+    const ear = createBox(0.36, 0.44, 0.16, fur, x, 0.6, 0.02)
+    ear.rotation.z = x > 0 ? -0.18 : 0.18
+    const inner = createBox(0.2, 0.26, 0.07, belly, x, 0.6, 0.1)
+    inner.rotation.z = ear.rotation.z
+    head.add(ear, inner)
+  })
+  if (o.saber) {
+    // 剑齿虎：上犬齿长到下颌以下
+    ;[0.3, -0.3].forEach((x) => {
+      const fang = createBox(0.16, 1.15, 0.16, M.white, x, -0.95, 0.98)
+      fang.rotation.x = 0.08
+      head.add(fang)
+    })
+  }
+
+  const legs = []
+  ;[[0.52, 1.05], [-0.52, 1.05], [0.52, -1.05], [-0.52, -1.05]].forEach(([x, z]) => {
+    const leg = new THREE.Group()
+    leg.position.set(x * slim, 1.58, z)
+    // 只拉长不改变粗细：猎豹的腿是细长的，不是加粗
+    if (o.slender) leg.scale.y = 1.16
+    leg.add(createBox(0.44 * bulk, 1.15, 0.52, fur, 0, -0.55, 0))
+    leg.add(createBox(0.34 * bulk, 1.05, 0.38, fur, 0, -1.55, 0.03))
+    leg.add(createBox(0.42 * bulk, 0.18, 0.56, dark, 0, -2.05, 0.12))
+    g.add(leg)
+    legs.push(leg)
+  })
+
+  const tail = new THREE.Group()
+  tail.position.set(0, -0.28, -1.5)
+  body.add(tail)
+  const tailSegs = []
+  let parent = tail
+  for (let i = 0; i < 6; i += 1) {
+    const seg = new THREE.Group()
+    seg.position.set(0, i === 0 ? 0 : -0.06, i === 0 ? 0 : -0.62)
+    seg.rotation.x = i === 0 ? 0.18 : 0.06
+    const w = 0.28 - i * 0.028
+    seg.add(createBox(w, w, 0.7, i >= 5 ? dark : fur, 0, 0, -0.34))
+    parent.add(seg)
+    tailSegs.push(seg)
+    parent = seg
+  }
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    update(t) {
+      legs.forEach((leg, i) => { leg.rotation.x = Math.sin(t * 3 + i * 1.6) * 0.26 })
+      head.rotation.y = Math.sin(t * 0.9) * 0.18
+      tailSegs.forEach((seg, i) => { seg.rotation.y = Math.sin(t * 1.8 - i * 0.5) * 0.18 })
+      if (acting) {
+        timer += 1 / 60
+        g.position.y = Math.abs(Math.sin(timer * 8)) * 0.6
+        if (timer > 0.9) { acting = false; g.position.y = 0 }
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
+/** 马 / 斑马：长颈 + 立耳 + 鬃毛 + 长腿 + 飘逸长尾。 */
+function makeHorse(o = {}) {
+  const coat = mat(o.color || '#c8a06a')
+  const belly = mat(o.belly || '#f2e6d2')
+  const dark = mat(o.dark || '#2a1a10')
+  const hoof = mat(o.hoof || '#2a2018')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const body = new THREE.Group()
+  body.position.y = 2.25
+  g.add(body)
+  body.add(createBox(1.75, 1.55, 3.2, coat))
+  body.add(createBox(1.9, 1.65, 1.05, coat, 0, 0.02, 1.05))
+  body.add(createBox(1.85, 1.6, 1.0, coat, 0, 0, -1.1))
+  body.add(createBox(1.4, 0.38, 2.8, belly, 0, -0.7, 0.05))
+
+  const neck = new THREE.Group()
+  neck.position.set(0, 0.55, 1.55)
+  neck.rotation.x = -0.55
+  body.add(neck)
+  neck.add(createBox(0.95, 1.75, 1.0, coat, 0, 0.75, 0))
+  if (o.mane) {
+    neck.add(createBox(0.24, 1.7, 0.55, dark, 0, 0.8, -0.45))
+    body.add(createBox(0.26, 1.1, 0.5, dark, 0, 0.95, 1.5))
+  }
+
+  const head = new THREE.Group()
+  head.position.set(0, 1.65, 0.15)
+  head.rotation.x = 0.62
+  neck.add(head)
+  head.add(createBox(0.92, 1.0, 1.05, coat, 0, 0, 0.2))
+  head.add(createBox(0.68, 0.62, 1.15, coat, 0, -0.18, 1.1))
+  head.add(createBox(0.52, 0.24, 0.35, dark, 0, -0.3, 1.65))
+  head.add(createBox(0.12, 0.14, 0.1, M.black, 0.2, -0.32, 1.7))
+  head.add(createBox(0.12, 0.14, 0.1, M.black, -0.2, -0.32, 1.7))
+  addEyes(head, { x: 0.38, y: 0.22, z: 0.66, s: 0.85, socket: false })
+  ;[0.3, -0.3].forEach((x) => {
+    const ear = createBox(0.24, 0.55, 0.2, coat, x, 0.62, -0.08)
+    ear.rotation.z = x > 0 ? -0.14 : 0.14
+    head.add(ear)
+  })
+
+  if (o.stripe) {
+    ;[-1.3, -0.7, -0.1, 0.5, 1.1].forEach((z) => {
+      body.add(createBox(1.82, 1.6, 0.18, dark, 0, 0.02, z))
+    })
+    ;[-1.25, -0.5, 0.3, 1.0].forEach((z) => {
+      neck.add(createBox(1.02, 1.78, 0.14, dark, 0, 0.75, z))
+    })
+    ;[0.2, -0.2].forEach((x) => {
+      head.add(createBox(0.14, 0.95, 0.1, dark, x, 0, 0.9))
+    })
+  }
+
+  const legs = []
+  ;[[0.62, 1.0], [-0.62, 1.0], [0.62, -1.0], [-0.62, -1.0]].forEach(([x, z]) => {
+    const leg = new THREE.Group()
+    leg.position.set(x, 1.6, z)
+    leg.add(createBox(0.52, 1.15, 0.6, coat, 0, -0.55, 0))
+    leg.add(createBox(0.42, 1.05, 0.45, coat, 0, -1.6, 0.02))
+    leg.add(createBox(0.5, 0.24, 0.6, hoof, 0, -2.08, 0.08))
+    if (o.stripe) {
+      ;[-0.2, -0.9, -1.5].forEach((y) => {
+        leg.add(createBox(0.56, 0.14, 0.64, dark, 0, y, 0))
+      })
+    }
+    g.add(leg)
+    legs.push(leg)
+  })
+
+  const tail = new THREE.Group()
+  tail.position.set(0, 0.55, -1.55)
+  body.add(tail)
+  tail.add(createBox(0.2, 0.9, 0.2, coat, 0, -0.35, -0.15))
+  tail.add(createBox(0.34, 1.4, 0.3, dark, 0, -1.3, -0.2))
+  tail.add(createBox(0.28, 0.5, 0.24, dark, 0, -2.0, -0.18))
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    update(t) {
+      const k = t * 3.4
+      legs.forEach((leg, i) => { leg.rotation.x = Math.sin(k + (i % 2 ? Math.PI : 0)) * 0.32 })
+      head.rotation.y = Math.sin(t * 0.8) * 0.12
+      tail.rotation.z = Math.sin(t * 1.6) * 0.16
+      if (acting) {
+        timer += 1 / 60
+        g.position.y = Math.abs(Math.sin(timer * 9)) * 0.5
+        if (timer > 0.9) { acting = false; g.position.y = 0 }
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
+/** 兔 / 雪兔：蹲伏身 + 超长耳 + 强壮后腿。 */
+function makeHare(o = {}) {
+  const fur = mat(o.color || '#c8b8a0')
+  const belly = mat(o.belly || '#f4efe4')
+  const dark = mat(o.dark || '#3a2e24')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const body = new THREE.Group()
+  body.position.y = 1.2
+  g.add(body)
+  body.add(createBox(1.35, 1.35, 1.9, fur))
+  body.add(createBox(1.5, 1.5, 1.1, fur, 0, 0.12, -0.6))
+  body.add(createBox(1.15, 0.36, 1.7, belly, 0, -0.55, 0.05))
+
+  const head = new THREE.Group()
+  head.position.set(0, 0.55, 1.0)
+  body.add(head)
+  head.add(createBox(0.95, 0.88, 0.95, fur, 0, 0, 0.15))
+  head.add(createBox(0.62, 0.45, 0.5, belly, 0, -0.28, 0.65))
+  head.add(createBox(0.16, 0.12, 0.12, M.pink, 0, -0.22, 0.9))
+  addEyes(head, { x: 0.32, y: 0.12, z: 0.6, s: 0.8, socket: false })
+
+  const ears = []
+  ;[0.28, -0.28].forEach((x) => {
+    const ear = new THREE.Group()
+    ear.position.set(x, 0.5, -0.05)
+    ear.rotation.z = x > 0 ? -0.16 : 0.16
+    ear.rotation.x = -0.18
+    ear.add(createBox(0.28, 1.45, 0.18, fur, 0, 0.7, 0))
+    ear.add(createBox(0.16, 1.2, 0.06, M.pink, 0, 0.72, 0.1))
+    head.add(ear)
+    ears.push(ear)
+  })
+
+  const legs = []
+  ;[0.42, -0.42].forEach((x) => {
+    const leg = new THREE.Group()
+    leg.position.set(x, 0.75, 0.75)
+    leg.add(createBox(0.28, 0.75, 0.3, fur, 0, -0.35, 0))
+    leg.add(createBox(0.34, 0.18, 0.5, belly, 0, -0.72, 0.1))
+    g.add(leg)
+    legs.push(leg)
+  })
+  ;[0.5, -0.5].forEach((x) => {
+    const leg = new THREE.Group()
+    leg.position.set(x, 0.95, -0.65)
+    leg.add(createBox(0.46, 0.95, 0.55, fur, 0, -0.35, 0))
+    leg.add(createBox(0.36, 0.75, 0.4, fur, 0, -0.95, -0.12))
+    leg.add(createBox(0.4, 0.18, 0.9, belly, 0, -1.28, 0.18))
+    g.add(leg)
+    legs.push(leg)
+  })
+
+  const tail = createBox(0.34, 0.34, 0.3, belly, 0, 0.25, -1.2)
+  body.add(tail)
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    update(t) {
+      ears.forEach((ear, i) => { ear.rotation.x = -0.18 + Math.sin(t * 1.6 + i) * 0.08 })
+      head.rotation.y = Math.sin(t * 0.9) * 0.12
+      if (acting) {
+        timer += 1 / 60
+        g.position.y = Math.abs(Math.sin(timer * 7)) * 0.9
+        g.rotation.x = -Math.sin(timer * 7) * 0.12
+        if (timer > 1) { acting = false; g.position.y = 0; g.rotation.x = 0 }
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
+/** 单孔类：鸭嘴兽（扁喙 + 桨尾）与针鼹（背刺 + 细长吻）。 */
+function makeMonotreme(o = {}) {
+  const fur = mat(o.color || '#7a5a3a')
+  const belly = mat(o.belly || '#a08760')
+  const dark = mat(o.dark || '#3a2a1c')
+  const billMat = mat(o.bill || '#4a4a52')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  // 两者都是「贴地的一条」：身体比兔子还低，四肢外撇
+  const body = new THREE.Group()
+  body.position.y = 0.9
+  g.add(body)
+  body.add(createBox(1.45, 0.82, 2.25, fur))
+  // 后腰略隆，避免整条身子是一根方柱
+  body.add(createBox(1.3, 0.5, 0.9, fur, 0, 0.24, -0.78))
+  body.add(createBox(1.2, 0.28, 1.95, belly, 0, -0.34, 0.06))
+
+  if (o.spines) {
+    // 针鼹：背脊一层层短刺，侧面看是锯齿轮廓
+    for (let i = 0; i < 16; i += 1) {
+      const z = -0.95 + Math.floor(i / 4) * 0.46
+      const x = -0.44 + (i % 4) * 0.29
+      const spike = createBox(0.1, 0.62, 0.1, dark, x, 0.5, z)
+      spike.rotation.x = -0.32
+      spike.rotation.z = x * 0.55
+      body.add(spike)
+    }
+    // 体侧也要有刺，否则正侧面看还是一条光身子
+    ;[-1, 1].forEach((s) => {
+      for (let i = 0; i < 6; i += 1) {
+        const spike = createBox(0.1, 0.48, 0.1, dark, s * 0.72, 0.16, -0.95 + i * 0.38)
+        spike.rotation.z = s * 0.95
+        body.add(spike)
+      }
+    })
+  }
+
+  const head = new THREE.Group()
+  head.position.set(0, 0.1, 1.1)
+  body.add(head)
+  head.add(createBox(0.92, 0.78, 0.9, fur, 0, 0, 0.12))
+
+  if (o.bill) {
+    // 鸭嘴兽：一块又扁又宽的喙，是它唯一无法被认错的特征。
+    // 长度要克制——伸太长就变成嘴上挂了块黑板。
+    const bill = new THREE.Group()
+    bill.position.set(0, -0.1, 0.5)
+    bill.rotation.x = 0.05
+    head.add(bill)
+    bill.add(createBox(0.66, 0.18, 0.62, billMat, 0, 0, 0.3))
+    // 前端略放宽，才是「鸭嘴」的铲形
+    bill.add(createBox(0.74, 0.15, 0.2, billMat, 0, 0, 0.66))
+    bill.add(createBox(0.5, 0.06, 0.4, M.black, 0, 0.11, 0.32))
+  } else {
+    // 针鼹：细长的管状吻
+    head.add(createBox(0.34, 0.3, 0.85, fur, 0, -0.16, 0.85))
+    head.add(createBox(0.2, 0.18, 0.14, dark, 0, -0.18, 1.3))
+  }
+  ;[0.34, -0.34].forEach((x) => {
+    head.add(createBox(0.16, 0.16, 0.08, M.black, x, 0.16, 0.58))
+    head.add(createBox(0.05, 0.05, 0.05, M.eyeWhite, x - x * 0.2, 0.2, 0.62))
+  })
+
+  const legs = []
+  ;[[0.68, 0.78], [-0.68, 0.78], [0.68, -0.72], [-0.68, -0.72]].forEach(([x, z]) => {
+    const leg = new THREE.Group()
+    leg.position.set(x, 0.62, z)
+    leg.rotation.z = x > 0 ? -0.3 : 0.3
+    leg.add(createBox(0.3, 0.62, 0.34, fur, 0, -0.3, 0))
+    // 蹼足：脚掌比腿宽一倍
+    leg.add(createBox(0.46, 0.12, 0.62, o.bill ? billMat : fur, 0, -0.62, 0.14))
+    g.add(leg)
+    legs.push(leg)
+  })
+
+  if (o.bill) {
+    // 桨状尾：扁平、宽、贴着地面
+    const tail = new THREE.Group()
+    tail.position.set(0, -0.05, -1.15)
+    tail.rotation.x = -0.16
+    body.add(tail)
+    tail.add(createBox(0.86, 0.16, 1.05, fur, 0, 0, -0.5))
+    tail.add(createBox(0.62, 0.1, 0.7, belly, 0, 0.08, -0.55))
+  } else {
+    body.add(createBox(0.22, 0.22, 0.3, dark, 0, 0.1, -1.16))
+  }
+
+  return {
+    root,
+    update(t) {
+      head.rotation.y = Math.sin(t * 0.8) * 0.16
+      legs.forEach((leg, i) => { leg.rotation.x = Math.sin(t * 2.6 + i * 1.7) * 0.2 })
+    },
+    trigger() {}
+  }
+}
+
+/** 考拉：大圆耳 + 大黑鼻 + 无尾，坐在树上的一团。 */
+function makeKoala(o = {}) {
+  const fur = mat(o.color || '#8d8d89')
+  const belly = mat(o.belly || '#c9c9c3')
+  const dark = mat(o.dark || '#26262a')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const body = new THREE.Group()
+  body.position.y = 1.35
+  g.add(body)
+  body.add(createBox(1.5, 1.6, 1.5, fur))
+  body.add(createBox(1.2, 0.5, 1.3, belly, 0, -0.55, 0.16))
+
+  const head = new THREE.Group()
+  head.position.set(0, 0.95, 0.15)
+  body.add(head)
+  head.add(createBox(1.28, 1.1, 1.15, fur, 0, 0, 0.1))
+  // 鼻头是整个正面最重的色块，比眼睛大得多
+  head.add(createBox(0.46, 0.42, 0.32, dark, 0, -0.16, 0.7))
+  head.add(createBox(0.3, 0.1, 0.14, M.eyeWhite, 0, -0.02, 0.82))
+  ;[0.4, -0.4].forEach((x) => {
+    head.add(createBox(0.16, 0.18, 0.1, M.black, x, 0.2, 0.64))
+  })
+  // 毛茸茸的大圆耳：外圈灰毛 + 内圈白毛
+  ;[0.78, -0.78].forEach((x) => {
+    const ear = new THREE.Group()
+    ear.position.set(x, 0.36, -0.06)
+    ear.rotation.z = x > 0 ? -0.22 : 0.22
+    head.add(ear)
+    ear.add(createBox(0.62, 0.68, 0.24, fur))
+    ear.add(createBox(0.34, 0.4, 0.12, belly, 0, 0, 0.14))
+    ear.add(createBox(0.66, 0.24, 0.2, fur, 0, 0.28, 0.02))
+  })
+
+  const arms = []
+  ;[0.82, -0.82].forEach((x) => {
+    const arm = new THREE.Group()
+    arm.position.set(x, 0.3, 0.5)
+    arm.add(createBox(0.34, 1.0, 0.36, fur, 0, -0.45, 0))
+    arm.add(createBox(0.3, 0.26, 0.44, dark, 0, -0.95, 0.1))
+    g.add(arm)
+    arms.push(arm)
+  })
+  ;[0.6, -0.6].forEach((x) => {
+    const leg = new THREE.Group()
+    leg.position.set(x, 0.55, -0.2)
+    leg.add(createBox(0.42, 0.9, 0.46, fur, 0, -0.4, 0))
+    leg.add(createBox(0.38, 0.22, 0.56, dark, 0, -0.82, 0.12))
+    g.add(leg)
+    arms.push(leg)
+  })
+
+  return {
+    root,
+    update(t) {
+      head.rotation.y = Math.sin(t * 0.6) * 0.14
+      arms.forEach((a, i) => { a.rotation.x = Math.sin(t * 1.2 + i) * 0.08 })
+    },
+    trigger() {}
+  }
+}
+
+/** 大食蚁兽：管状长吻 + 巨大蓬松尾 + 前肢长爪。 */
+function makeAnteater(o = {}) {
+  const fur = mat(o.color || '#c4a06a')
+  const belly = mat(o.belly || '#e2cca4')
+  const dark = mat(o.dark || '#2e2218')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const body = new THREE.Group()
+  body.position.y = 1.6
+  g.add(body)
+  body.add(createBox(1.5, 1.35, 2.5, fur))
+  body.add(createBox(1.2, 0.42, 2.15, belly, 0, -0.6, 0.08))
+  // 标志性的黑色斜肩带：从肩一直斜插到前腿根
+  const band = createBox(2.0, 0.42, 0.34, dark, 0, 0.1, 1.05)
+  band.rotation.z = 0.32
+  body.add(band)
+
+  const head = new THREE.Group()
+  head.position.set(0, 0.35, 1.3)
+  head.rotation.x = 0.12
+  body.add(head)
+  head.add(createBox(0.8, 0.78, 0.85, fur, 0, 0, 0.1))
+  // 管状长吻：分两节递收，一根方柱会像根棍子
+  head.add(createBox(0.42, 0.4, 0.9, fur, 0, -0.2, 0.86))
+  head.add(createBox(0.3, 0.28, 0.6, fur, 0, -0.26, 1.55))
+  head.add(createBox(0.22, 0.18, 0.14, dark, 0, -0.28, 1.88))
+  head.add(createBox(0.1, 0.06, 0.5, dark, 0, -0.36, 1.6))
+  ;[0.32, -0.32].forEach((x) => {
+    head.add(createBox(0.15, 0.16, 0.09, M.black, x, 0.2, 0.56))
+  })
+
+  const legs = []
+  ;[[0.66, 0.85], [-0.66, 0.85], [0.6, -0.85], [-0.6, -0.85]].forEach(([x, z], i) => {
+    const leg = new THREE.Group()
+    leg.position.set(x, 0.9, z)
+    leg.add(createBox(0.4, 1.0, 0.44, fur, 0, -0.45, 0))
+    if (i < 2) {
+      // 前爪：三根向下弯的长爪，挖蚁穴用的
+      leg.add(createBox(0.44, 0.24, 0.5, dark, 0, -0.98, 0.1))
+      ;[-0.13, 0, 0.13].forEach((cx) => {
+        const claw = createBox(0.1, 0.5, 0.12, M.white, cx, -1.22, 0.22)
+        claw.rotation.x = 0.5
+        leg.add(claw)
+      })
+    } else {
+      leg.add(createBox(0.42, 0.2, 0.5, dark, 0, -0.98, 0.08))
+    }
+    g.add(leg)
+    legs.push(leg)
+  })
+
+  // 巨大蓬松尾：三层递收的方块，比身体还显眼
+  const tail = new THREE.Group()
+  tail.position.set(0, -0.12, -1.35)
+  tail.rotation.x = -0.1
+  body.add(tail)
+  tail.add(createBox(1.05, 1.0, 0.85, fur, 0, 0, -0.4))
+  tail.add(createBox(0.9, 0.9, 0.8, fur, 0, -0.1, -1.05))
+  tail.add(createBox(0.66, 0.64, 0.6, belly, 0, -0.16, -1.62))
+
+  return {
+    root,
+    update(t) {
+      head.rotation.y = Math.sin(t * 0.5) * 0.1
+      tail.rotation.z = Math.sin(t * 0.8) * 0.06
+      legs.forEach((leg, i) => { leg.rotation.x = Math.sin(t * 1.6 + i * 1.6) * 0.14 })
+    },
+    trigger() {}
+  }
+}
+
+/** 野猪：前重后轻 + 背脊鬃毛 + 上翘獠牙 + 圆盘鼻。 */
+function makeBoar(o = {}) {
+  const fur = mat(o.color || '#5c4636')
+  const belly = mat(o.belly || '#7a6248')
+  const dark = mat(o.dark || '#2a1e14')
+  const tuskMat = mat(o.tusk || '#efe6cf')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const body = new THREE.Group()
+  body.position.y = 1.5
+  g.add(body)
+  // 野猪肩高臀低，前胸要明显比后臀壮
+  body.add(createBox(1.6, 1.25, 2.3, fur))
+  body.add(createBox(1.72, 1.55, 1.0, fur, 0, 0.1, 0.72))
+  body.add(createBox(1.5, 1.1, 0.9, fur, 0, -0.06, -0.85))
+  body.add(createBox(1.3, 0.34, 2.1, belly, 0, -0.56, 0.02))
+  // 背脊鬃毛：一排竖起来的硬毛，野猪最好认的轮廓
+  for (let i = 0; i < 7; i += 1) {
+    const spike = createBox(0.14, 0.5 + (i < 4 ? 0.16 : 0), 0.16, dark, 0, 0.72, 0.9 - i * 0.36)
+    spike.rotation.x = -0.2
+    body.add(spike)
+  }
+
+  const head = new THREE.Group()
+  head.position.set(0, 0.4, 1.35)
+  head.rotation.x = 0.1
+  body.add(head)
+  head.add(createBox(0.95, 0.9, 0.85, fur, 0, 0, 0.1))
+  // 长吻 + 前端的圆盘鼻
+  head.add(createBox(0.6, 0.52, 0.7, fur, 0, -0.16, 0.72))
+  head.add(createBox(0.52, 0.42, 0.16, dark, 0, -0.2, 1.1))
+  head.add(createBox(0.16, 0.1, 0.1, M.black, 0, -0.2, 1.2))
+  // 上翘獠牙：从下唇两侧往上翻
+  ;[0.2, -0.2].forEach((x) => {
+    const tusk = createBox(0.12, 0.5, 0.12, tuskMat, x, -0.44, 0.94)
+    tusk.rotation.x = -0.5
+    tusk.rotation.z = x > 0 ? -0.24 : 0.24
+    head.add(tusk)
+  })
+  ;[0.34, -0.34].forEach((x) => {
+    head.add(createBox(0.16, 0.16, 0.1, M.black, x, 0.24, 0.52))
+    head.add(createBox(0.06, 0.06, 0.06, M.eyeWhite, x - x * 0.2, 0.28, 0.56))
+  })
+  ;[0.4, -0.4].forEach((x) => {
+    const ear = createBox(0.3, 0.4, 0.14, fur, x, 0.52, -0.1)
+    ear.rotation.z = x > 0 ? -0.3 : 0.3
+    head.add(ear)
+  })
+
+  const legs = []
+  ;[[0.56, 0.78], [-0.56, 0.78], [0.56, -0.72], [-0.56, -0.72]].forEach(([x, z]) => {
+    const leg = new THREE.Group()
+    leg.position.set(x, 0.95, z)
+    leg.add(createBox(0.42, 0.95, 0.46, fur, 0, -0.42, 0))
+    leg.add(createBox(0.46, 0.2, 0.52, dark, 0, -0.9, 0.06))
+    g.add(leg)
+    legs.push(leg)
+  })
+
+  const tail = createBox(0.14, 0.14, 0.7, dark, 0, 0.5, -1.35)
+  tail.rotation.x = -0.7
+  body.add(tail)
+
+  return {
+    root,
+    update(t) {
+      head.rotation.y = Math.sin(t * 0.7) * 0.1
+      legs.forEach((leg, i) => { leg.rotation.x = Math.sin(t * 2.2 + i * 1.6) * 0.2 })
+    },
+    trigger() {}
+  }
+}
+
+/** 水豚：巨大的方头 + 小耳 + 无尾，一脸「没脾气」。 */
+function makeCapybara(o = {}) {
+  const fur = mat(o.color || '#a07848')
+  const belly = mat(o.belly || '#cfae82')
+  const dark = mat(o.dark || '#3a2a1a')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const body = new THREE.Group()
+  body.position.y = 1.45
+  g.add(body)
+  body.add(createBox(1.8, 1.5, 2.4, fur))
+  body.add(createBox(1.5, 0.5, 2.1, belly, 0, -0.6, 0.05))
+
+  const head = new THREE.Group()
+  head.position.set(0, 0.5, 1.3)
+  body.add(head)
+  // 头几乎和身体一样宽，是水豚最反直觉的比例
+  head.add(createBox(1.5, 1.35, 1.15, fur, 0, 0, 0.2))
+  head.add(createBox(1.24, 1.0, 0.55, fur, 0, -0.14, 0.94))
+  head.add(createBox(1.0, 0.42, 0.24, belly, 0, -0.34, 1.2))
+  ;[0.3, -0.3].forEach((x) => {
+    head.add(createBox(0.16, 0.12, 0.1, dark, x, 0.06, 1.22))
+  })
+  head.add(createBox(0.44, 0.08, 0.1, dark, 0, -0.5, 1.2))
+  // 眼睛长在头顶靠后，鼻孔也在顶上——水豚泡在水里只露这两样
+  ;[0.5, -0.5].forEach((x) => {
+    head.add(createBox(0.16, 0.16, 0.1, M.black, x, 0.5, 0.62))
+    head.add(createBox(0.06, 0.06, 0.06, M.eyeWhite, x - x * 0.2, 0.54, 0.66))
+  })
+  ;[0.26, -0.26].forEach((x) => {
+    head.add(createBox(0.1, 0.08, 0.08, dark, x, 0.5, 1.24))
+    const ear = createBox(0.24, 0.24, 0.14, dark, x * 2.6, 0.68, 0.1)
+    ear.rotation.z = x > 0 ? -0.4 : 0.4
+    head.add(ear)
+  })
+
+  const legs = []
+  ;[[0.62, 0.82], [-0.62, 0.82], [0.62, -0.8], [-0.62, -0.8]].forEach(([x, z]) => {
+    const leg = new THREE.Group()
+    leg.position.set(x, 1.0, z)
+    leg.add(createBox(0.46, 1.0, 0.5, fur, 0, -0.45, 0))
+    leg.add(createBox(0.5, 0.2, 0.56, dark, 0, -0.95, 0.06))
+    g.add(leg)
+    legs.push(leg)
+  })
+
+  return {
+    root,
+    update(t) {
+      head.rotation.y = Math.sin(t * 0.4) * 0.1
+      legs.forEach((leg, i) => { leg.rotation.x = Math.sin(t * 1.8 + i * 1.6) * 0.12 })
+    },
+    trigger() {}
+  }
+}
+
+/** 骆驼科：直立的长颈 + 小巧的头 + 香蕉形长耳 + 绒毛。 */
+function makeCamelid(o = {}) {
+  const wool = mat(o.color || '#d8c8a8')
+  const belly = mat(o.belly || '#f0e6cc')
+  const dark = mat(o.dark || '#4a3c2c')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const body = new THREE.Group()
+  body.position.y = 1.65
+  g.add(body)
+  body.add(createBox(1.3, 1.2, 1.9, wool))
+  body.add(createBox(1.42, 1.1, 0.7, wool, 0, 0.06, 0.62))
+  body.add(createBox(1.38, 1.02, 0.7, wool, 0, 0.02, -0.66))
+  body.add(createBox(1.06, 0.36, 1.75, belly, 0, -0.5, 0.02))
+  // 绒毛：体侧一层层错开的方块，才有「毛」的体积感
+  for (let i = 0; i < 5; i += 1) {
+    body.add(createBox(1.38, 0.26, 0.3, wool, 0, -0.08 + (i % 2) * 0.26, -0.8 + i * 0.4))
+  }
+
+  // 颈是整只的识别点：从肩部立起来，再让头往回低一点
+  const neck = new THREE.Group()
+  neck.position.set(0, 0.42, 0.78)
+  neck.rotation.x = 0.32
+  body.add(neck)
+  neck.add(createBox(0.58, 0.95, 0.62, wool, 0, 0.45, 0))
+  neck.add(createBox(0.5, 0.6, 0.54, wool, 0, 1.16, 0.02))
+
+  const head = new THREE.Group()
+  head.position.set(0, 1.42, 0.04)
+  head.rotation.x = -0.28
+  neck.add(head)
+  head.add(createBox(0.56, 0.56, 0.7, wool, 0, 0, 0.18))
+  head.add(createBox(0.42, 0.4, 0.36, belly, 0, -0.12, 0.6))
+  head.add(createBox(0.18, 0.1, 0.09, dark, 0, -0.04, 0.8))
+  head.add(createBox(0.3, 0.06, 0.09, dark, 0, -0.26, 0.66))
+  // 香蕉形长耳：两片向内微微弯
+  ;[0.22, -0.22].forEach((x) => {
+    const ear = new THREE.Group()
+    ear.position.set(x, 0.34, -0.06)
+    ear.rotation.z = x > 0 ? -0.16 : 0.16
+    head.add(ear)
+    ear.add(createBox(0.14, 0.5, 0.13, wool, 0, 0.2, 0))
+    ear.add(createBox(0.11, 0.24, 0.1, wool, x > 0 ? -0.04 : 0.04, 0.48, 0))
+  })
+  ;[0.19, -0.19].forEach((x) => {
+    head.add(createBox(0.13, 0.13, 0.09, M.black, x, 0.12, 0.54))
+    head.add(createBox(0.05, 0.05, 0.05, M.eyeWhite, x - x * 0.2, 0.16, 0.58))
+  })
+
+  const legs = []
+  ;[[0.5, 0.66], [-0.5, 0.66], [0.5, -0.66], [-0.5, -0.66]].forEach(([x, z]) => {
+    const leg = new THREE.Group()
+    leg.position.set(x, 1.05, z)
+    leg.add(createBox(0.3, 1.05, 0.34, wool, 0, -0.5, 0))
+    leg.add(createBox(0.24, 0.75, 0.28, wool, 0, -1.35, 0.02))
+    leg.add(createBox(0.3, 0.16, 0.4, dark, 0, -1.76, 0.07))
+    g.add(leg)
+    legs.push(leg)
+  })
+
+  const tail = createBox(0.2, 0.46, 0.2, wool, 0, 0.5, -0.95)
+  tail.rotation.x = -0.35
+  body.add(tail)
+
+  return {
+    root,
+    update(t) {
+      neck.rotation.x = 0.32 + Math.sin(t * 0.9) * 0.04
+      head.rotation.y = Math.sin(t * 0.7) * 0.14
+      legs.forEach((leg, i) => { leg.rotation.x = Math.sin(t * 1.8 + i * 1.6) * 0.16 })
+    },
+    trigger() {}
+  }
+}
+
+/** 猛犸象：圆顶头 + 肩峰 + 长毛裙边 + 弯曲长牙。 */
+function makeMammoth(o = {}) {
+  const fur = mat(o.color || '#6a5344')
+  const furDark = mat(o.dark || '#4a382c')
+  const tuskMat = mat(o.tusk || '#efe6cf')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const body = new THREE.Group()
+  body.position.y = 2.5
+  g.add(body)
+  body.add(createBox(3.2, 2.9, 4.2, fur))
+  body.add(createBox(2.4, 1.1, 2.0, fur, 0, 1.5, 0.65))
+  // 长毛裙边：一圈垂下的毛片
+  for (let i = 0; i < 9; i += 1) {
+    const z = -1.9 + i * 0.47
+    body.add(createBox(3.3, 1.1, 0.22, furDark, 0, -0.9, z))
+  }
+  for (let i = 0; i < 5; i += 1) {
+    body.add(createBox(0.22, 1.0, 4.0, furDark, -1.62 + i * 0.81, -0.85, 0))
+  }
+
+  const head = new THREE.Group()
+  head.position.set(0, 0.9, 2.35)
+  body.add(head)
+  head.add(createBox(2.3, 2.3, 2.1, fur, 0, 0.2, 0.2))
+  head.add(createBox(1.9, 1.0, 1.6, fur, 0, -1.0, 0.55))
+  head.add(createBox(2.0, 0.5, 1.4, furDark, 0, 1.35, 0.15))
+  ;[1.15, -1.15].forEach((x) => {
+    const ear = createBox(0.75, 0.95, 0.25, furDark, x, 0.45, 0.0)
+    ear.rotation.z = x > 0 ? -0.2 : 0.2
+    head.add(ear)
+  })
+  ;[0.62, -0.62].forEach((x) => {
+    head.add(createBox(0.2, 0.18, 0.1, M.black, x, 0.3, 1.25))
+    head.add(createBox(0.07, 0.07, 0.06, M.eyeWhite, x, 0.36, 1.3))
+  })
+
+  const trunk = new THREE.Group()
+  trunk.position.set(0, -0.65, 1.45)
+  head.add(trunk)
+  const trunkSegs = []
+  let parent = trunk
+  for (let i = 0; i < 7; i += 1) {
+    const seg = new THREE.Group()
+    seg.position.set(0, i === 0 ? 0 : -0.52, 0)
+    const s = 0.78 - i * 0.07
+    seg.add(createBox(s, 0.62, s, fur, 0, -0.28, 0))
+    parent.add(seg)
+    trunkSegs.push(seg)
+    parent = seg
+  }
+
+  // 长牙：三段向前上方弯
+  ;[0.62, -0.62].forEach((x) => {
+    const tusk = new THREE.Group()
+    tusk.position.set(x, -1.0, 1.15)
+    tusk.rotation.x = -0.55
+    head.add(tusk)
+    let p = tusk
+    for (let i = 0; i < 4; i += 1) {
+      const seg = new THREE.Group()
+      seg.position.set(0, 0.55, 0)
+      seg.rotation.x = -0.18
+      seg.add(createBox(0.24 - i * 0.03, 0.62, 0.24 - i * 0.03, tuskMat, 0, 0.28, 0))
+      p.add(seg)
+      p = seg
+    }
+  })
+
+  const legs = []
+  ;[[1.15, 1.35], [-1.15, 1.35], [1.15, -1.35], [-1.15, -1.35]].forEach(([x, z]) => {
+    const leg = new THREE.Group()
+    leg.position.set(x, 1.3, z)
+    leg.add(createBox(1.0, 1.5, 1.05, fur, 0, -0.7, 0))
+    leg.add(createBox(1.05, 0.32, 1.15, furDark, 0, -1.42, 0.05))
+    g.add(leg)
+    legs.push(leg)
+  })
+
+  const tail = createBox(0.2, 0.7, 0.2, furDark, 0, 0.2, -2.15)
+  body.add(tail)
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    update(t) {
+      trunkSegs.forEach((seg, i) => {
+        seg.rotation.x = Math.sin(t * 1.8 - i * 0.4) * 0.12 + 0.06
+        seg.rotation.z = Math.cos(t * 1.4 - i * 0.3) * 0.06
+      })
+      head.rotation.y = Math.sin(t * 0.5) * 0.08
+      legs.forEach((leg, i) => { leg.rotation.x = Math.sin(t * 1.5 + i * 1.6) * 0.08 })
+      if (acting) {
+        timer += 1 / 60
+        trunkSegs.forEach((seg) => { seg.rotation.x = lerp(seg.rotation.x, -0.5, 0.15) })
+        if (timer > 1.4) acting = false
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
 /* ------------------------------------------------------------------ *
  * 物种 → 积木造型映射
  * ------------------------------------------------------------------ */
@@ -1428,14 +2686,14 @@ const EXACT = {
   bear: () => makePanda({ body: mat('#6b4a30'), patch: mat('#33241a') }),
   'brown-bear': () => makePanda({ body: mat('#7a5230'), patch: mat('#3a2a1a') }),
   'polar-bear': () => makePanda({ body: mat('#f4f7fb'), patch: mat('#d9e4ec') }),
-  jaguar: () => makeTiger({ body: mat('#e0b04a'), stripe: mat('#3a2410') }),
-  'snow-leopard': () => makeTiger({ body: mat('#d5d8de'), stripe: mat('#6a6f78') }),
+  jaguar: () => makeCat({ color: '#e0b04a', belly: '#f4e6c8', rosettes: true }),
+  'snow-leopard': () => makeCat({ color: '#d5d8de', belly: '#f0f2f5', rosettes: true }),
 
   // 动物世界新物种：沿用同一套积木骨架，用配置换出物种特征
   panda: () => makePanda({ body: mat('#f4f4f4'), patch: mat('#242424') }),
   'amur-tiger': () => makeTiger({ body: mat('#e0a040'), stripe: mat('#2b1a10') }),
   'bengal-tiger': () => makeTiger({ body: mat('#d07a30'), stripe: mat('#2b1a10') }),
-  'clouded-leopard': () => makeTiger({ body: mat('#a89060'), stripe: mat('#4a3a1c') }),
+  'clouded-leopard': () => makeCat({ color: '#a89060', belly: '#e0d0b0', rosettes: true }),
   'african-lion': () => makeLion({ body: mat('#c48a3a'), mane: mat('#6a3f18') }),
   'asian-elephant': () => makeElephant({ body: mat('#998a7a') }),
   'african-elephant': () => makeElephant({ body: mat('#8d8a84') }),
@@ -1443,13 +2701,38 @@ const EXACT = {
   'grizzly-bear': () => makePanda({ body: mat('#8a5a28'), patch: mat('#3a2416') }),
   'red-kangaroo': () => makeHopper({ color: '#c47a40', belly: '#f0c8a0' }),
 
+  // 专用体型：河马 / 犀牛 / 猿类 / 海豹 / 猫科 / 马科 / 兔形
+  hippopotamus: () => makeHippo({ color: '#94816c', belly: '#b5a48d', dark: '#4a3a2e' }),
+  'rhino-black': () => makeRhino({ color: '#7d766c', dark: '#4a433c', hornColor: '#e8dfc6' }),
+  'mountain-gorilla': () => makeApe({ color: '#46423f', face: '#6e5c50', belly: '#33302e', saddle: '#76706a' }),
+  'common-chimp': () => makeApe({ color: '#4a3f36', face: '#d2b090', belly: '#5a4a3e' }),
+  walrus: () => makeSeal({ color: '#b08968', belly: '#d8b898', dark: '#4a3a2c', tusks: true, bulk: true }),
+  'weddell-seal': () => makeSeal({ color: '#6a625c', belly: '#b8b0a4' }),
+  'leopard-seal': () => makeSeal({ color: '#6a7a8a', belly: '#c8d0d8', spots: true }),
+  'harp-seal': () => makeSeal({ color: '#f0f0f0', belly: '#ffffff', harp: true, dark: '#2a2a2a' }),
+  'mediterranean-monk': () => makeSeal({ color: '#5a6a7a', belly: '#8a98a4' }),
+  cheetah: () => makeCat({ color: '#e0b15a', belly: '#f4e6c8', spots: true, tear: true, slender: true }),
+  'mountain-lion': () => makeCat({ color: '#c4a87a', belly: '#e8d8b0' }),
+  zebra: () => makeHorse({ color: '#f2f2f2', belly: '#ffffff', dark: '#24180f', stripe: true, mane: true }),
+  'plains-zebra': () => makeHorse({ color: '#f2f2f2', belly: '#ffffff', dark: '#24180f', stripe: true, mane: true }),
+  'mountain-hare': () => makeHare({ color: '#f7f7f7', belly: '#ffffff' }),
+  // 澳洲/南美的「长相特异户」：通用四足怎么调都认不出来，单独建模
+  platypus: () => makeMonotreme({ bill: true, color: '#8a6440', belly: '#b09a76', bill: '#6e6672' }),
+  echidna: () => makeMonotreme({ spines: true, color: '#6a5238', belly: '#9a8060', dark: '#2e2216' }),
+  koala: () => makeKoala({ color: '#8d8d89', belly: '#c9c9c3' }),
+  'giant-anteater': () => makeAnteater({ color: '#c4a06a', belly: '#e2cca4' }),
+  boar: () => makeBoar({ color: '#5c4636', belly: '#7a6248' }),
+  'wild-boar': () => makeBoar({ color: '#54402f', belly: '#715c44' }),
+  capybara: () => makeCapybara({ color: '#a07848', belly: '#cfae82' }),
+  llama: () => makeCamelid({ color: '#d8c8a8', belly: '#f2e8d0' }),
+
   // 史前世界：专用骨架，不再拿长颈鹿/四足/鸟凑数
   trex: () => makeTheropod({ color: '#8a5a3a', belly: '#c8a878', dark: '#3a2818' }),
   sinosauropteryx: () => makeTheropod({
     color: '#b08a5a', belly: '#d8c49a', feather: '#c89a5a', feathered: true, crest: true
   }),
-  mammoth: () => makeElephant({ body: mat('#6a5344') }),
-  saber: () => makeQuadruped({ color: '#c4a06a', belly: '#e0c8a0', saberTeeth: true }),
+  mammoth: () => makeMammoth({ color: '#6a5344', dark: '#463226', tusk: '#efe6cf' }),
+  saber: () => makeCat({ color: '#c4a06a', belly: '#e0c8a0', robust: true, saber: true }),
   archaeopteryx: () => makeBird({
     wideWings: true, longTail: true, color: '#8a7a5a', belly: '#b8a888', beak: '#d8c090'
   }),
