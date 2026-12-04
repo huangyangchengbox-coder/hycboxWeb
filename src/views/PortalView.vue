@@ -57,43 +57,82 @@
         <span class="tag-dot"></span>{{ point.name }}
       </button>
 
-      <!-- 宇航员：画面左侧，挥手 -->
+      <!-- 宇航员：画面左侧，挥手。渐变 + 分件阴影，避免像纯色积木 -->
       <svg class="astro" viewBox="0 0 120 200" aria-hidden="true">
         <defs>
-          <linearGradient id="portal-suit" x1="0" x2="1">
-            <stop offset="0" stop-color="#f3f6fa" />
-            <stop offset="1" stop-color="#b3bdcb" />
+          <linearGradient id="portal-suit" x1="0" y1="0" x2="1" y2="0.9">
+            <stop offset="0" stop-color="#fcfdff" />
+            <stop offset=".45" stop-color="#e1e7ef" />
+            <stop offset="1" stop-color="#a3adbd" />
           </linearGradient>
-          <radialGradient id="portal-visor" cx=".35" cy=".3" r=".9">
-            <stop offset="0" stop-color="#8cc4ff" />
-            <stop offset=".5" stop-color="#1c326f" />
-            <stop offset="1" stop-color="#091230" />
+          <linearGradient id="portal-suit-side" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#cbd3de" />
+            <stop offset="1" stop-color="#8995a6" />
+          </linearGradient>
+          <linearGradient id="portal-pack" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#c8d0da" />
+            <stop offset="1" stop-color="#737f90" />
+          </linearGradient>
+          <radialGradient id="portal-visor" cx=".28" cy=".22" r=".95">
+            <stop offset="0" stop-color="#bfe4ff" />
+            <stop offset=".28" stop-color="#4b83d3" />
+            <stop offset=".68" stop-color="#12255a" />
+            <stop offset="1" stop-color="#060b20" />
+          </radialGradient>
+          <radialGradient id="portal-astro-shadow">
+            <stop offset="0" stop-color="#000" stop-opacity=".42" />
+            <stop offset="1" stop-color="#000" stop-opacity="0" />
           </radialGradient>
         </defs>
+        <ellipse cx="69" cy="193" rx="40" ry="7" fill="url(#portal-astro-shadow)" />
         <g class="astro-body">
-          <rect x="12" y="72" width="32" height="64" rx="9" fill="#aeb7c4" stroke="#8b95a5" />
-          <rect x="42" y="128" width="20" height="56" rx="9" fill="url(#portal-suit)" stroke="#9aa5b5" />
-          <rect x="62" y="128" width="20" height="56" rx="9" fill="url(#portal-suit)" stroke="#9aa5b5" />
-          <rect x="36" y="177" width="30" height="15" rx="7" fill="#7b8596" />
-          <rect x="60" y="177" width="32" height="15" rx="7" fill="#7b8596" />
-          <rect x="38" y="70" width="52" height="68" rx="16" fill="url(#portal-suit)" stroke="#9aa5b5" />
-          <rect x="52" y="88" width="26" height="18" rx="4" fill="#44506a" />
-          <circle cx="58" cy="97" r="3" fill="#ff6b6b" />
-          <circle cx="66" cy="97" r="3" fill="#6bff9a" />
-          <circle cx="73" cy="97" r="3" fill="#ffd166" />
-          <rect x="30" y="76" width="16" height="48" rx="8" fill="#cfd6e0" stroke="#9aa5b5" />
-          <g transform="rotate(22 90 80)">
+          <!-- 生命维持背包藏在躯干后面，只露侧边 -->
+          <rect x="17" y="80" width="31" height="60" rx="9" fill="url(#portal-pack)" stroke="#667383" stroke-width="1.1" />
+          <rect x="20" y="86" width="24" height="14" rx="3" fill="#8b98a9" opacity=".7" />
+          <path d="M45 88q8 3 7 13" fill="none" stroke="#7d8a9c" stroke-width="2.6" stroke-linecap="round" />
+          <!-- 双腿：分节、膝部铰链 -->
+          <path d="M45 130h21v45q0 5-5 5H48q-5 0-5-5Z" fill="url(#portal-suit)" stroke="#98a3b2" stroke-width="1.1" />
+          <path d="M66 130h21v45q0 5-5 5H71q-5 0-5-5Z" fill="url(#portal-suit-side)" stroke="#8894a4" stroke-width="1.1" />
+          <path d="M46 152h19M47 157h18M67 152h19M68 157h18" stroke="#93a0b0" stroke-width="1.5" opacity=".7" fill="none" />
+          <rect x="45" y="145" width="21" height="3.5" rx="1.8" fill="#cbd3dd" opacity=".85" />
+          <rect x="66" y="145" width="21" height="3.5" rx="1.8" fill="#b2bcc9" opacity=".85" />
+          <!-- 月面靴 -->
+          <path d="M43 178h23v9q0 6-7 6H43q-4 0-4-5v-5q0-5 4-5Z" fill="#939dad" stroke="#687382" stroke-width="1.2" />
+          <path d="M66 178h23q4 0 4 5v5q0 5-4 5H66Z" fill="#7e899a" stroke="#5f6a79" stroke-width="1.2" />
+          <path d="M39 192h27M66 192h27" stroke="#c6ccd5" stroke-width="2.2" opacity=".5" stroke-linecap="round" />
+          <!-- 躯干：肩宽腰收，侧缝与胸部控制台 -->
+          <path d="M48 73q-14 2-17 16l-2 30q0 17 13 22h34q13-5 13-22l-2-30q-3-14-17-16Z" fill="url(#portal-suit)" stroke="#99a4b3" stroke-width="1.3" />
+          <path d="M76 79q6 5 6 17v30q0 9-6 14" fill="none" stroke="#9aa5b4" stroke-width="1.6" opacity=".6" />
+          <path d="M43 82q-4 5-4 14v28" fill="none" stroke="#fff" stroke-width="1.4" opacity=".55" />
+          <rect x="52" y="91" width="27" height="18" rx="5" fill="#3e4a61" stroke="#8a97a9" stroke-width="1" />
+          <rect x="55" y="94" width="21" height="12" rx="3" fill="#28334a" />
+          <path d="M57 98h17M57 102h11" stroke="#7fd0ff" stroke-width="1.3" opacity=".75" stroke-linecap="round" />
+          <path d="M60 116h11l-2 7h-7Z" fill="#c9d2de" stroke="#98a3b2" stroke-width=".7" />
+          <!-- 左臂自然下垂，带手套 -->
+          <g transform="rotate(-6 42 86)">
+            <rect x="29" y="83" width="17" height="47" rx="8" fill="url(#portal-suit-side)" stroke="#98a3b2" stroke-width="1.1" />
+            <path d="M31 110h13" stroke="#a9b4c3" stroke-width="2" opacity=".65" />
+            <path d="M31 126q7-5 14 0v9q0 7-7 7t-7-7Z" fill="#adb8c7" stroke="#7f8b9c" stroke-width="1" />
+            <path d="M33 131h10" stroke="#e3e9f1" stroke-width="1.2" opacity=".7" />
+          </g>
+          <!-- 右臂挥手：肩关节固定在躯干上，手臂绕它转动 -->
+          <circle cx="84" cy="84" r="10" fill="#b5bfcd" stroke="#8692a3" stroke-width="1" />
+          <g transform="rotate(20 89 84)">
             <g class="astro-arm">
-              <rect x="82" y="28" width="16" height="58" rx="8" fill="#e8edf4" stroke="#9aa5b5" />
-              <circle cx="90" cy="26" r="9" fill="#9aa4b6" />
+              <circle cx="89" cy="84" r="9" fill="#b5bfcd" stroke="#8692a3" stroke-width="1" />
+              <rect x="83" y="40" width="16" height="46" rx="8" fill="url(#portal-suit)" stroke="#98a3b2" stroke-width="1.1" />
+              <path d="M84 62h14" stroke="#a9b4c3" stroke-width="2" opacity=".65" />
+              <path d="M82 37q10-7 19 0v8q0 8-9.5 8T82 45Z" fill="#b9c3d1" stroke="#7f8b9c" stroke-width="1" />
+              <path d="M85 33v9M90 31v10M95 33v9" stroke="#e3e9f1" stroke-width="1.1" opacity=".6" stroke-linecap="round" />
             </g>
           </g>
-          <rect x="56" y="64" width="26" height="10" rx="4" fill="#9aa5b5" />
-          <circle cx="70" cy="46" r="33" fill="#f3f6fa" stroke="#9aa5b5" stroke-width="1.5" />
-          <ellipse cx="80" cy="49" rx="22" ry="19" fill="url(#portal-visor)" />
-          <ellipse cx="73" cy="41" rx="8" ry="4" fill="rgba(255,255,255,.55)" transform="rotate(-25 73 41)" />
-          <circle cx="86" cy="52" r="6" fill="#3d8fe0" />
-          <path d="M83 50q3-2 5 1q-1 3-4 3z" fill="#4fbf6a" />
+          <!-- 头盔：颈环 + 圆壳 + 深色面罩，去掉卡通化的圆形倒影 -->
+          <rect x="58" y="67" width="27" height="10" rx="4" fill="#9aa6b6" stroke="#79869a" stroke-width="1" />
+          <circle cx="70" cy="46" r="28" fill="url(#portal-suit)" stroke="#939fb0" stroke-width="1.7" />
+          <circle cx="70" cy="46" r="24" fill="none" stroke="#fff" stroke-width="1.1" opacity=".5" />
+          <ellipse cx="77" cy="48" rx="18.5" ry="15.5" fill="url(#portal-visor)" stroke="#5f6b7d" stroke-width="1.5" />
+          <path d="M65 39q7-6 15-4" fill="none" stroke="#fff" stroke-width="3.4" opacity=".38" stroke-linecap="round" />
+          <path d="M84 57q3-3 5-7" fill="none" stroke="#8fc7ff" stroke-width="1.8" opacity=".35" stroke-linecap="round" />
         </g>
       </svg>
 
@@ -106,7 +145,7 @@
             class="trail"
             :style="trailStyle(m, i, j)"
           >
-            <svg class="boot" :style="{ transform: `rotate(${trailAngle(m, i)}deg)` }" viewBox="0 0 40 90">
+            <svg class="boot" :style="{ transform: `rotate(${trailAngle(m, i)}deg) scale(1.02, .62)` }" viewBox="0 0 40 90">
               <use href="#portal-boot-shape" />
             </svg>
           </span>
@@ -138,14 +177,44 @@
       <div v-if="toast" class="toast">{{ toast }}</div>
     </template>
 
+    <!--
+      脚印分层：扬起的月壤边缘 → 压实的凹坑 → 鞋底纹 → 颗粒。
+      渐变与描边都在 symbol 内部写死，因为 <use> 的影子树不能被外部 CSS 选择器命中。
+    -->
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
       <defs>
+        <linearGradient id="portal-print-pit" x1="0" y1="0" x2="0.85" y2="1">
+          <stop offset="0" stop-color="#282a31" />
+          <stop offset=".5" stop-color="#41434b" />
+          <stop offset="1" stop-color="#666970" />
+        </linearGradient>
         <symbol id="portal-boot-shape" viewBox="0 0 40 90">
-          <path d="M20 2C31 2 38 16 37 34C36 47 30 54 20 54C10 54 4 47 3 34C2 16 9 2 20 2Z" />
-          <path d="M9 60C14 57 26 57 31 60C34 72 30 87 20 87C10 87 6 72 9 60Z" />
-          <g fill="none" stroke="rgba(255,255,255,.18)" stroke-width="2">
-            <path d="M10 14H30M8 24H32M7 34H33M8 44H32" />
-            <path d="M12 68H28M11 76H29" />
+          <!-- 踩踏时挤到四周的浅色月壤 -->
+          <g fill="#c9cacc" opacity=".3">
+            <path d="M19 1.5C31 1.5 39 15 38.5 34C38 48 31 56 20 56C9 56 2 48 1.5 34C1 15 8 1.5 19 1.5Z" transform="translate(1.2 1.8)" />
+            <path d="M8 59C13 56 27 56 32 59C36 71 31 89 20 89C9 89 4 71 8 59Z" transform="translate(1.2 1.8)" />
+          </g>
+          <!-- 压实部分 -->
+          <g fill="url(#portal-print-pit)" opacity=".86">
+            <path d="M20 3C30.5 3 36.5 16 35.6 33C34.8 46 29 53 20 53C11 53 5.2 46 4.4 33C3.5 16 9.5 3 20 3Z" />
+            <path d="M10 61C14.5 58.2 25.5 58.2 30 61C33.5 72 29 85.5 20 85.5C11 85.5 6.5 72 10 61Z" />
+          </g>
+          <!-- 坑壁：一侧暗、一侧反光，制造下陷的体积 -->
+          <g fill="none" stroke-linecap="round">
+            <path d="M20 3C11 3 5 16 4.6 33C4 46 10 53 20 53M10 61C6.5 72 11 85.5 20 85.5" stroke="#202228" stroke-width="1.7" opacity=".65" />
+            <path d="M20 3C30 3 36 16 35.4 33M30 61C33.5 72 29 85.5 20 85.5" stroke="#f2f2f3" stroke-width="1.3" opacity=".5" />
+          </g>
+          <!-- Apollo 月面靴的横向防滑纹 -->
+          <g fill="none" stroke="#aeb2ba" stroke-width="1.9" opacity=".3" stroke-linecap="round">
+            <path d="M10 12H30M8 21H32M7 30H33M8 39H32M10 47H30" />
+            <path d="M12 67H28M10.5 74H29.5M12 81H28" />
+          </g>
+          <!-- 边缘散落的月壤颗粒 -->
+          <g fill="#ececee" opacity=".55">
+            <circle cx="2.5" cy="20" r="1" /><circle cx="37.5" cy="27" r="1.2" />
+            <circle cx="5" cy="55" r=".9" /><circle cx="35" cy="52" r="1" />
+            <circle cx="4" cy="70" r="1" /><circle cx="36.5" cy="79" r="1.1" />
+            <circle cx="12" cy="89.5" r=".9" /><circle cx="29" cy="88.5" r="1" />
           </g>
         </symbol>
       </defs>
@@ -556,7 +625,7 @@ onUnmounted(() => {
 }
 
 .astro-arm {
-  transform-origin: 90px 80px;
+  transform-origin: 89px 84px;
   animation: wave 1.8s ease-in-out infinite;
 }
 
@@ -595,16 +664,20 @@ onUnmounted(() => {
 
 .boot {
   display: block;
-  width: calc(11px * 2.2 * var(--k));
-  height: calc(11px * 4.9 * var(--k));
-  fill: rgba(32, 34, 42, 0.62);
-  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.28));
+  width: calc(11px * 2.6 * var(--k));
+  height: calc(11px * 5.2 * var(--k));
+  /* 俯视月面：鞋印是被压扁的，不是竖着的靴子图标 */
+  transform: scale(1.02, 0.72);
+  transform-origin: 50% 50%;
+  /* 下缘反光 + 上缘暗影，做出坑壁的一点点体积 */
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.28)) drop-shadow(0 -1px 1px rgba(0, 0, 0, 0.32));
+  opacity: 0.92;
 }
 
 .trail .boot {
   width: calc(11px * 1.4 * var(--k));
   height: calc(11px * 3.1 * var(--k));
-  fill: rgba(32, 34, 42, 0.5);
+  opacity: 0.62;
 }
 
 .step {
