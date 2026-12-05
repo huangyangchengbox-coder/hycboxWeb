@@ -456,42 +456,6 @@
       <span v-if="freeRoam">WASD 移动，QE 升降，拖拽仍可转向</span>
     </div>
 
-    <section v-if="showGallery" class="gallery">
-      <div class="filters">
-        <button
-          v-for="item in habitats"
-          v-show="section === 'world' || section === 'habitats'"
-          :key="item.id"
-          type="button"
-          class="chip-btn"
-          :class="{ on: view === item.id }"
-          @click="openHabitat(item.id)"
-        >{{ item.name }}</button>
-        <input v-model="keyword" type="search" :placeholder="section === 'plants' ? '搜索植物中文名、英文名或学名' : '搜索中文名、英文名或学名'" />
-        <select v-model="category">
-          <option value="">全部类别</option>
-          <option v-for="item in (section === 'plants' ? plantCategories : categories)" :key="item.id" :value="item.id">{{ item.name }}</option>
-        </select>
-        <select v-if="section !== 'plants'" v-model="diet">
-          <option value="">全部食性</option>
-          <option v-for="item in diets" :key="item.id" :value="item.id">{{ item.name }}</option>
-        </select>
-      </div>
-      <div class="cards">
-        <button
-          v-for="item in filtered"
-          :key="item.id"
-          type="button"
-          class="card"
-          @click="section === 'plants' ? openPlant(item) : openAnimal(item)"
-        >
-          <div class="thumb" aria-hidden="true">{{ section === 'plants' ? item.emoji : animalEmoji(item) }}</div>
-          <strong>{{ item.name }}</strong>
-          <span>{{ item.nameEn }}</span>
-          <em>{{ item.habitatName }} · {{ section === 'plants' ? plantCategoryName(item.category) : categoryName(item.category) }}</em>
-        </button>
-      </div>
-    </section>
   </div>
 </template>
 
@@ -500,7 +464,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import WorldMenu from '../components/WorldMenu.vue'
 import { CATEGORIES, DIETS, HABITATS, allAnimals } from '../wildlife/habitats.js'
-import { PLANT_CATEGORIES, PLANTS_BY_REGION, allPlants, plantCategoryName } from '../wildlife/plants.js'
+import { PLANTS_BY_REGION, allPlants, plantCategoryName } from '../wildlife/plants.js'
 import { FOOD_LINKS, LIFE_STAGES, MIGRATIONS, SECTIONS, SOUNDS, SOUND_BY_ANIMAL, SPECIALS, TAXONOMY_CLASSES, TAXONOMY_RANKS, THREATS } from '../wildlife/features.js'
 import { AID_RIGHT, AID_WRONG, FANG_TYPES, MOVES, SNAKE_TABS, SNAKES, VENOM_KINDS, snakeById } from '../wildlife/snakes.js'
 import { REALMS, provincesForSpecies, speciesInRealm } from '../wildlife/snakeMapData.js'
@@ -514,8 +478,8 @@ const continents = computed(() => habitats.filter((h) => h.kind === 'continent')
 const oceans = computed(() => habitats.filter((h) => h.kind === 'ocean'))
 const animals = allAnimals()
 const plants = allPlants()
+// 右侧档案里要把 category / diet 的 id 翻成中文
 const categories = CATEGORIES
-const plantCategories = PLANT_CATEGORIES
 const diets = DIETS
 const sections = SECTIONS
 const route = useRoute()
@@ -541,9 +505,6 @@ const sceneFilter = ref('all')
 const view = ref('earth')
 const section = ref('world')
 const panel = ref(null)
-const keyword = ref('')
-const category = ref('')
-const diet = ref('')
 const reduced = ref(false)
 const hour = ref(14)
 const weather = ref('sunny')
@@ -602,7 +563,6 @@ const marqueeAnimals = computed(() => {
 })
 // 速度恒定：每个胶囊约 1.35s 走完自身宽度
 const marqueeDuration = computed(() => Math.round(marqueeAnimals.value.length * 1.35))
-const showGallery = computed(() => !moduleSection.value && !['prehistoric', 'insect', 'deep'].includes(section.value))
 const sectionMeta = computed(() => sections.find((item) => item.id === section.value))
 const title = computed(() => {
   if (section.value === 'world') return '地球家园'
@@ -648,19 +608,6 @@ const currentSnake = computed(() => snakeById(snakeId.value))
 const snakeProvinces = computed(() => provincesForSpecies(snakeId.value))
 const realmSnakes = computed(() => speciesInRealm(realmId.value))
 
-const filtered = computed(() => {
-  const q = keyword.value.trim().toLowerCase()
-  const isPlant = section.value === 'plants'
-  const source = isPlant ? plants : animals
-  return source.filter((item) => {
-    if (!isPlant && section.value !== 'animals' && habitatIds.has(view.value) && item.habitatId !== view.value) return false
-    if (category.value && item.category !== category.value) return false
-    if (!isPlant && diet.value && item.diet !== diet.value) return false
-    if (!q) return true
-    return [item.name, item.nameEn, item.scientificName].join(' ').toLowerCase().includes(q)
-  })
-})
-
 let scene = null
 let zooScene = null
 let toastTimer = null
@@ -688,9 +635,6 @@ function eatenNames(node) {
 function openSection(id) {
   section.value = id
   panel.value = null
-  category.value = ''
-  diet.value = ''
-  keyword.value = ''
   returnTo.value = ''
   scene?.setNightSafari(false)
   if (id === 'world') {
@@ -875,9 +819,6 @@ function openAnimal(item, instant = false) {
   section.value = 'animals'
   view.value = item.habitatId
   zoneId.value = item.habitatId || ''
-  // 动物与植物用不同的类别体系，切换时清掉上一个 section 的筛选
-  if (category.value && !CATEGORIES.some((c) => c.id === category.value)) category.value = ''
-  diet.value = ''
   zooScene?.focusAnimal(item.id, instant === true)
 }
 
@@ -885,8 +826,6 @@ function openPlant(item, instant = false) {
   section.value = 'plants'
   view.value = item.habitatId
   zoneId.value = item.habitatId || ''
-  if (category.value && !PLANT_CATEGORIES.some((c) => c.id === category.value)) category.value = ''
-  diet.value = ''
   zooScene?.focusPlant(item.id, instant === true)
 }
 
@@ -1432,14 +1371,19 @@ onUnmounted(() => {
 .wild.zoo-mode .dock {
   left: 166px;
   right: 340px;
-  bottom: 150px;
+  bottom: 26px;
   color: #2b3b45;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.84);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(5px);
 }
 
 .wild.zoo-mode .zoo-marquee {
   left: 166px;
   right: 340px;
-  bottom: 188px;
+  bottom: 74px;
 }
 
 /* 园区切换在左侧导航里，图鉴里不再重复一排生态区按钮 */
@@ -1476,7 +1420,7 @@ onUnmounted(() => {
   top: 108px;
   right: 0.6rem;
   width: min(316px, calc(100% - 1.6rem));
-  max-height: calc(100% - 250px);
+  max-height: calc(100% - 168px);
   overflow: auto;
   padding: 0.75rem;
   background: rgba(8, 22, 16, 0.72);
@@ -1961,7 +1905,7 @@ onUnmounted(() => {
   .wild.zoo-mode .dock {
     left: 0.6rem;
     right: 0.6rem;
-    bottom: 156px;
+    bottom: 20px;
   }
 
   .scene-filter {
@@ -1976,7 +1920,7 @@ onUnmounted(() => {
   .wild.zoo-mode .zoo-marquee {
     left: 0.6rem;
     right: 0.6rem;
-    bottom: 232px;
+    bottom: 66px;
     border-radius: 18px;
   }
 
