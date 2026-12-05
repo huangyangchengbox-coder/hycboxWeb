@@ -472,11 +472,17 @@ import { WildlifeScene } from '../wildlife/WildlifeScene.js'
 import { ZooScene } from '../wildlife/ZooScene.js'
 import { LANDMARKS } from '../wildlife/landmarks.js'
 import { animalEmoji } from '../wildlife/animalEmoji.js'
+import { INSECTS_BY_REGION } from '../wildlife/insects.js'
 
 const habitats = HABITATS
 const continents = computed(() => habitats.filter((h) => h.kind === 'continent'))
 const oceans = computed(() => habitats.filter((h) => h.kind === 'ocean'))
-const animals = allAnimals()
+// 园区昆虫并入动物数据源，使点击 / ?animal= 深链 / 图鉴筛选走同一条路径
+const insects = Object.entries(INSECTS_BY_REGION).flatMap(([habitatId, list]) => {
+  const habitat = habitats.find((h) => h.id === habitatId)
+  return list.map((item) => ({ ...item, habitatId, habitatName: habitat?.name || '园区' }))
+})
+const animals = [...allAnimals(), ...insects]
 const plants = allPlants()
 // 右侧档案里要把 category / diet 的 id 翻成中文
 const categories = CATEGORIES
@@ -497,6 +503,7 @@ const zooToast = ref('')
 const sceneFilters = [
   { id: 'all', name: '全部' },
   { id: 'animal', name: '🐾 动物' },
+  { id: 'insect', name: '🐛 昆虫' },
   { id: 'plant', name: '🌿 植物' },
   { id: 'landmark', name: '🗿 地标' },
   { id: 'snake', name: '🐍 蛇' }

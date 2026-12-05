@@ -14,6 +14,7 @@ import { edgeSpots, landmarksFor } from './landmarks.js'
 import { landmarkModel } from './landmarkModels.js'
 import { snakesForZone } from './snakes.js'
 import { buildAtlasSnake } from './snakeBuilder.js'
+import { insectsForZone } from './insects.js'
 
 const CAM = {
   // 全景机位：园区铺满可视画面（底部导览栏会占掉约 1/3 屏高）。
@@ -416,6 +417,57 @@ export class ZooScene {
         })
       })
 
+      // 园区昆虫：飞行的（蝴蝶/蜻蜓/蜜蜂）悬空盘旋，爬行的（甲虫/瓢虫/毛毛虫/蚱蜢/蚂蚁）贴地活动。
+      // 复用 animal 的点击 / 详情 / 标签路径，只在 meta 上带 insect 标记区分动画。
+      const insects = insectsForZone(habitat.id, habitat.name)
+      const insectSpots = poly
+        ? scatterInside(poly, Math.max(insects.length, 1), {
+          margin: 2.6 * SPREAD, minEdge: 2.2 * ZONE_SCALE, maxEdge: 7.4 * ZONE_SCALE,
+          seed: hashSeed(habitat.id) + 911
+        })
+        : []
+      insects.forEach((item, index) => {
+        const mesh = critter(item.shape, item.color, item.id, 1.0)
+        const flying = item.insect === 'fly'
+        // 昆虫比大型动物小得多，但放大到足以在园区视角里看清积木造型
+        const scale = flying ? 1.15 : 0.95
+        mesh.scale.setScalar(scale)
+        const spot = insectSpots[index] || fallbackSpot(index + 2, insects.length + 2)
+        const baseY = flying ? 2.2 : 0.1
+        mesh.position.set(spot.x, baseY, spot.z)
+        mesh.rotation.y = index * 1.3
+        mesh.traverse((o) => { o.userData.fromCreatureCache = true })
+
+        const shadow = flying ? null : contactShadow(0.42)
+        if (shadow) {
+          shadow.position.set(spot.x, baseY + 0.03, spot.z)
+          mesh.userData.contactShadow = shadow
+        }
+        const hitRadius = 0.62
+        const hitY = baseY + 0.5
+        const hit = new THREE.Mesh(
+          new THREE.SphereGeometry(hitRadius, 8, 8),
+          new THREE.MeshBasicMaterial({ visible: false })
+        )
+        hit.position.set(spot.x, hitY, spot.z)
+        hit.userData = { kind: 'zooinsect', id: item.id }
+        push({
+          id: item.id,
+          kind: 'animal',
+          meta: { type: 'animal', ...item, habitatId: habitat.id, habitatName: habitat.name },
+          mesh,
+          hit,
+          shadow,
+          zone,
+          habitatId: habitat.id,
+          local: new THREE.Vector3(spot.x, hitY, spot.z),
+          labelOffset: baseY + scale * 1.25,
+          height: scale * 1.6,
+          // 飞行昆虫绕自己的落点小幅盘旋，让画面里有「飞来飞去」的感觉
+          insect: { flying, cx: spot.x, cz: spot.z, baseY, phase: index * 1.7 + hashSeed(habitat.id) % 7, radius: flying ? 0.95 : 0 }
+        })
+      })
+
       // 植物贴着动物摆：树旁边站一两只动物，比各摆各的更像一片生境
       const plants = PLANTS_BY_REGION[habitat.id] || []
       plants.forEach((item, index) => {
@@ -555,7 +607,10 @@ export class ZooScene {
   /** 当前园区内哪些展品可见：受分类筛选和聚焦状态共同控制。 */
   #entryVisible(entry) {
     if (entry.habitatId !== this.zoneId) return false
-    if (this.filter !== 'all' && entry.kind !== this.filter) return false
+    // 昆虫筛选：只留带 insect 标记的展品（它们在 kind 上仍归属 animal，复用点击/详情）
+    if (this.filter === 'insect') {
+      if (!entry.insect) return false
+    } else if (this.filter !== 'all' && entry.kind !== this.filter) return false
     if (this.mode === 'focus') return entry.id === this.focusedId
     return true
   }
@@ -659,7 +714,8 @@ export class ZooScene {
     const distV = Math.max(1.2, size.y) / 0.5 / 0.828
     const distH = Math.max(1.2, Math.max(size.x, size.z)) / 0.68 / (0.828 * aspect)
     // 再留一点余量：右侧还有档案面板，主体偏左时才不会被压住
-    const dist = Math.max(distV, distH, 3.2) * 1.14
+    // 昆虫翅/足比躯干宽很多，且带扇动动画，额外退远一点才能整只入镜
+    const dist = Math.max(distV, distH, 3.2) * 1.14 * (entry.insect ? 1.5 : 1)
     // 机位以「侧面」为主：模型统一朝 +z，正对镜头时四足动物会被压缩成一个方箱，
     // 只有侧 3/4 才看得出体长、颈长和四肢比例（犀牛、河马、马科尤其明显）。
     // 偏角接近 75°，剩下的 15° 用来保留立体感——纯侧视会像一张剪影贴图。
@@ -890,6 +946,16 @@ export class ZooScene {
           // 夜间观察时，昼行动物停下来，只剩夜行的还在动
           if (this.nightFocus && entry.kind === 'animal' && !isNocturnal(entry.meta)) continue
           entry.mesh.userData.animate?.(t, entry.local.x)
+          // 飞行昆虫绕落点小幅盘旋；聚焦单只时停住盘旋，避免模型飘出镜头
+          const bug = entry.insect
+          if (bug && bug.flying && !this.nightFocus && this.focusedId !== entry.id) {
+            const a = t * 0.55 + bug.phase
+            entry.mesh.position.x = bug.cx + Math.cos(a) * bug.radius
+            entry.mesh.position.z = bug.cz + Math.sin(a) * bug.radius
+            entry.mesh.position.y = bug.baseY + Math.sin(t * 1.7 + bug.phase) * 0.18
+            entry.mesh.rotation.y = -a + Math.PI / 2
+            if (entry.hit) entry.hit.position.set(entry.mesh.position.x, entry.mesh.position.y + 0.4, entry.mesh.position.z)
+          }
         }
       }
       this.#updateSky()

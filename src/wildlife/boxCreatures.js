@@ -1598,6 +1598,298 @@ function makeInsect(o = {}) {
   }
 }
 
+/* ------------------------------------------------------------------ *
+ * 园区昆虫：飞行类（蝴蝶 / 蜻蜓）与爬行类（甲虫 / 瓢虫 / 毛毛虫 / 蚱蜢）
+ * 同样用 createBox 积木语言，和全站动物保持统一风格。
+ * 返回 ctx = { loopFly } 标记飞行类，交给 ZooScene 决定悬空高度与盘旋。
+ * ------------------------------------------------------------------ */
+
+/** 蝴蝶：细身 + 一对大彩色翅膀，翅膀高频扇动，飞行时上下轻飘。 */
+function makeButterfly(o = {}) {
+  const body = mat(o.color || '#6a4b8a')
+  const dark = mat(o.dark || '#2a1a30')
+  const wingA = mat(o.wing || '#ff9f43')
+  const wingB = mat(o.wing2 || '#ffd166')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  // 细长身体
+  g.add(createBox(0.2, 0.2, 1.5, body, 0, 1.4, -0.15))
+  g.add(createBox(0.3, 0.3, 0.35, dark, 0, 1.42, 0.72)) // 头
+  ;[0.12, -0.12].forEach((x) => {
+    g.add(createBox(0.07, 0.07, 0.07, M.eyeWhite, x, 1.48, 0.9))
+    const ant = createBox(0.05, 0.42, 0.05, dark, x, 1.75, 0.86)
+    ant.rotation.z = x > 0 ? -0.5 : 0.5
+    g.add(ant)
+  })
+
+  // 左右大翅膀：每侧上下翅各一片，带斑点
+  const wings = []
+  ;[1, -1].forEach((s) => {
+    const upper = new THREE.Group()
+    upper.position.set(s * 0.12, 1.45, -0.1)
+    const u = createBox(1.5, 0.08, 1.25, wingA, s * 0.85, 0.28, 0.15)
+    u.rotation.z = s * 0.18
+    upper.add(u)
+    upper.add(createBox(0.3, 0.1, 0.3, wingB, s * 1.25, 0.34, 0.35))
+    upper.add(createBox(0.22, 0.1, 0.22, wingB, s * 0.9, 0.34, -0.25))
+    const lower = createBox(1.1, 0.07, 0.85, wingB, s * 0.7, -0.3, -0.55)
+    lower.rotation.z = s * -0.22
+    upper.add(lower)
+    g.add(upper)
+    wings.push({ group: upper, s })
+  })
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    loopFly: true,
+    update(t) {
+      const flap = Math.sin(t * 11) * 0.7
+      wings.forEach(({ group, s }) => { group.rotation.z = s * flap })
+      g.position.y = 1.55 + Math.sin(t * 2.6) * 0.22
+      g.rotation.y = Math.sin(t * 0.8) * 0.35
+      if (acting) {
+        timer += 1 / 60
+        g.rotation.y += Math.sin(timer * 16) * 0.4
+        if (timer > 0.8) { acting = false; timer = 0 }
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
+/** 蜻蜓：细长分节身体 + 四片透明长翅，飞行最快最高。 */
+function makeDragonfly(o = {}) {
+  const body = mat(o.color || '#2a9db5')
+  const dark = mat(o.dark || '#12303a')
+  const wing = mat(o.wing || '#dff4ff', { opacity: 0.55 })
+  const eye = mat(o.eye || '#4de0ff')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  // 长腹分节
+  for (let i = 0; i < 5; i += 1) {
+    g.add(createBox(0.22 - i * 0.02, 0.2, 0.42, i % 2 ? body : dark, 0, 1.5, -0.3 - i * 0.4))
+  }
+  g.add(createBox(0.32, 0.32, 0.4, dark, 0, 1.5, 0.55)) // 胸
+  g.add(createBox(0.42, 0.36, 0.35, body, 0, 1.52, 0.92)) // 大头
+  ;[0.2, -0.2].forEach((x) => g.add(createBox(0.18, 0.18, 0.1, eye, x, 1.56, 1.1)))
+
+  // 四片长翅
+  const wings = []
+  ;[1, -1].forEach((s) => {
+    ;[0.2, -0.25].forEach((z) => {
+      const w = new THREE.Group()
+      w.position.set(s * 0.15, 1.55, z)
+      const blade = createBox(1.7, 0.05, 0.28, wing, s * 0.95, 0.06, 0)
+      blade.rotation.z = s * 0.08
+      w.add(blade)
+      g.add(w)
+      wings.push({ group: w, s })
+    })
+  })
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    loopFly: true,
+    update(t) {
+      const flap = Math.sin(t * 26) * 0.32
+      wings.forEach(({ group, s }, i) => { group.rotation.z = s * (flap + (i % 2) * 0.12) })
+      g.position.y = 2.0 + Math.sin(t * 3.4) * 0.28
+      g.rotation.y = t * 0.5
+      if (acting) {
+        timer += 1 / 60
+        g.rotation.y += Math.sin(timer * 18) * 0.5
+        if (timer > 0.8) { acting = false; timer = 0 }
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
+/** 甲虫 / 瓢虫：圆润鞘翅硬壳，甲虫带角、瓢虫带黑斑点，六足爬行。 */
+function makeBeetle(o = {}) {
+  const body = mat(o.color || '#7a4a2a')
+  const dark = mat(o.dark || '#2a1a10')
+  const shell = mat(o.shell || '#3a2a18')
+  const spot = mat(o.spot || '#1a1008')
+  const lady = !!o.lady
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  // 硬壳鞘翅（瓢虫更圆更扁）
+  const shellW = lady ? 1.45 : 1.15
+  const shellH = lady ? 1.0 : 0.9
+  g.add(createBox(shellW, shellH, 1.7, shell, 0, 1.25, -0.35))
+  g.add(createBox(0.08, shellH * 0.92, 1.65, dark, 0, 1.26, -0.35)) // 鞘翅中缝
+  // 斑点
+  if (lady) {
+    ;[[0.42, 0.3], [-0.42, 0.3], [0.4, -0.55], [-0.4, -0.55], [0, -0.1]].forEach(([x, z]) => {
+      g.add(createBox(0.26, 0.1, 0.26, spot, x, 1.25 + shellH / 2, z - 0.35))
+    })
+  }
+  // 头 + 触角（甲虫给一根角）
+  g.add(createBox(0.7, 0.6, 0.55, body, 0, 1.15, 0.75))
+  g.add(createBox(0.12, 0.12, 0.1, M.eyeWhite, 0.22, 1.25, 1.04))
+  g.add(createBox(0.12, 0.12, 0.1, M.eyeWhite, -0.22, 1.25, 1.04))
+  if (!lady) {
+    const horn = createBox(0.16, 0.6, 0.16, dark, 0, 1.6, 1.05)
+    horn.rotation.x = -0.5
+    g.add(horn)
+  } else {
+    ;[0.2, -0.2].forEach((x) => {
+      const ant = createBox(0.06, 0.32, 0.06, dark, x, 1.5, 1.0)
+      ant.rotation.z = x > 0 ? -0.4 : 0.4
+      g.add(ant)
+    })
+  }
+
+  const legs = []
+  for (let i = 0; i < 3; i += 1) {
+    ;[1, -1].forEach((s) => {
+      const leg = new THREE.Group()
+      leg.position.set(s * 0.5, 1.05, 0.45 - i * 0.55)
+      const upper = createBox(0.12, 0.12, 0.7, dark, s * 0.4, -0.06, 0)
+      upper.rotation.y = s * (0.6 + i * 0.1)
+      leg.add(upper)
+      leg.add(createBox(0.1, 0.5, 0.1, dark, s * 0.72, -0.32, 0.15))
+      g.add(leg)
+      legs.push(leg)
+    })
+  }
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    update(t) {
+      legs.forEach((leg, i) => { leg.rotation.y = Math.sin(t * 5 + i) * 0.18 })
+      g.position.y = 0.04 + Math.abs(Math.sin(t * 2.5)) * 0.05
+      if (acting) {
+        timer += 1 / 60
+        g.rotation.y = Math.sin(timer * 14) * 0.3
+        if (timer > 0.8) { acting = false; timer = 0; g.rotation.y = 0 }
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
+/** 毛毛虫：一串分节圆胖身体 + 短足 + 背上的刚毛，蠕动前进。 */
+function makeCaterpillar(o = {}) {
+  const body = mat(o.color || '#6fae3a')
+  const dark = mat(o.dark || '#2f5a18')
+  const hair = mat(o.hair || '#3a7a20')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const segs = []
+  for (let i = 0; i < 6; i += 1) {
+    const seg = new THREE.Group()
+    seg.position.set(0, 0, 0.95 - i * 0.42)
+    const r = 0.5 - i * 0.03
+    seg.add(createBox(r * 2, r * 1.7, 0.46, i % 2 ? body : dark, 0, 0.9, 0))
+    // 背上的刚毛
+    seg.add(createBox(0.1, 0.34, 0.1, hair, 0, 0.9 + r * 0.85, 0))
+    if (i < 5) {
+      ;[1, -1].forEach((s) => seg.add(createBox(0.12, 0.34, 0.12, dark, s * r * 0.8, 0.35, 0)))
+    }
+    g.add(seg)
+    segs.push(seg)
+  }
+  // 头
+  g.add(createBox(0.72, 0.68, 0.5, body, 0, 1.0, 1.2))
+  ;[0.2, -0.2].forEach((x) => g.add(createBox(0.1, 0.12, 0.1, M.eyeWhite, x, 1.1, 1.46)))
+  ;[0.16, -0.16].forEach((x) => {
+    const ant = createBox(0.06, 0.4, 0.06, hair, x, 1.5, 1.2)
+    ant.rotation.z = x > 0 ? -0.4 : 0.4
+    g.add(ant)
+  })
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    update(t) {
+      // 波浪式蠕动：每节依次抬落
+      segs.forEach((seg, i) => {
+        seg.position.y = Math.max(0, Math.sin(t * 3 - i * 0.7)) * 0.14
+        seg.rotation.x = Math.sin(t * 3 - i * 0.7) * 0.16
+      })
+      g.rotation.y = Math.sin(t * 0.6) * 0.4
+      if (acting) {
+        timer += 1 / 60
+        g.rotation.y += Math.sin(timer * 12) * 0.5
+        if (timer > 0.8) { acting = false; timer = 0 }
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
+/** 蚱蜢：粗壮后腿 + 尖头 + 折叠翅，受惊时弹跳。 */
+function makeGrasshopper(o = {}) {
+  const body = mat(o.color || '#7fb03a')
+  const dark = mat(o.dark || '#3a5a18')
+  const wing = mat(o.wing || '#a8d05a')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  g.add(createBox(0.6, 0.6, 1.5, body, 0, 1.3, -0.25))
+  g.add(createBox(0.72, 0.12, 1.3, wing, 0, 1.65, -0.25)) // 折叠翅
+  g.add(createBox(0.55, 0.55, 0.5, body, 0, 1.32, 0.75)) // 头
+  ;[0.22, -0.22].forEach((x) => {
+    g.add(createBox(0.13, 0.16, 0.1, M.eyeWhite, x, 1.42, 1.02))
+    const ant = createBox(0.05, 0.5, 0.05, dark, x, 1.75, 0.95)
+    ant.rotation.z = x > 0 ? -0.35 : 0.35
+    g.add(ant)
+  })
+  // 强壮后腿
+  const hind = []
+  ;[1, -1].forEach((s) => {
+    const leg = new THREE.Group()
+    leg.position.set(s * 0.35, 1.2, -0.45)
+    const thigh = createBox(0.32, 0.78, 0.32, body, s * 0.3, -0.1, 0)
+    thigh.rotation.z = s * 0.5
+    leg.add(thigh)
+    leg.add(createBox(0.12, 0.8, 0.12, dark, s * 0.62, -0.75, 0.2))
+    g.add(leg)
+    hind.push(leg)
+  })
+  // 前足
+  ;[1, -1].forEach((s) => {
+    g.add(createBox(0.1, 0.7, 0.1, dark, s * 0.32, 0.75, 0.55))
+  })
+
+  let acting = false
+  let timer = 0
+  return {
+    root,
+    update(t) {
+      g.position.y = 0.02 + Math.abs(Math.sin(t * 1.5)) * 0.04
+      g.rotation.y = Math.sin(t * 0.5) * 0.35
+      if (acting) {
+        timer += 1 / 60
+        // 弹跳
+        const jump = Math.sin(Math.min(1, timer / 0.8) * Math.PI)
+        g.position.y = jump * 1.6
+        hind.forEach((leg) => { leg.rotation.x = -jump * 0.8 })
+        if (timer > 0.8) { acting = false; timer = 0; hind.forEach((leg) => { leg.rotation.x = 0 }) }
+      }
+    },
+    trigger() { acting = true; timer = 0 }
+  }
+}
+
 /* ================================================================== *
  * 大体型哺乳类专用骨架
  * ------------------------------------------------------------------ *
@@ -2894,7 +3186,17 @@ const EXACT = {
   // 昆虫视界：三节身体 + 六/八足，而不是四足兽或鸟
   ant: () => makeInsect({ ant: true, color: '#3a2418', dark: '#1a1008' }),
   bee: () => makeInsect({ bee: true, color: '#e6b422', stripe: '#2a2010', dark: '#1a1008' }),
-  spider: () => makeInsect({ spider: true, color: '#4a4038', dark: '#2a231e' })
+  spider: () => makeInsect({ spider: true, color: '#4a4038', dark: '#2a231e' }),
+
+  // 园区昆虫：飞行类（蝴蝶 / 蜻蜓）与爬行类（甲虫 / 瓢虫 / 毛毛虫 / 蚱蜢）
+  butterfly: () => makeButterfly({ color: '#6a4b8a', wing: '#ff9f43', wing2: '#ffd166' }),
+  monarch: () => makeButterfly({ color: '#2a1a10', wing: '#ff7a1a', wing2: '#ffd166', dark: '#141008' }),
+  dragonfly: () => makeDragonfly({ color: '#2a9db5', eye: '#4de0ff' }),
+  beetle: () => makeBeetle({ color: '#7a4a2a', shell: '#3a2a18' }),
+  stag: () => makeBeetle({ color: '#5a3218', shell: '#2a1a0e', dark: '#140c06' }),
+  ladybug: () => makeBeetle({ lady: true, color: '#c82a20', shell: '#d83228', spot: '#180c08' }),
+  caterpillar: () => makeCaterpillar({ color: '#6fae3a', dark: '#3f6a1e' }),
+  grasshopper: () => makeGrasshopper({ color: '#7fb03a', wing: '#a8d05a' })
 }
 
 const BIRD_OPTS = {
@@ -3154,6 +3456,7 @@ export function boxCritter(shape, color, id = '', opts = {}) {
   outer.userData.trigger = () => inst.trigger?.()
   outer.userData.motion = spec.motion
   outer.userData.boxKind = spec.kind
+  outer.userData.loopFly = !!inst.loopFly
   // 共享几何/材质不随单个场景释放
   outer.traverse((o) => { o.userData.fromCreatureCache = true })
   return outer
