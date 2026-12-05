@@ -6,7 +6,7 @@
  * 最终画面：
  *   左侧地球（可拖拽旋转、点击大洲光球进入动物世界）
  *   右侧月面地表（不显示完整月球，只看到脚下的月壤、陨石坑与远方地平线；
- *                 宇航员与六枚模块脚印落在地面上）
+ *                 插旗宇航员与六面模块旗帜立在地面上）
  *
  * 两个来源页面：sapce_sonnet.html（演化）与 space_boat_sonnet.html（登月），
  * 这里把它们的视觉语言合并成同一套 Three.js 场景，避免在站内再挂一个独立 canvas。
@@ -81,6 +81,9 @@ export class PortalScene {
     this.pointer = new THREE.Vector2()
     this.hits = []
     this._tmp = new THREE.Vector3()
+    // 旗帜锚点：屏幕百分比基准 → 月面世界坐标（杆底），每帧投影回屏幕，缩放时才不会脱离月面
+    this.footprintBasis = null
+    this.footprintAnchors = null
   }
 
   init() {
@@ -503,7 +506,10 @@ export class PortalScene {
     const narrow = clamp((1.6 - this.camera.aspect) / 1.14)
     this.figuresX = lerp(-13.8, -2.6, narrow)
     this.figuresScaleBase = lerp(1, 0.7, narrow)
-    if (this.moonFigures) this.moonFigures.position.x = this.figuresX
+    if (this.moonFigures) {
+      this.moonFigures.position.x = this.figuresX
+      this.moonFigures.userData.setNarrow?.(narrow)
+    }
   }
 
   #pick(event) {
@@ -541,10 +547,23 @@ export class PortalScene {
     const edge = project(origin.clone().add(new THREE.Vector3(0, 3.4 * this.earthSpin.scale.x, 0)))
     const earthPxRadius = Math.hypot(edge.x - center.x, edge.y - center.y)
 
+    // 旗帜投影：杆底世界锚点 → 当前屏幕位置，scale 随相机距离变化（近大远小）
+    const flags = (this.footprintAnchors || []).map((a) => {
+      const p = a.world.clone().project(this.camera)
+      const dist = this.camera.position.distanceTo(a.world)
+      return {
+        key: a.key,
+        x: (p.x * 0.5 + 0.5) * this.width,
+        y: (-p.y * 0.5 + 0.5) * this.height,
+        scale: clamp(a.baseDist / Math.max(0.001, dist), 0.45, 2.2)
+      }
+    })
+
     this.onLayout({
       earth: center,
       earthRadius: earthPxRadius,
       points,
+      flags,
       finished: this.finished
     })
   }
@@ -566,6 +585,28 @@ export class PortalScene {
 
   setReduced(value) {
     this.reduced = !!value
+  }
+
+  /**
+   * 把旗帜杆底的屏幕百分比基准反投影到月面平面，存成世界坐标锚点。
+   * 之后每帧按当前相机投影回屏幕，滚轮缩放时旗帜就能真正插在月面上、不再漂移。
+   */
+  setFootprintBasis(list) {
+    if (!list || !list.length) return
+    const cam = this.camera.clone()
+    cam.position.set(0, 0.4, 26) // 定格基准相机（zoom=1）
+    cam.lookAt(0, 0, 0)
+    cam.updateMatrixWorld()
+    const groundY = -6.4
+    this.footprintBasis = list
+    this.footprintAnchors = list.map((p) => {
+      const ndc = new THREE.Vector3((p.x / 100) * 2 - 1, 1 - (p.y / 100) * 2, 0.5)
+      ndc.unproject(cam)
+      const dir = ndc.sub(cam.position).normalize()
+      const t = (groundY - cam.position.y) / dir.y
+      const world = cam.position.clone().addScaledVector(dir, t)
+      return { key: p.key, world, baseDist: cam.position.distanceTo(world) }
+    })
   }
 
   refresh() {

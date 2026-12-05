@@ -14,7 +14,7 @@
       <button type="button" class="skip-btn" @click="skipIntro">跳过动画 ›</button>
     </div>
 
-    <!-- 最终画面：右上地球（可旋转选大洲）+ 下方月面 + 左侧宇航员 + S 形脚印 -->
+    <!-- 最终画面：右上地球（可旋转选大洲）+ 下方月面 + 左侧插旗宇航员 + 6 面模块旗帜 -->
     <template v-if="finished">
       <header class="portal-top">
         <div class="brand">
@@ -34,7 +34,7 @@
       <!-- 月面标题（对齐 space_boat_sonnet 的居中标题与提示） -->
       <div class="moon-heading">
         <h2>月球 · 静海基地</h2>
-        <p>点击脚印上的标识，展开该模块的全部页面</p>
+        <p>拂去旗帜上的月尘，点击标识展开该模块的全部页面</p>
       </div>
 
       <!-- 地球标签：跟随 3D 地球，位于球体下方 -->
@@ -57,49 +57,31 @@
         <span class="tag-dot"></span>{{ point.name }}
       </button>
 
-      <!-- 着陆器与宇航员已改为 Three.js 3D 模型，见 PortalScene.moonFigures -->
-      <!-- 六枚脚印 + 它们之间的小脚印：沿 S 形排列，点击徽章进模块 -->
-      <div class="steps">
-        <template v-for="(m, i) in stepPath" :key="'seg' + i">
-          <span
-            v-for="j in 3"
-            :key="`trail-${i}-${j}`"
-            class="trail"
-            :style="trailStyle(m, i, j)"
-          >
-            <span
-              class="footprint-wrap"
-              :style="{ transform: `translate(-50%, -50%) rotate(${trailAngle(m, i)}deg)` }"
-            ><span class="footprint"><span class="soil-texture"></span></span></span>
-          </span>
-        </template>
-
+      <!-- 宇航员由中国国旗换成 Three.js 3D 模型，见 moonFigures.js -->
+      <!-- 六面旗帜锚在月面上：旗杆立在月壤里，旗面覆盖月尘，拂尘后露出流转的标识 -->
+      <div class="flags">
         <button
           v-for="m in steps"
           :key="m.key"
           type="button"
-          class="step"
+          class="flag"
           :class="'fp-' + m.key"
           :aria-label="`进入模块：${m.name}`"
-          :style="{
-            left: m.x + '%', top: m.y + '%',
-            '--k': stepScale(m), '--c': m.color, '--r': stepAngle(m) + 'deg',
-            '--d': m.delay + 's'
-          }"
+          :style="flagStyle(m)"
           @click="goModule(m)"
           @mouseenter="dustBurst(m, $event)"
           @mouseleave="dustStop"
         >
-          <!-- 直接照参考页：横向深坑脚印 + 月壤噪点 + 挖空的防滑纹 + 凹槽标识 + 浮尘 -->
-          <span class="footprint-wrap">
-            <span class="footprint">
-              <span class="soil-texture"></span>
+          <span class="flag-art">
+            <span class="flag-pole"><i class="pole-ball"></i><i class="pole-foot"></i></span>
+            <span class="flag-cloth">
+              <span class="cloth-folds"></span>
               <span class="logo-box">
                 <span class="logo-content">
                   <span class="logo-icon">{{ m.icon }}</span><span class="logo-text">{{ m.name }}</span>
                 </span>
-                <span class="dust-cover"></span>
               </span>
+              <span class="dust-cover"></span>
             </span>
           </span>
         </button>
@@ -111,46 +93,13 @@
       <div v-if="toast" class="toast">{{ toast }}</div>
     </template>
 
-    <!--
-      脚印分层：扬起的月壤边缘 → 压实的凹坑 → 鞋底纹 → 颗粒。
-      渐变与描边都在 symbol 内部写死，因为 <use> 的影子树不能被外部 CSS 选择器命中。
-    -->
+    <!-- 月尘的不规则掩埋边缘：给旗面上的浮尘用 -->
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
       <defs>
-        <linearGradient id="portal-print-pit" x1="0" y1="0" x2="0.85" y2="1">
-          <stop offset="0" stop-color="#282a31" />
-          <stop offset=".5" stop-color="#41434b" />
-          <stop offset="1" stop-color="#666970" />
-        </linearGradient>
-        <!-- 照参考页：浮尘的不规则掩埋边缘 -->
         <filter id="portal-dust-filter">
           <feTurbulence type="fractalNoise" baseFrequency="0.15" numOctaves="4" result="dustNoise" />
           <feDisplacementMap in="SourceGraphic" in2="dustNoise" scale="14" xChannelSelector="R" yChannelSelector="G" />
         </filter>
-        <symbol id="portal-boot-shape" viewBox="0 0 100 48">
-          <!-- 横向的 Apollo 月面靴底：踩进月壤后四周挤出松土 -->
-          <g fill="#c9cacc" opacity=".34">
-            <rect x="3" y="3" width="94" height="42" rx="18" transform="translate(1 1.6)" />
-          </g>
-          <!-- 压实凹坑 -->
-          <rect x="4.5" y="4.5" width="91" height="39" rx="16" fill="url(#portal-print-pit)" opacity=".9" />
-          <!-- 坑壁：一侧暗、一侧反光，制造下陷体积 -->
-          <rect x="4.5" y="4.5" width="91" height="39" rx="16" fill="none" stroke="#1e2026" stroke-width="1.8" opacity=".55" />
-          <path d="M20 7q-12 0-13 11v12q1 11 13 12" fill="none" stroke="#f2f2f3" stroke-width="1.3" opacity=".48" stroke-linecap="round" />
-          <!-- Apollo 靴底横向防滑纹（竖条），中间留空给标识 -->
-          <g fill="none" stroke="#0f1116" stroke-width="2.6" opacity=".4" stroke-linecap="round">
-            <path d="M20 13v22M29 12v24M38 12v24M62 12v24M71 12v24M80 13v22" />
-          </g>
-          <g fill="none" stroke="#d8d9dc" stroke-width="1" opacity=".32" stroke-linecap="round">
-            <path d="M21.5 13v22M30.5 12v24M39.5 12v24M63.5 12v24M72.5 12v24M81.5 13v22" />
-          </g>
-          <!-- 边缘散落的月壤颗粒 -->
-          <g fill="#ececee" opacity=".55">
-            <circle cx="2.5" cy="16" r="1" /><circle cx="97.5" cy="22" r="1.2" />
-            <circle cx="5" cy="44" r=".9" /><circle cx="95" cy="40" r="1" />
-            <circle cx="24" cy="45.5" r=".9" /><circle cx="76" cy="45.5" r="1" />
-          </g>
-        </symbol>
       </defs>
     </svg>
   </div>
@@ -179,58 +128,44 @@ const layout = ref({ points: [] })
 const visiblePoints = computed(() => (layout.value.points || []).filter((p) => p.facing && p.z < 1))
 const earthPos = computed(() => layout.value.earth || null)
 const earthRadius = computed(() => layout.value.earthRadius || 80)
+const flagProj = computed(() => layout.value.flags || [])
+let basisReady = false
 
-// 窄屏下 3D 出舱模型缩在画面中央，脚印要整体下移铺到模型前方，避免压住宇航员和着陆器
+// 用投影像素坐标定位旗帜（scene 锚定到月面世界坐标），没有投影时退回百分比基准
+function anchored(m) {
+  return flagProj.value.find((f) => f.key === m.key) || null
+}
+
+// 窄屏下 3D 出舱模型缩在画面中央，旗帜整体下移插到模型前方，避免压住宇航员
 const NARROW_POS = {
-  cosmos: { x: 15, y: 83, s: 0.8 },
-  life: { x: 28, y: 89, s: 0.88 },
-  knowledge: { x: 41, y: 83, s: 0.96 },
-  sport: { x: 55, y: 90, s: 1.04 },
-  games: { x: 69, y: 84, s: 1.12 },
-  lab: { x: 84, y: 91, s: 1.2 }
+  cosmos: { x: 15, y: 76, s: 0.8 },
+  life: { x: 28, y: 83, s: 0.88 },
+  knowledge: { x: 41, y: 77, s: 0.96 },
+  sport: { x: 55, y: 84, s: 1.04 },
+  games: { x: 69, y: 78, s: 1.12 },
+  lab: { x: 84, y: 85, s: 1.2 }
 }
 const isNarrow = ref(typeof window !== 'undefined' && window.innerWidth <= 560)
 
-// 六枚脚印沿路径左右交替；入口定义集中在 site/modules.js，门户只保留视觉样式
+// 六面旗帜沿月面排开；入口定义集中在 site/modules.js，门户只保留视觉样式
 const steps = computed(() => PORTAL_STEPS.map((m, i) => {
   const pos = isNarrow.value ? (NARROW_POS[m.key] || m) : m
   return { ...m, ...pos, delay: (i * 0.14).toFixed(2) }
 }))
 
-// 脚印之间的路径点：从宇航员脚下出发，向右前方铺开的交错足迹
-const stepPath = computed(() => {
-  const start = isNarrow.value ? { x: 12, y: 80, s: 0.55 } : { x: 23, y: 71, s: 0.6 }
-  const pts = [start, ...steps.value]
-  return pts.slice(0, -1).map((a, i) => ({ a, b: pts[i + 1] }))
-})
-
 function stepScale(m) {
   return typeof m === 'number' ? m : (m.s ?? (0.75 + (m.y - 78) / 12 * 0.55))
 }
 
-function stepAngle(m) {
-  const list = steps.value
-  const i = list.findIndex((s) => s.key === m.key)
-  // 横向靴底只做小幅摆动；角度太大会把脚印竖起来，标识就嵌不进鞋底
-  const wobble = [ -14, 12, -10, 14, -12, 10 ]
-  return (wobble[i % wobble.length] ?? 0).toFixed(1)
-}
-
-function trailAngle(seg, i) {
-  // 小脚印跟随左右交替轻微摆动，和主脚印的靴底方向一致
-  return ((i % 2 ? 10 : -10) + (seg.a.x - 16) * 0.1).toFixed(1)
-}
-
-function trailStyle(seg, i, j) {
-  const fr = j / 4
-  const side = (j % 2 ? 1 : -1) * 2.2
-  const rad = trailAngle(seg, i) * Math.PI / 180
-  const x = seg.a.x + (seg.b.x - seg.a.x) * fr + Math.cos(rad) * side
-  const y = seg.a.y + (seg.b.y - seg.a.y) * fr + Math.sin(rad) * side
-  const k = (seg.a.s ?? 0.6) + ((seg.b.s ?? 0.8) - (seg.a.s ?? 0.6)) * fr
+// 旗帜定位：优先用 scene 投影出的像素坐标（杆底锚在月面上），否则退回百分比基准
+function flagStyle(m) {
+  const p = anchored(m)
   return {
-    left: x + '%', top: y + '%',
-    '--k': k.toFixed(2), '--d': (0.4 + i * 0.14 + j * 0.05).toFixed(2) + 's'
+    left: p ? p.x + 'px' : m.x + '%',
+    top: p ? p.y + 'px' : m.y + '%',
+    '--k': (stepScale(m) * (p ? p.scale : 1)).toFixed(2),
+    '--c': m.color,
+    '--d': m.delay + 's'
   }
 }
 
@@ -251,6 +186,7 @@ function replay() {
   finished.value = false
   stageIndex.value = 0
   progress.value = 0
+  basisReady = false // 新场景要重新初始化月面锚点，否则缩放时旗帜退回百分比定位
   if (scene) {
     scene.dispose()
     scene = null
@@ -264,13 +200,13 @@ function goRegion(id) {
   router.push({ path: '/wildlife', query: { region: id } })
 }
 
-// 脚印不再直接跳单一页面：展开该模块的菜单面板，把它的全部分组页面摊开。
+// 旗帜不再直接跳单一页面：展开该模块的菜单面板，把它的全部分组页面摊开。
 // 面板里仍保留「直接进入」按钮，想一步到位的用户不受影响。
 function goModule(mod) {
   window.dispatchEvent(new CustomEvent('hyc:open-menu', { detail: { module: mod.key } }))
 }
 
-// ---- 风吹月尘粒子：照参考页，鼠标悬停脚印时喷发灰尘 + 彩色流光 ----
+// ---- 拂尘粒子：鼠标悬停旗帜时，旗面上的月尘向下飘落 + 彩色流光 ----
 let windCtx = null
 let windW = 0
 let windH = 0
@@ -286,21 +222,22 @@ function resizeWind() {
 
 class DustParticle {
   constructor(cx, cy, isGlow = false, glowColor = '#fff') {
-    this.x = cx + (Math.random() - 0.5) * 90
-    this.y = cy + (Math.random() - 0.5) * 34
-    this.vx = Math.random() * 4 + 2.2
-    this.vy = -(Math.random() * 1.8 + 0.3) + Math.sin(this.x * 0.05)
-    this.size = isGlow ? (Math.random() * 2.2 + 1) : (Math.random() * 3.4 + 1)
+    // 从旗面范围里随机出生，之后受重力向下飘落
+    this.x = cx + (Math.random() - 0.5) * 74
+    this.y = cy + (Math.random() - 0.5) * 26
+    this.vx = (Math.random() - 0.5) * 1.6
+    this.vy = Math.random() * 0.8 + 0.2
+    this.size = isGlow ? (Math.random() * 2 + 1) : (Math.random() * 3 + 1.2)
     this.alpha = Math.random() * 0.7 + 0.3
-    this.decay = Math.random() * 0.012 + 0.008
+    this.decay = Math.random() * 0.011 + 0.007
     this.isGlow = isGlow
-    this.color = isGlow ? glowColor : `rgb(${95 + Math.random() * 35}, ${95 + Math.random() * 35}, ${100 + Math.random() * 35})`
+    this.color = isGlow ? glowColor : `rgb(${110 + Math.random() * 30}, ${110 + Math.random() * 30}, ${114 + Math.random() * 30})`
   }
   update() {
     this.x += this.vx
     this.y += this.vy
-    this.vx *= 1.01
-    this.vy -= 0.02
+    this.vx *= 0.99
+    this.vy += 0.035 // 重力：月尘向下飘落
     this.alpha -= this.decay
   }
   draw(ctx) {
@@ -324,7 +261,7 @@ function dustBurst(mod, e) {
   const r = e.currentTarget.getBoundingClientRect()
   const cx = r.left + r.width / 2
   const cy = r.top + r.height / 2
-  for (let i = 0; i < 46; i += 1) windParticles.push(new DustParticle(cx, cy))
+  for (let i = 0; i < 52; i += 1) windParticles.push(new DustParticle(cx, cy))
 }
 
 function dustStop() { activeMod = null }
@@ -335,9 +272,9 @@ function animateWind() {
   windCtx.clearRect(0, 0, windW, windH)
 
   if (activeMod) {
-    const step = document.querySelector(`.step.fp-${activeMod.key}`)
-    if (step) {
-      const r = step.getBoundingClientRect()
+    const flag = document.querySelector(`.flag.fp-${activeMod.key}`)
+    if (flag) {
+      const r = flag.getBoundingClientRect()
       const cx = r.left + r.width / 2
       const cy = r.top + r.height / 2
       if (Math.random() > 0.35) windParticles.push(new DustParticle(cx, cy))
@@ -360,7 +297,14 @@ function mount(skipIntro = route.query.final === '1') {
       stage.value = data
       stageIndex.value = data.index
     },
-    onLayout: (data) => { layout.value = data },
+    onLayout: (data) => {
+      layout.value = data
+      // 定格后用基准百分比初始化月面锚点，之后旗帜就跟着 3D 相机一起缩放
+      if (data.finished && !basisReady) {
+        basisReady = true
+        scene?.setFootprintBasis(steps.value.map((m) => ({ key: m.key, x: m.x, y: m.y })))
+      }
+    },
     onEnd: () => { finished.value = true }
   })
   scene.init()
@@ -375,7 +319,16 @@ function mount(skipIntro = route.query.final === '1') {
   }, 120)
 }
 
-function syncNarrow() { isNarrow.value = window.innerWidth <= 560; resizeWind() }
+function syncNarrow() {
+  const next = window.innerWidth <= 560
+  const changed = next !== isNarrow.value
+  isNarrow.value = next
+  resizeWind()
+  // 窄屏切换后基准坐标变了，重建月面锚点
+  if (changed && basisReady && scene) {
+    scene.setFootprintBasis(steps.value.map((m) => ({ key: m.key, x: m.x, y: m.y })))
+  }
+}
 
 function startWind() {
   if (windCtx || !windRef.value) return
@@ -385,7 +338,7 @@ function startWind() {
   animateWind()
 }
 
-// 脚印只在 finished 后出现，画布也要等它出现再初始化
+// 旗帜只在 finished 后出现，画布也要等它出现再初始化
 watch(finished, (v) => { if (v) requestAnimationFrame(startWind) })
 
 onMounted(() => {
@@ -432,8 +385,7 @@ onUnmounted(() => {
 .hidden .moon-heading,
 .hidden .earth-label,
 .hidden .region-tag,
-.hidden .step,
-.hidden .trail {
+.hidden .flag {
   opacity: 0;
   pointer-events: none;
 }
@@ -663,105 +615,125 @@ onUnmounted(() => {
   box-shadow: 0 0 8px currentColor;
 }
 
-/* 脚印入口：沿 S 形排列，带小脚印与图标徽章 */
-.steps {
+/* 旗帜入口：杆底插在锚点，旗面朝右展开，六面沿月面排开 */
+.flags {
   position: absolute;
   inset: 0;
   z-index: 7;
   pointer-events: none;
 }
 
-.step, .trail {
+.flag {
   position: absolute;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -100%);
+  transform-origin: 50% 100%; /* 缩放围绕杆底，窄屏整体缩小时杆底不动 */
   opacity: 0;
-}
-
-.finished .step, .finished .trail {
-  animation: pop 0.55s ease-out forwards;
-  animation-delay: var(--d);
-}
-
-@keyframes pop {
-  from { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
-  /* 终态用变量：窄屏靠 --s 整体缩小，动画 forwards 才不会把缩放顶回去 */
-  to { opacity: 1; transform: translate(-50%, -50%) scale(var(--s, 1)); }
-}
-
-/* 直接照参考页：横向圆角脚印本体 + 深坑多层内阴影 */
-.footprint-wrap {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%) rotate(var(--r));
-  transition: transform 0.4s ease;
-}
-
-.footprint {
-  position: relative;
-  width: calc(11px * 10 * var(--k));
-  height: calc(11px * 4.6 * var(--k));
-  border-radius: 45px 55px 55px 45px / 50px;
-  background-color: #38383b;
-  /* 踩进月壤：内凹暗影 + 外沿反光 + 一圈隆起的松土 */
-  box-shadow:
-    inset 8px 12px 15px rgba(0, 0, 0, 0.9),
-    inset -4px -6px 10px rgba(255, 255, 255, 0.15),
-    -4px -6px 8px rgba(0, 0, 0, 0.7),
-    5px 8px 12px rgba(255, 255, 255, 0.12),
-    0 0 0 6px rgba(50, 50, 53, 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* 鞋底防滑横纹：两边留出中间给标识 */
-.footprint::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: repeating-linear-gradient(
-    90deg,
-    transparent 0, transparent 8px,
-    rgba(0, 0, 0, 0.45) 9px, rgba(0, 0, 0, 0.5) 12px,
-    rgba(255, 255, 255, 0.08) 14px
-  );
-  -webkit-mask-image: radial-gradient(ellipse 65% 70% at center, transparent 45%, black 60%);
-  mask-image: radial-gradient(ellipse 65% 70% at center, transparent 45%, black 60%);
-  pointer-events: none;
-}
-
-/* 脚印内的月壤颗粒感层 */
-.soil-texture {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.25'/%3E%3C/svg%3E");
-  mix-blend-mode: overlay;
-  pointer-events: none;
-}
-
-.step {
   pointer-events: auto;
   cursor: pointer;
   background: none;
   border: 0;
   padding: 0;
   color: #fff;
-  width: calc(11px * 12 * var(--k));
-  height: calc(11px * 7 * var(--k));
+  width: calc(72px * var(--k));
+  height: calc(96px * var(--k));
   outline: none;
 }
 
-/* trail 小脚印沿用深坑脚印本体，缩小即可 */
-.trail .footprint {
-  width: calc(11px * 2.8 * var(--k));
-  height: calc(11px * 1.34 * var(--k));
+.finished .flag {
+  animation: flagPop 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) forwards;
+  animation-delay: var(--d);
+}
+
+@keyframes flagPop {
+  from { opacity: 0; transform: translate(-50%, -100%) scale(0.3); }
+  to { opacity: 1; transform: translate(-50%, -100%) scale(var(--s, 1)); }
+}
+
+.flag-art {
+  position: absolute;
+  inset: 0;
+}
+
+/* 旗杆：金属质感 + 顶端圆球 + 插入月壤的底座 */
+.flag-pole {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: calc(3px * var(--k));
+  height: 100%;
+  transform: translateX(-50%);
+  border-radius: calc(2px * var(--k));
+  background: linear-gradient(90deg, #4a4f58 0%, #d8dee6 32%, #f4f7fb 50%, #9aa3b0 72%, #3e434b 100%);
+  box-shadow: calc(2px * var(--k)) 0 calc(3px * var(--k)) rgba(0, 0, 0, 0.65);
+}
+
+.pole-ball {
+  position: absolute;
+  left: 50%;
+  top: calc(-5px * var(--k));
+  width: calc(11px * var(--k));
+  height: calc(11px * var(--k));
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff9dc, #e9c569 45%, #8a6b22 100%);
+  box-shadow: 0 0 calc(8px * var(--k)) rgba(255, 220, 130, 0.55);
+}
+
+.pole-foot {
+  position: absolute;
+  left: 50%;
+  bottom: calc(-4px * var(--k));
+  width: calc(22px * var(--k));
+  height: calc(8px * var(--k));
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #4a4b50 0%, rgba(70, 71, 76, 0.5) 55%, transparent 78%);
+}
+
+/* 旗面：从旗杆向右展开，缓慢摆动，布料褶皱用叠加渐变表现 */
+.flag-cloth {
+  position: absolute;
+  left: calc(50% + 2px * var(--k));
+  top: calc(9px * var(--k));
+  width: calc(62px * var(--k));
+  height: calc(40px * var(--k));
+  border-radius: calc(2px * var(--k)) calc(9px * var(--k)) calc(9px * var(--k)) calc(2px * var(--k));
+  background: linear-gradient(105deg, #2c303c 0%, #1c1f28 42%, #343947 100%);
   box-shadow:
-    inset 3px 4px 6px rgba(0, 0, 0, 0.85),
-    inset -1px -2px 4px rgba(255, 255, 255, 0.12),
-    0 0 0 2px rgba(50, 50, 53, 0.5);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+    inset calc(4px * var(--k)) 0 calc(8px * var(--k)) rgba(0, 0, 0, 0.55),
+    calc(3px * var(--k)) calc(5px * var(--k)) calc(11px * var(--k)) rgba(0, 0, 0, 0.55);
+  transform-origin: left center;
+  animation: flagWave 3s ease-in-out infinite;
+  animation-delay: calc(var(--d) * -1);
+  overflow: hidden;
+}
+
+@keyframes flagWave {
+  0%, 100% { transform: skewY(-2.5deg) scaleY(1); }
+  50% { transform: skewY(3deg) scaleY(0.93); }
+}
+
+/* 布料褶皱 + 掠过的光泽 */
+.cloth-folds {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.05) 0, rgba(255, 255, 255, 0.05) calc(3px * var(--k)),
+      rgba(0, 0, 0, 0.12) calc(7px * var(--k)), rgba(0, 0, 0, 0.12) calc(11px * var(--k))
+    ),
+    linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.12) 48%, transparent 62%);
+  background-size: 100% 100%, 240% 100%;
+  animation: sheen 4s linear infinite;
+  opacity: 0.8;
+}
+
+@keyframes sheen {
+  from { background-position: 0 0, 160% 0; }
+  to { background-position: 0 0, -80% 0; }
 }
 
 /* 六个标识各自的液体波浪贴图 + 专属渐变，风格取自参考页面 */
@@ -772,7 +744,7 @@ onUnmounted(() => {
 .fp-games { --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 200'%3E%3Cpath fill='%23ff0844' fill-opacity='0.7' d='M0,110 C150,10 350,210 500,110 C650,10 700,190 800,110 L800,200 L0,200 Z'/%3E%3C/svg%3E"); --grad: linear-gradient(135deg, #00dbde 0%, #fc00ff 50%, #00f2fe 100%); }
 .fp-lab { --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 200'%3E%3Cpath fill='%2370ff00' fill-opacity='0.65' d='M0,100 C130,200 370,0 500,100 C630,200 720,0 800,100 L800,200 L0,200 Z'/%3E%3C/svg%3E"); --grad: linear-gradient(135deg, #00c6ff 0%, #0072ff 50%, #a8ff78 100%); }
 
-/* 标识凹槽：平时和脚印同为月壤灰，像压进泥土里 */
+/* 标识凹槽：像绣在旗面上的徽章 */
 .logo-box {
   position: absolute;
   left: 50%;
@@ -782,25 +754,25 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: calc(2px * var(--k));
-  padding: calc(2.5px * var(--k)) calc(5px * var(--k));
+  gap: calc(1.5px * var(--k));
+  padding: calc(2px * var(--k)) calc(4px * var(--k));
   border-radius: 99px;
-  background: rgba(30, 30, 32, 0.4);
-  box-shadow: inset 2px 3px 5px rgba(0, 0, 0, 0.8), 1px 1px 1px rgba(255, 255, 255, 0.1);
+  background: rgba(16, 18, 24, 0.55);
+  box-shadow: inset 1px 2px 4px rgba(0, 0, 0, 0.85), 1px 1px 1px rgba(255, 255, 255, 0.08);
   transition: background 0.6s, box-shadow 0.6s;
 }
 
-/* 图标 + 文字同色：平时月壤灰带岩石雕刻高光阴影；准备好液体背景但默认隐藏 */
+/* 图标 + 文字同色：平时蒙尘的月壤灰；液体背景预备好、悬停才显现 */
 .logo-content {
   display: flex;
   align-items: center;
   gap: calc(2px * var(--k));
   white-space: nowrap;
-  font-size: calc(11px * 1.35 * var(--k));
+  font-size: calc(11px * 1.2 * var(--k));
   font-weight: 900;
-  letter-spacing: calc(1px * var(--k));
-  color: rgba(75, 75, 80, 0.7);
-  text-shadow: -1px -1px 1px rgba(0, 0, 0, 0.9), 1px 1px 1px rgba(255, 255, 255, 0.15);
+  letter-spacing: calc(0.6px * var(--k));
+  color: rgba(112, 114, 122, 0.88);
+  text-shadow: -1px -1px 1px rgba(0, 0, 0, 0.9), 1px 1px 1px rgba(255, 255, 255, 0.12);
   background-image: var(--wave), var(--grad);
   background-size: 200% 200%;
   background-position: 0% 60%, 0% 50%;
@@ -809,30 +781,30 @@ onUnmounted(() => {
   transition: color 0.6s ease, text-shadow 0.6s ease, filter 0.6s ease;
 }
 
-.logo-icon { font-size: calc(11px * 1.5 * var(--k)); line-height: 1; }
+.logo-icon { font-size: calc(11px * 1.3 * var(--k)); line-height: 1; }
 
-/* 掩埋标识的月尘：不规则的灰色团块 */
+/* 铺满旗面的月尘：不规则的灰色团块，把整面旗盖住 */
 .dust-cover {
   position: absolute;
-  inset: calc(-4px * var(--k));
+  inset: calc(-2px * var(--k));
   z-index: 5;
   pointer-events: none;
-  border-radius: 99px;
-  /* 只堆几团不规则浮尘，中间留缝，平时能隐约看到月壤灰的雕刻文字 */
+  border-radius: inherit;
   background:
-    radial-gradient(ellipse 42% 60% at 18% 62%, #48484b 12%, transparent 70%),
-    radial-gradient(ellipse 46% 58% at 84% 40%, #3d3d40 14%, transparent 72%),
-    radial-gradient(ellipse 40% 46% at 52% 12%, #424245 10%, transparent 68%),
-    radial-gradient(ellipse 60% 34% at 50% 96%, #3f3f42 12%, transparent 72%);
+    radial-gradient(ellipse 46% 52% at 16% 68%, #4b4c50 14%, transparent 72%),
+    radial-gradient(ellipse 50% 48% at 82% 34%, #414247 16%, transparent 74%),
+    radial-gradient(ellipse 42% 40% at 50% 8%, #47484c 12%, transparent 70%),
+    radial-gradient(ellipse 64% 32% at 48% 94%, #3e3f43 16%, transparent 74%),
+    linear-gradient(180deg, rgba(88, 89, 94, 0.42), rgba(58, 59, 63, 0.3));
   filter: url(#portal-dust-filter) blur(1px);
-  opacity: 0.92;
+  opacity: 0.94;
   transform: translate(0, 0) scale(1);
   transition: transform 1.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 1s ease, filter 1.2s ease;
 }
 
-/* 悬停 1：一阵风把月尘向右上方吹散虚化 */
-.step:hover .dust-cover {
-  transform: translate(calc(34px * var(--k)), calc(-16px * var(--k))) scale(1.4) rotate(8deg);
+/* 悬停 1：一阵风把旗面上的月尘吹落、向右上飘散虚化 */
+.flag:hover .dust-cover {
+  transform: translate(calc(30px * var(--k)), calc(-14px * var(--k))) scale(1.35) rotate(8deg);
   opacity: 0;
   filter: url(#portal-dust-filter) blur(12px);
 }
@@ -848,13 +820,13 @@ onUnmounted(() => {
 }
 
 /* 悬停 2：凹槽变深并透出专属辉光 */
-.step:hover .logo-box {
-  background: rgba(10, 10, 14, 0.85);
+.flag:hover .logo-box {
+  background: rgba(10, 10, 14, 0.88);
   box-shadow: inset 4px 6px 12px #000, inset -2px -2px 6px rgba(255, 255, 255, 0.1), 0 0 15px var(--c);
 }
 
 /* 悬停 3：文字变透明让底部液体显现，波浪横向翻滚流转 */
-.step:hover .logo-content {
+.flag:hover .logo-content {
   color: transparent;
   text-shadow: 0 0 12px var(--c);
   animation: liquidFlow 3s linear infinite;
@@ -867,7 +839,7 @@ onUnmounted(() => {
   100% { background-position: 200% 60%, 0% 50%; }
 }
 
-.step:active .logo-content { transform: scale(0.9); }
+.flag:active .logo-content { transform: scale(0.9); }
 
 .toast {
   position: absolute;
@@ -891,9 +863,9 @@ onUnmounted(() => {
   .moon-heading { top: 6%; }
 }
 
-/* 窄屏六枚脚印按百分比排布，间距只有 ~50px，不缩会互相压住 */
+/* 窄屏六面旗帜按百分比排布，间距只有 ~50px，不缩会互相压住 */
 @media (max-width: 560px) {
-  .step { --s: 0.4; }
+  .flag { --s: 0.72; }
   .moon-heading h2 { font-size: 15px; }
   .moon-heading p { font-size: 11px; }
   /* 顶部按钮改成两行后，月面标题要让开，否则叠在一起 */

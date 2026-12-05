@@ -1,5 +1,5 @@
 /**
- * 月面出舱 3D 模型：着陆器 + 宇航员。
+ * 月面出舱 3D 模型：插旗宇航员 + 五星红旗。
  *
  * 沿用动物模型的做法：用基础几何体分件拼装，Group 做层级骨架，
  * 避免继续用 SVG 剪影。模型原点在月壤表面，y 轴向上，正面朝 +z。
@@ -19,6 +19,10 @@ const MAT = {
   pack: standard(0xa8b4c2, { flatShading: false, roughness: 0.85 }),
   boot: standard(0x788494),
   glass: standard(0x8e6b28, { metalness: 0.72, roughness: 0.14, emissive: 0x1b1204 }),
+  pole: standard(0xd8dce2, { metalness: 0.55, roughness: 0.32 }),
+  finial: standard(0xf6d77a, { metalness: 0.7, roughness: 0.25, emissive: 0x3a2a06 }),
+  flag: new THREE.MeshStandardMaterial({ color: 0xde2910, roughness: 0.82, side: THREE.DoubleSide }),
+  star: new THREE.MeshStandardMaterial({ color: 0xffde00, roughness: 0.6, side: THREE.DoubleSide, emissive: 0x4a3a00 }),
   panel: standard(0x33415a, { emissive: 0x0a1830 }),
   red: new THREE.MeshBasicMaterial({ color: 0xff6a5c }),
   blue: new THREE.MeshBasicMaterial({ color: 0x9fdcff }),
@@ -45,6 +49,64 @@ function strut(parent, a, b, radius, material) {
   m.quaternion.setFromUnitVectors(UP, dir.normalize())
   parent.add(m)
   return m
+}
+
+/** 五角星平面（一个角朝上），用于五星红旗。 */
+function starShape(outer, inner) {
+  const shape = new THREE.Shape()
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? inner : outer
+    const a = -Math.PI / 2 + i * Math.PI / 5
+    const x = Math.cos(a) * r
+    const y = Math.sin(a) * r
+    i ? shape.lineTo(x, y) : shape.moveTo(x, y)
+  }
+  shape.closePath()
+  return new THREE.ShapeGeometry(shape)
+}
+
+/**
+ * 中国国旗：四分之一处一颗大星，右侧四颗小星环绕大星。
+ * 旗面用分段平面，update 里做轻微飘动。
+ */
+function createChinaFlag() {
+  const g = new THREE.Group()
+  // 旗杆：插入月壤，顶端金球
+  mesh(g, new THREE.CylinderGeometry(0.07, 0.09, 7.4, 10), MAT.pole, [0, 3.7, 0])
+  mesh(g, new THREE.SphereGeometry(0.18, 14, 12), MAT.finial, [0, 7.5, 0])
+  mesh(g, new THREE.CylinderGeometry(0.36, 0.5, 0.24, 14), standard(0x8b8f96), [0, 0.12, 0])
+
+  // 旗面：宽 2.8 / 高 1.86（3:2），挂在旗杆右侧
+  const clothGeo = new THREE.PlaneGeometry(2.8, 1.86, 16, 2)
+  mesh(g, clothGeo, MAT.flag, [1.46, 6.35, 0])
+
+  // 大星在旗面左上四分之一处，四颗小星沿弧线环绕（各倾斜指向大星）
+  const big = new THREE.Mesh(starShape(0.36, 0.15), MAT.star)
+  // 放到旗面最大摆幅之外，否则波浪把布推到星星前面时会闪烁消失
+  big.position.set(0.52, 6.72, 0.3)
+  g.add(big)
+  const smalls = [[1.34, 7.02], [1.6, 6.78], [1.6, 6.46], [1.34, 6.22]]
+  smalls.forEach(([sx, sy], i) => {
+    const s = new THREE.Mesh(starShape(0.12, 0.05), MAT.star)
+    s.position.set(sx, sy, 0.3)
+    s.rotation.z = -i * 0.42
+    g.add(s)
+  })
+
+  const cloth = g.children.find((c) => c.geometry === clothGeo)
+  const base = Float32Array.from(clothGeo.attributes.position.array)
+  g.userData.update = (t) => {
+    const pos = clothGeo.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      const bx = base[i * 3]
+      // 越靠旗尾摆幅越大
+      const w = (bx + 1.4) / 2.8
+      pos.setZ(i, Math.sin(t * 2.6 - bx * 1.7) * 0.22 * w)
+    }
+    pos.needsUpdate = true
+    clothGeo.computeVertexNormals()
+  }
+  return g
 }
 
 function createAstronaut() {
@@ -107,7 +169,7 @@ function createAstronaut() {
   return g
 }
 
-/** 返回以月壤表面为原点的出舱宇航员（着陆器已去掉，只留宇航员）。 */
+/** 返回以月壤表面为原点的出舱场景：宇航员 + 他插下的中国国旗。 */
 export function createMoonFigures() {
   const group = new THREE.Group()
   const astro = createAstronaut()
@@ -116,15 +178,27 @@ export function createMoonFigures() {
   astro.rotation.y = -0.18
   group.add(astro)
 
+  // 国旗插在宇航员右手前方：杆在 astro 本地 x+2.3 处，手正好扶住杆
+  const flag = createChinaFlag()
+  flag.position.set(6.9, 0, 1.75)
+  group.add(flag)
+
   group.userData = {
     astro,
+    flag,
+    // 窄屏视锥窄：把国旗收近宇航员并缩小，否则旗面会被右边缘裁掉
+    setNarrow(narrow) {
+      flag.position.x = 6.9 - narrow * 1.4
+      flag.scale.setScalar(1 - narrow * 0.22)
+    },
     update(t) {
       const { arm, forearm } = astro.userData
-      const wave = Math.sin(t * 1.7)
-      arm.rotation.z = 2.18 + wave * 0.16
-      forearm.rotation.z = 0.35 + Math.sin(t * 1.7 + 0.8) * 0.18
-      astro.position.y = Math.sin(t * 1.1) * 0.035
-      astro.rotation.y = -0.18 + Math.sin(t * 0.45) * 0.04
+      // 插旗定格：右臂上举扶住旗杆，只有极轻微的呼吸摆动，不再挥手
+      arm.rotation.z = 1.7 + Math.sin(t * 0.9) * 0.018
+      forearm.rotation.z = -0.35 + Math.sin(t * 0.9 + 0.6) * 0.018
+      astro.position.y = Math.sin(t * 1.1) * 0.02
+      astro.rotation.y = -0.18 + Math.sin(t * 0.45) * 0.03
+      flag.userData.update?.(t)
     }
   }
   return group
