@@ -273,9 +273,12 @@ function makePanda(o = {}) {
   const armR = new THREE.Group()
   armR.position.set(-1.8, 0.8, 0.5)
   const armRBox = createBox(0.9, 1.8, 1.0, black, 0, -0.6, 0.4)
-  const bamboo = createBox(0.25, 2.8, 0.25, M.bamboo, 0.5, -0.8, 0.9)
-  bamboo.rotation.z = -0.5
-  armRBox.add(bamboo)
+  // 竹子只有真熊猫拿；棕熊/北极熊/黑熊握着竹子会一眼认错物种
+  if (o.bamboo !== false) {
+    const bamboo = createBox(0.25, 2.8, 0.25, M.bamboo, 0.5, -0.8, 0.9)
+    bamboo.rotation.z = -0.5
+    armRBox.add(bamboo)
+  }
   armR.add(armRBox)
   armR.rotation.x = -1.1
   armR.rotation.z = -0.3
@@ -590,13 +593,17 @@ function makeQuadruped(o = {}) {
   const dark = mat(o.dark || '#2a1a10')
   const hornMat = mat(o.hornColor || '#6a4a28')
   const hoofMat = mat(o.hoof || o.dark || '#2a1a10')
+  const irisMat = mat(o.iris || '#d8a12a', { roughness: 0.2 })
   const root = new THREE.Group()
   const g = new THREE.Group()
   root.add(g)
 
   /* ---- 躯干：前胸更厚、腰腹略收、后臀圆一点，避免一根方柱 ---- */
+  const torsoY = o.low ? 2.02 : 2.45
   const torso = new THREE.Group()
-  torso.position.y = 2.45
+  torso.position.y = torsoY
+  if (o.slender) torso.scale.x = 0.86
+  if (o.robust) torso.scale.x = 1.1
   g.add(torso)
 
   torso.add(createBox(2.15, 1.62, 2.9, bodyMat))
@@ -643,6 +650,19 @@ function makeQuadruped(o = {}) {
       torso.add(createBox(s, s, 0.1, dark, -0.85 + i * 0.34, 0.34 - (i % 2) * 0.5, 1.71))
     }
   }
+  if (o.bodyBars) {
+    // 体侧竖条纹（虎/貘/袋獾那类）：从背脊垂下的短竖条，两侧对称，
+    // 顶端再压一条脊线把两侧连起来，否则侧面看像贴了几片黑纸。
+    const n = o.bodyBars
+    for (let i = 0; i < n; i += 1) {
+      const z = -1.28 + (i / Math.max(1, n - 1)) * 2.56
+      const h = 1.34 - (i % 3) * 0.26
+      const y = 0.34 - (1.34 - h) / 2
+      torso.add(createBox(0.1, h, 0.18, dark, 1.1, y, z))
+      torso.add(createBox(0.1, h, 0.18, dark, -1.1, y, z))
+      torso.add(createBox(0.22, 0.1, 0.18, dark, 0, 0.8, z))
+    }
+  }
   if (o.hump) {
     torso.add(createBox(1.56, 0.86, 1.35, bodyMat, 0, 1.06, 0.58))
     torso.add(createBox(1.3, 0.62, 0.9, bodyMat, 0, 0.9, -0.62))
@@ -655,6 +675,21 @@ function makeQuadruped(o = {}) {
     }
     torso.add(createBox(1.9, 0.7, 0.22, bodyMat, 0, -0.62, 1.4))
   }
+  if (o.dorsalMane) {
+    // 背脊鬃毛：疣猪/狒狒/野牛那道立起来的脊毛
+    const maneMat = mat(o.dorsalMane === true ? (o.dark || '#2a1a10') : o.dorsalMane)
+    for (let i = 0; i < 7; i += 1) {
+      const h = 0.44 + (i > 1 && i < 5 ? 0.18 : 0)
+      torso.add(createBox(0.24, h, 0.3, maneMat, 0, 0.78 + h / 2, -1.5 + i * 0.5))
+    }
+  }
+  if (o.rumpPatch) {
+    // 臀斑：鹿类跑起来才显眼的白色屁股
+    torso.add(createBox(1.66, 0.92, 0.1, bellyMat, 0, 0.02, -1.72))
+  }
+  if (o.throatPatch) {
+    torso.add(createBox(0.94, 0.52, 0.12, bellyMat, 0, 0.34, 1.7))
+  }
 
   /* ---- 头：颅骨 + 吻部 + 眉弓 + 分种耳朵 ---- */
   const head = new THREE.Group()
@@ -665,26 +700,70 @@ function makeQuadruped(o = {}) {
   neck.rotation.x = 0.3
   head.add(neck)
 
+  // 吻部长度按物种给：犬科/狒狒长吻，猫科/熊类短吻
+  const snout = o.snout ?? 0.88
   head.add(createBox(1.32, 1.2, 1.2, bodyMat, 0, 0.26, 0.14))
-  head.add(createBox(0.92, 0.7, 0.88, bellyMat, 0, -0.06, 0.92))
-  head.add(createBox(0.34, 0.24, 0.2, dark, 0, 0.07, 1.34))    // 鼻头
-  head.add(createBox(0.6, 0.1, 0.14, dark, 0, -0.3, 1.32))     // 嘴线
+  head.add(createBox(0.92, 0.7, snout, bellyMat, 0, -0.06, 0.48 + snout / 2))
+  head.add(createBox(0.34, 0.24, 0.2, dark, 0, 0.07, 0.48 + snout - 0.04))   // 鼻头
+  head.add(createBox(0.6, 0.1, 0.14, dark, 0, -0.3, 0.48 + snout - 0.06))    // 嘴线
   ;[0.62, -0.62].forEach((x) => {
     head.add(createBox(0.26, 0.62, 0.72, bodyMat, x, -0.04, 0.44)) // 腮
   })
 
-  // 眼睛：深色眼窝 + 眼白 + 瞳孔 + 高光。眼窝是关键——
+  // 面部花纹：眼罩（浣熊/貉）、鼻梁白斑（鹿/羚）、吻侧竖纹（獾）
+  if (o.mask) {
+    const maskMat = mat(o.mask === true ? '#1a1a1a' : o.mask)
+    head.add(createBox(1.36, 0.32, 0.1, maskMat, 0, 0.42, 0.71))
+    head.add(createBox(1.4, 0.1, 0.09, bellyMat, 0, 0.61, 0.7))   // 眼罩上方的白边
+  }
+  if (o.blaze) {
+    head.add(createBox(0.32, 0.86, 0.08, bellyMat, 0, 0.34, 0.75))
+    head.add(createBox(0.26, 0.62, 0.07, bellyMat, 0, 0.02, 0.48 + snout + 0.01))
+  }
+  if (o.faceBars) {
+    ;[0.26, -0.26].forEach((x) => {
+      head.add(createBox(0.15, 0.66, 0.06, dark, x, -0.05, 0.48 + snout + 0.01))
+    })
+  }
+  if (o.cheekRuff) {
+    // 络腮毛：猞猁/狒狒那圈往外炸开的颊毛
+    ;[0.8, -0.8].forEach((x) => {
+      const r = createBox(0.34, 0.94, 0.6, o.cheekRuff === true ? bodyMat : mat(o.cheekRuff), x, -0.02, 0.46)
+      r.rotation.z = x > 0 ? -0.26 : 0.26
+      head.add(r)
+    })
+  }
+  if (o.beard) {
+    head.add(createBox(0.42, 0.5, 0.32, o.beard === true ? dark : mat(o.beard), 0, -0.62, 0.82))
+  }
+
+  // 眼睛：深色眼窝 + 眼白 + 虹膜 + 瞳孔 + 高光。眼窝是关键——
   // 白色动物（斑马/北极狐）没有眼窝时眼白会直接消失在毛色里，只剩两个黑点。
   ;[0.4, -0.4].forEach((x) => {
     head.add(createBox(0.38, 0.36, 0.08, dark, x, 0.42, 0.72))
     head.add(createBox(0.3, 0.28, 0.1, M.eyeWhite, x, 0.42, 0.77))
-    head.add(createBox(0.17, 0.21, 0.1, M.black, x, 0.42, 0.83))
-    head.add(createBox(0.06, 0.06, 0.08, M.eyeWhite, x - x * 0.22, 0.49, 0.85))
+    head.add(createBox(0.19, 0.2, 0.06, irisMat, x, 0.42, 0.83))
+    head.add(createBox(0.13, 0.16, 0.06, M.black, x, 0.42, 0.86))
+    head.add(createBox(0.06, 0.06, 0.05, M.eyeWhite, x - x * 0.22, 0.49, 0.88))
     head.add(createBox(0.34, 0.11, 0.16, dark, x, 0.63, 0.76))   // 眉弓
   })
 
-  const ears = o.ears || (o.bigEars ? 'big' : (o.horns || o.bushyTail ? 'pointed' : 'round'))
-  if (ears === 'big') {
+  const ears = o.ears || (o.bigEars ? 'big' : (o.horns || o.antlers || o.bushyTail ? 'pointed' : 'round'))
+  if (ears === 'long') {
+    // 兔/长耳：两片竖起的窄板，微微外撇
+    ;[0.42, -0.42].forEach((x) => {
+      const tilt = x > 0 ? -0.12 : 0.12
+      const ear = createBox(0.3, 1.28, 0.18, bodyMat, x, 1.3, -0.02)
+      ear.rotation.z = tilt
+      const inner = createBox(0.16, 0.98, 0.07, M.pink, x * 1.05, 1.32, 0.08)
+      inner.rotation.z = tilt
+      head.add(ear, inner)
+    })
+  } else if (ears === 'tiny') {
+    ;[0.6, -0.6].forEach((x) => {
+      head.add(createBox(0.26, 0.26, 0.14, bodyMat, x, 0.86, -0.04))
+    })
+  } else if (ears === 'big') {
     ;[0.74, -0.74].forEach((x) => {
       const tilt = x > 0 ? -0.16 : 0.16
       const ear = createBox(0.52, 0.82, 0.16, bodyMat, x, 1.06, -0.02)
@@ -712,6 +791,14 @@ function makeQuadruped(o = {}) {
       head.add(ear, inner)
     })
   }
+  if (o.earTufts) {
+    // 猞猁/松鼠耳尖那撮黑毛
+    ;[0.6, -0.6].forEach((x) => {
+      const t = createBox(0.1, 0.36, 0.1, dark, x * 1.2, 1.5, -0.04)
+      t.rotation.z = x > 0 ? -0.26 : 0.26
+      head.add(t)
+    })
+  }
 
   if (o.mane) {
     // 鬃毛用一圈积木围出头型轮廓，比一整块方板更像毛
@@ -726,7 +813,41 @@ function makeQuadruped(o = {}) {
     }
     head.add(ring)
   }
-  if (o.horns) {
+  if (o.antlers) {
+    // 鹿角：一根主枝 + 前后两个分叉，和牛科的实心角完全不同
+    ;[0.4, -0.4].forEach((x) => {
+      const s = x > 0 ? 1 : -1
+      const beam = createBox(0.13, 1.12, 0.13, hornMat, x, 1.3, -0.02)
+      beam.rotation.z = s * 0.28
+      const t1 = createBox(0.1, 0.58, 0.1, hornMat, x * 1.72, 1.74, 0.14)
+      t1.rotation.z = s * 0.8
+      const t2 = createBox(0.1, 0.48, 0.1, hornMat, x * 1.5, 1.96, -0.2)
+      t2.rotation.z = s * 0.34
+      head.add(beam, t1, t2)
+    })
+  } else if (o.horns === 'curved') {
+    // 山羊/羱羊：向后弯的角，三段积木逐段加大倾角
+    ;[0.42, -0.42].forEach((x) => {
+      const s = x > 0 ? 1 : -1
+      for (let i = 0; i < 3; i += 1) {
+        const seg = createBox(0.17 - i * 0.025, 0.54, 0.17 - i * 0.025, hornMat,
+          x + s * i * 0.1, 1.04 + i * 0.34, -0.06 - i * 0.24)
+        seg.rotation.x = -0.34 - i * 0.3
+        seg.rotation.z = s * (0.14 + i * 0.08)
+        head.add(seg)
+      }
+    })
+  } else if (o.horns === 'lyre') {
+    // 藏羚/叉角羚：细长竖琴形，先外撇再内收
+    ;[0.44, -0.44].forEach((x) => {
+      const s = x > 0 ? 1 : -1
+      for (let i = 0; i < 3; i += 1) {
+        const seg = createBox(0.12, 0.5, 0.12, hornMat, x + s * i * 0.11, 1.06 + i * 0.36, -0.02 + i * 0.02)
+        seg.rotation.z = s * (0.3 - i * 0.16)
+        head.add(seg)
+      }
+    })
+  } else if (o.horns) {
     ;[0.44, -0.44].forEach((x) => {
       const horn = createBox(0.17, 1.2, 0.17, hornMat, x, 1.06, -0.08)
       horn.rotation.z = x > 0 ? 0.25 : -0.25
@@ -755,6 +876,7 @@ function makeQuadruped(o = {}) {
   ;[[0.78, 1.05], [-0.78, 1.05], [0.78, -1.05], [-0.78, -1.05]].forEach(([x, z]) => {
     const leg = new THREE.Group()
     leg.position.set(x, 1.98, z)
+    if (o.low) { leg.position.y = 1.54; leg.scale.y = 0.78 }
     leg.add(createBox(0.66, 1.12, 0.8, bodyMat, 0, -0.5, 0))
     leg.add(createBox(0.5, 1.02, 0.6, bodyMat, 0, -1.46, 0.03))
     leg.add(createBox(0.58, 0.24, 0.72, hoofMat, 0, -1.86, 0.07))
@@ -764,20 +886,48 @@ function makeQuadruped(o = {}) {
       leg.add(createBox(0.55, 0.14, 0.65, dark, 0, -1.1, 0.03))
       leg.add(createBox(0.55, 0.14, 0.65, dark, 0, -1.6, 0.03))
     }
+    if (o.socks) {
+      // 黑袜：狼/狐/鹿的深色小腿
+      leg.add(createBox(0.54, 0.72, 0.64, dark, 0, -1.58, 0.03))
+    }
     g.add(leg)
     legs.push(leg)
   })
 
-  /* ---- 尾巴：两节 + 尾尖，蓬松型换成大尾球 ---- */
+  /* ---- 尾巴：按物种换形态 ---- */
   const tail = new THREE.Group()
   tail.position.set(0, 0.2, -1.66)
   torso.add(tail)
   const tailBase = createBox(0.24, 0.26, 1.0, bodyMat, 0, 0.06, -0.5)
   tailBase.rotation.x = 0.16
   tail.add(tailBase)
-  if (o.bushyTail) {
+  const tailKind = o.tail || (o.bushyTail ? 'bushy' : 'plain')
+  if (tailKind === 'bushy') {
     tail.add(createBox(0.64, 0.64, 0.92, bellyMat, 0, 0.26, -1.16))
     tail.add(createBox(0.5, 0.5, 0.42, bellyMat, 0, 0.36, -1.62))
+  } else if (tailKind === 'ringed') {
+    // 浣熊：粗尾 + 四五道环纹
+    tail.add(createBox(0.46, 0.46, 0.92, bodyMat, 0, 0.22, -1.14))
+    for (let i = 0; i < 4; i += 1) {
+      tail.add(createBox(0.49, 0.49, 0.15, dark, 0, 0.22, -0.8 - i * 0.3))
+    }
+    tail.add(createBox(0.4, 0.4, 0.28, dark, 0, 0.26, -1.66))
+  } else if (tailKind === 'flat') {
+    // 河狸：桨状扁尾
+    const paddle = createBox(0.86, 0.14, 1.36, dark, 0, 0.02, -1.16)
+    paddle.rotation.x = 0.12
+    tail.add(paddle)
+  } else if (tailKind === 'long') {
+    // 猴：细长上卷，几段逐段翘起
+    for (let i = 0; i < 4; i += 1) {
+      const seg = createBox(0.18, 0.18, 0.62, bodyMat, 0, 0.08 + i * 0.26, -1.06 - i * 0.16)
+      seg.rotation.x = -0.42 + i * 0.34
+      tail.add(seg)
+    }
+    tail.add(createBox(0.16, 0.16, 0.3, dark, 0, 0.86, -1.32))
+  } else if (tailKind === 'tufted') {
+    tail.add(createBox(0.14, 0.14, 0.86, bodyMat, 0, 0.14, -1.1))
+    tail.add(createBox(0.3, 0.3, 0.34, dark, 0, 0.18, -1.62))
   } else {
     tail.add(createBox(0.2, 0.22, 0.72, bodyMat, 0, 0.18, -1.2))
     tail.add(createBox(0.34, 0.36, 0.3, dark, 0, 0.24, -1.56))
@@ -796,7 +946,7 @@ function makeQuadruped(o = {}) {
         head.rotation.y = Math.sin(t * 0.8) * 0.13
         head.rotation.x = Math.sin(t * 1.4) * 0.05
         tail.rotation.y = Math.sin(t * 1.7) * 0.22
-        torso.position.y = 2.45 + Math.sin(k * 2) * 0.035
+        torso.position.y = torsoY + Math.sin(k * 2) * 0.035
         root.position.y = 0
       } else {
         timer += 1 / 60
@@ -2683,9 +2833,9 @@ const EXACT = {
   elephant: () => makeElephant(),
   giraffe: () => makeGiraffe(),
   tiger: () => makeTiger(),
-  bear: () => makePanda({ body: mat('#6b4a30'), patch: mat('#33241a') }),
-  'brown-bear': () => makePanda({ body: mat('#7a5230'), patch: mat('#3a2a1a') }),
-  'polar-bear': () => makePanda({ body: mat('#f4f7fb'), patch: mat('#d9e4ec') }),
+  bear: () => makePanda({ body: mat('#6b4a30'), patch: mat('#33241a'), bamboo: false }),
+  'brown-bear': () => makePanda({ body: mat('#7a5230'), patch: mat('#3a2a1a'), bamboo: false }),
+  'polar-bear': () => makePanda({ body: mat('#f4f7fb'), patch: mat('#d9e4ec'), bamboo: false }),
   jaguar: () => makeCat({ color: '#e0b04a', belly: '#f4e6c8', rosettes: true }),
   'snow-leopard': () => makeCat({ color: '#d5d8de', belly: '#f0f2f5', rosettes: true }),
 
@@ -2697,12 +2847,12 @@ const EXACT = {
   'african-lion': () => makeLion({ body: mat('#c48a3a'), mane: mat('#6a3f18') }),
   'asian-elephant': () => makeElephant({ body: mat('#998a7a') }),
   'african-elephant': () => makeElephant({ body: mat('#8d8a84') }),
-  'european-brown-bear': () => makePanda({ body: mat('#6a4a28'), patch: mat('#33241a') }),
-  'grizzly-bear': () => makePanda({ body: mat('#8a5a28'), patch: mat('#3a2416') }),
+  'european-brown-bear': () => makePanda({ body: mat('#6a4a28'), patch: mat('#33241a'), bamboo: false }),
+  'grizzly-bear': () => makePanda({ body: mat('#8a5a28'), patch: mat('#3a2416'), bamboo: false }),
   'red-kangaroo': () => makeHopper({ color: '#c47a40', belly: '#f0c8a0' }),
   // 本轮新增物种里体型特殊的：黑熊/眼镜熊复用熊猫骨架换配色，海獭复用海豹骨架
-  'american-black-bear': () => makePanda({ body: mat('#2a2420'), patch: mat('#4a4038') }),
-  'spectacled-bear': () => makePanda({ body: mat('#2a2420'), patch: mat('#e8e0d0') }),
+  'american-black-bear': () => makePanda({ body: mat('#2a2420'), patch: mat('#4a4038'), bamboo: false }),
+  'spectacled-bear': () => makePanda({ body: mat('#2a2420'), patch: mat('#e8e0d0'), bamboo: false }),
   'sea-otter': () => makeSeal({ color: '#5a4a3a', belly: '#8a7a68' }),
 
   // 专用体型：河马 / 犀牛 / 猿类 / 海豹 / 猫科 / 马科 / 兔形
@@ -2778,70 +2928,124 @@ const BIRD_OPTS = {
 }
 
 const QUAD_OPTS = {
-  // 本轮新增：按物种给角/獠牙/尾巴等特征
-  'tibetan-antelope': { color: '#d8c8a8', belly: '#f0e6d0', horns: true, hornColor: '#3a2a1a' },
-  'red-panda': { color: '#c0561e', belly: '#2a1a12', bushyTail: true, bigEars: true },
-  'african-wild-dog': { color: '#c46a2a', belly: '#f0d8b0', bigEars: true },
-  warthog: { color: '#7a6a58', belly: '#9a8a74', tusks: true, shaggy: true },
-  'eurasian-lynx': { color: '#b09070', belly: '#e0d0b8', bushyTail: true },
-  'alpine-ibex': { color: '#a89878', belly: '#e8dcc0', horns: true, hornColor: '#5a4a34' },
-  coyote: { color: '#a89a7a', belly: '#d8ccb0', bushyTail: true },
-  wombat: { color: '#8a7a62', belly: '#c8b89a' },
-  dingo: { color: '#c8a878', belly: '#f0e0c0', bushyTail: true },
-  'arctic-wolf': { color: '#f2f4f7', belly: '#ffffff', bushyTail: true },
-  zebra: { stripe: true, color: '#f2f2f2', belly: '#ffffff', dark: '#24180f', bushyTail: false },
-  cheetah: { spots: true, color: '#e0b15a', belly: '#f4e6c8' },
-  hyena: { spots: true, color: '#a89068', belly: '#d8c8a8', bigEars: true },
-  wolf: { color: '#8a8e92', belly: '#d9dde0', bushyTail: true },
-  'red-fox': { color: '#d06a2a', belly: '#f4e8d6', bushyTail: true },
-  fox: { color: '#d97332', belly: '#f4e8d6', bushyTail: true },
-  'arctic-fox': { color: '#f7f7f7', belly: '#ffffff', bushyTail: true },
-  fennec: { color: '#e6c98a', belly: '#fbf1d8', bigEars: true, bushyTail: true },
-  'red-deer': { horns: true, color: '#8a5a32', belly: '#e8d4b4' },
-  reindeer: { horns: true, color: '#8a7358', belly: '#e2d2b8' },
-  ibex: { horns: true, hornColor: '#5a4a34', color: '#a89878', belly: '#e8dcc0' },
-  yak: { shaggy: true, horns: true, color: '#2a2a2a', belly: '#3a3a3a' },
-  'wild-camel': { hump: true, color: '#c4a06a', belly: '#e8d4b0' },
+  /* ---- 动物世界：走通用四足骨架的物种，逐个给「一眼认出来」的特征 ---- */
+  // 亚洲
+  'golden-snub-nosed': {
+    color: '#dfa63a', belly: '#f2dcb0', dark: '#8a5a20',
+    tail: 'long', ears: 'tiny', cheekRuff: '#f6e8c8', dorsalMane: '#c88a28'
+  },
+  bharal: { color: '#9a9a94', belly: '#d8d6cc', horns: 'curved', hornColor: '#4a443c', low: true, ears: 'pointed' },
+  takin: { color: '#d8a84a', belly: '#f0dca8', horns: 'curved', hornColor: '#3a3028', shaggy: true, low: true },
+  'tibetan-antelope': {
+    color: '#c8a878', belly: '#f2e8d8', horns: 'lyre', hornColor: '#2a2018',
+    slender: true, faceBars: true, ears: 'pointed'
+  },
+
+  // 非洲
+  'red-panda': {
+    color: '#c0561e', belly: '#2a1a12', dark: '#241610',
+    tail: 'ringed', bigEars: true, socks: true, cheekRuff: '#f4ece0', low: true
+  },
+  'spotted-hyena': {
+    color: '#c8b088', belly: '#e0d0b0', dark: '#2a2418',
+    spots: true, bigEars: true, dorsalMane: '#5a4a30'
+  },
+  'savanna-baboon': {
+    color: '#a89070', belly: '#c8b498', snout: 1.15,
+    cheekRuff: true, tail: 'long', rumpPatch: true
+  },
+  'african-wild-dog': { color: '#c46a2a', belly: '#f0d8b0', dark: '#2a1a10', spots: true, bigEars: true, snout: 1.05 },
+  warthog: {
+    color: '#7a6a58', belly: '#9a8a74', tusks: true,
+    dorsalMane: '#2a2018', snout: 1, low: true, tail: 'tufted'
+  },
+
+  // 欧洲
+  'european-wolf': {
+    color: '#8a8e92', belly: '#d9dde0', dark: '#4a4e52',
+    snout: 1.1, ears: 'pointed', bushyTail: true, socks: true, dorsalMane: '#5a5e62'
+  },
+  'red-fox': {
+    color: '#d06a2a', belly: '#f8f0e4', dark: '#2a1a10',
+    snout: 1.05, ears: 'pointed', bushyTail: true, socks: true
+  },
+  'red-deer': { color: '#8a5a32', belly: '#e8d4b4', antlers: true, hornColor: '#c8b088', rumpPatch: true },
+  'eurasian-beaver': { color: '#7a5a3a', belly: '#a08760', tail: 'flat', ears: 'tiny', low: true, robust: true },
+  'eurasian-lynx': {
+    color: '#b09070', belly: '#e0d0b8', dark: '#5a4630',
+    spots: true, earTufts: true, ears: 'pointed', cheekRuff: true, tail: 'tufted'
+  },
+  'alpine-ibex': { color: '#a89878', belly: '#e8dcc0', horns: 'curved', hornColor: '#5a4a34', beard: true },
+
+  // 北美
+  'american-bison': {
+    color: '#3a2a1a', belly: '#5a4030', hump: true, shaggy: true,
+    horns: true, hornColor: '#8a7a5a', low: true, robust: true, dorsalMane: '#241810'
+  },
+  'gray-wolf-na': {
+    color: '#8a8e92', belly: '#d0d4d6', dark: '#4a4e52',
+    snout: 1.1, ears: 'pointed', bushyTail: true, socks: true
+  },
+  moose: { color: '#6a5230', belly: '#8a7350', antlers: true, hornColor: '#c8b088', snout: 1.12, beard: true },
+  raccoon: { color: '#8a8a8a', belly: '#d0d0d0', dark: '#2a2a2a', mask: true, tail: 'ringed', ears: 'round', snout: 0.95 },
+  pronghorn: { color: '#c8a068', belly: '#f2e8d4', horns: 'lyre', hornColor: '#2a2018', rumpPatch: true, throatPatch: true },
+  'arctic-fox-na': { color: '#f7f7f7', belly: '#ffffff', dark: '#c8ccd0', ears: 'round', bushyTail: true, snout: 0.85 },
+  coyote: {
+    color: '#a89a7a', belly: '#e0d4b8', dark: '#5a4e38',
+    snout: 1.05, ears: 'pointed', bushyTail: true, socks: true
+  },
+
+  // 南美
+  'squirrel-monkey': {
+    color: '#d8b84a', belly: '#f4e8c0', dark: '#8a6a20',
+    tail: 'long', ears: 'tiny', cheekRuff: '#f6eed8', low: true
+  },
+
+  // 大洋洲
+  'tasmanian-devil': {
+    color: '#1e1e1e', belly: '#f0f0f0', dark: '#0e0e0e',
+    low: true, robust: true, throatPatch: true, rumpPatch: true
+  },
+  wombat: { color: '#8a7a62', belly: '#c8b89a', low: true, robust: true, ears: 'tiny', tail: 'tufted' },
+  dingo: { color: '#c8a878', belly: '#f0e0c0', dark: '#8a6a40', snout: 1.05, ears: 'pointed', bushyTail: true },
+
+  // 北极
+  'arctic-wolf': { color: '#f2f4f7', belly: '#ffffff', dark: '#c8ccd0', snout: 1.05, ears: 'pointed', bushyTail: true },
+  reindeer: { color: '#8a7358', belly: '#e2d2b8', antlers: true, hornColor: '#b8a888', throatPatch: true },
+
+  /* ---- 旧 id（知识大陆 / 迁徙等模块仍在用） ---- */
+  zebra: { stripe: true, color: '#f2f2f2', belly: '#ffffff', dark: '#24180f', tail: 'tufted' },
+  cheetah: { spots: true, color: '#e0b15a', belly: '#f4e6c8', tear: true, slender: true },
+  hyena: { spots: true, color: '#a89068', belly: '#d8c8a8', bigEars: true, dorsalMane: '#5a4a30' },
+  wolf: { color: '#8a8e92', belly: '#d9dde0', dark: '#4a4e52', snout: 1.1, ears: 'pointed', bushyTail: true, socks: true },
+  fox: { color: '#d97332', belly: '#f4e8d6', dark: '#2a1a10', snout: 1.05, ears: 'pointed', bushyTail: true, socks: true },
+  'arctic-fox': { color: '#f7f7f7', belly: '#ffffff', ears: 'round', bushyTail: true, snout: 0.85 },
+  fennec: { color: '#e6c98a', belly: '#fbf1d8', bigEars: true, bushyTail: true, snout: 0.9 },
+  ibex: { horns: 'curved', hornColor: '#5a4a34', color: '#a89878', belly: '#e8dcc0', beard: true },
+  yak: { shaggy: true, horns: true, color: '#2a2a2a', belly: '#3a3a3a', dorsalMane: '#1a1a1a' },
+  'wild-camel': { hump: true, color: '#c4a06a', belly: '#e8d4b0', snout: 1.05 },
   walrus: { tusks: true, color: '#b08968', belly: '#d8b898' },
-  boar: { color: '#5c4636', belly: '#7a6248', tusks: true },
-  meerkat: { color: '#c4a06a', belly: '#ead6b0' },
-  capybara: { color: '#a07848', belly: '#cfae82' },
-  otter: { color: '#6a5344', belly: '#a08a72' },
-  'squirrel-monkey': { color: '#e6c36a', belly: '#f6e2b0', bushyTail: true },
-  sloth: { color: '#8a7a55', belly: '#bcae88' },
-  'polar-bear-x': { color: '#f4f7fb' },
+  boar: { color: '#5c4636', belly: '#7a6248', tusks: true, dorsalMane: '#2a2018', snout: 1 },
+  meerkat: { color: '#c4a06a', belly: '#ead6b0', dark: '#3a2a18', mask: true, low: true, ears: 'tiny' },
+  capybara: { color: '#a07848', belly: '#cfae82', ears: 'tiny', snout: 1.05, low: true },
+  otter: { color: '#6a5344', belly: '#a08a72', tail: 'flat', ears: 'tiny', low: true, snout: 0.9 },
+  sloth: { color: '#8a7a55', belly: '#bcae88', mask: true, ears: 'tiny', tail: 'tufted', low: true },
+  'polar-bear-x': { color: '#f4f7fb', belly: '#ffffff', ears: 'tiny', low: true, robust: true },
   weddell: { color: '#6a625c' },
   'nile-croc-x': { color: '#5c6a3a' },
-
-  // 动物世界新物种（形态特征对应 makeQuadruped 的选项）
-  'golden-snub-nosed': { color: '#d4a855', belly: '#f0ddb0', bushyTail: true },
-  bharal: { color: '#9a8b78', belly: '#ddd0b8', horns: true, hornColor: '#5a4a34' },
-  takin: { color: '#f0c080', belly: '#f8e6c4', horns: true, shaggy: true },
   'plains-zebra': { stripe: true, color: '#f2f2f2', belly: '#ffffff', dark: '#24180f' },
-  'spotted-hyena': { spots: true, color: '#a89068', belly: '#d8c8a8', bigEars: true },
-  'mountain-gorilla': { color: '#2a2a2a', belly: '#3a3a3a' },
-  'common-chimp': { color: '#3a3a3a', belly: '#5a5a5a' },
-  hippopotamus: { color: '#7a6a5a', belly: '#9a8a7a', tusks: true },
-  'rhino-black': { color: '#2a2a2a', belly: '#3a3a3a', horns: true, hornColor: '#d8d0b8' },
-  'savanna-baboon': { color: '#c4a882', belly: '#e0cba8', bushyTail: true },
-  'european-wolf': { color: '#9a9a9a', belly: '#d0d0d0', bushyTail: true },
-  'wild-boar': { color: '#5c4636', belly: '#7a6248', tusks: true },
-  'mountain-hare': { color: '#f7f7f7', belly: '#ffffff', bigEars: true },
-  'eurasian-beaver': { color: '#7a5a3a', belly: '#a08760' },
-  'american-bison': { color: '#3a2a1a', belly: '#5a4030', hump: true, shaggy: true, horns: true },
-  'gray-wolf-na': { color: '#8a8e92', belly: '#d0d4d6', bushyTail: true },
-  'mountain-lion': { color: '#c4a87a', belly: '#e8d8b0', bushyTail: true },
-  moose: { color: '#6a5230', belly: '#8a7350', horns: true, hornColor: '#7a6242' },
-  raccoon: { color: '#8a8a8a', belly: '#c0c0c0', bushyTail: true },
-  pronghorn: { color: '#e6c878', belly: '#f4e6c0', horns: true },
-  'arctic-fox-na': { color: '#f7f7f7', belly: '#ffffff', bushyTail: true },
-  llama: { color: '#d8c8a8', belly: '#f0e6cc', shaggy: true },
-  'giant-anteater': { color: '#c4a06a', belly: '#e0c8a0', bushyTail: true },
-  platypus: { color: '#7a5a3a', belly: '#a08760' },
-  echidna: { color: '#6a5238', belly: '#9a8060' },
-  'tasmanian-devil': { color: '#1a1a1a', belly: '#3a3a3a' }
+  'mountain-gorilla': { color: '#2a2a2a', belly: '#3a3a3a', low: true, robust: true, ears: 'tiny' },
+  'common-chimp': { color: '#3a3a3a', belly: '#5a5a5a', low: true, ears: 'round', snout: 1.05 },
+  hippopotamus: { color: '#7a6a5a', belly: '#9a8a7a', tusks: true, low: true, robust: true, ears: 'tiny' },
+  'rhino-black': { color: '#2a2a2a', belly: '#3a3a3a', horns: true, hornColor: '#d8d0b8', low: true, robust: true },
+  'wild-boar': { color: '#5c4636', belly: '#7a6248', tusks: true, dorsalMane: '#2a2018', snout: 1 },
+  'mountain-hare': { color: '#f7f7f7', belly: '#ffffff', ears: 'long', tail: 'tufted' },
+  'mountain-lion': { color: '#c4a87a', belly: '#e8d8b0', bushyTail: true, ears: 'round' },
+  llama: { color: '#d8c8a8', belly: '#f0e6cc', shaggy: true, ears: 'long' },
+  'giant-anteater': { color: '#c4a06a', belly: '#e0c8a0', bushyTail: true, snout: 1.25, dorsalMane: '#3a2a18' },
+  platypus: { color: '#7a5a3a', belly: '#a08760', tail: 'flat', ears: 'tiny', low: true },
+  echidna: { color: '#6a5238', belly: '#9a8060', ears: 'tiny', low: true, dorsalMane: '#2e2216' }
 }
-
 /** 圆体类（水母 / 章鱼 / 蛙 / 圆滚滚小兽）的新物种选项。 */
 const ROUND_OPTS = {
   'common-octopus': { octopus: true },
