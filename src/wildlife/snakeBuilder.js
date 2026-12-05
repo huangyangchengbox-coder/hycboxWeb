@@ -1,6 +1,17 @@
 import * as THREE from 'three'
 
-/** 每种蛇的头部轮廓与脸部记号：一眼要能分出眼镜蛇/蝮蛇/环蛇/蟒。 */
+const V = THREE.Vector3
+const UP = new V(0, 1, 0)
+
+function mix(hex, other, k) {
+  return '#' + new THREE.Color(hex).lerp(new THREE.Color(other), k).getHexString()
+}
+function smooth(a, b, x) {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+
+/** 头型分科：宽高长比例 + 前端收窄 + 腹面压扁 + 眼睛朝向 + 瞳型。 */
 const HEAD_STYLE = {
   'king-cobra': { type: 'cobra', mark: 'chevron', eye: '#c8a23a' },
   'naja-atra': { type: 'cobra', mark: 'spectacle', eye: '#d8b44a' },
@@ -10,15 +21,29 @@ const HEAD_STYLE = {
   brevicaudus: { type: 'viper', mark: 'triangle', eye: '#c8942a', pit: true },
   bamboo: { type: 'viper', mark: 'brow', eye: '#e0b02a', pit: true },
   python: { type: 'python', mark: 'labial', eye: '#e2b834' },
-  'king-rat': { type: 'colubrid', mark: 'none', eye: '#b8842c' },
+  'king-rat': { type: 'colubrid', mark: 'brow', eye: '#b8842c' },
   'beauty-rat': { type: 'colubrid', mark: 'brow', eye: '#c8902c' },
   'green-snake': { type: 'round', mark: 'none', eye: '#d8a83a' },
   'sea-krait': { type: 'sea', mark: 'lip', eye: '#1a1a1a' },
   'black-mamba': { type: 'mamba', mark: 'none', eye: '#8a4a1e' },
   'tree-boa': { type: 'python', mark: 'labial', eye: '#d8b03a' }
 }
+const HEAD_SCALE = {
+  cobra: [1.15, 0.9, 1.2], round: [1.05, 0.85, 1.05],
+  viper: [1.5, 0.78, 1.25], python: [1.3, 0.8, 1.5],
+  colubrid: [0.95, 0.75, 1.55], mamba: [0.85, 0.72, 1.7], sea: [1.0, 0.6, 1.35]
+}
+const TYPE_PARAMS = {
+  cobra: { taper: 0.12, flat: 0.86, eyeDir: [0.48, 0.34, 0.80], slit: false },
+  round: { taper: 0.08, flat: 0.9, eyeDir: [0.42, 0.32, 0.86], slit: false },
+  viper: { taper: 0.5, flat: 0.7, eyeDir: [0.6, 0.38, 0.70], slit: true },
+  python: { taper: 0.14, flat: 0.86, eyeDir: [0.5, 0.34, 0.79], slit: true },
+  colubrid: { taper: 0.28, flat: 0.88, eyeDir: [0.5, 0.34, 0.79], slit: false },
+  mamba: { taper: 0.22, flat: 0.86, eyeDir: [0.48, 0.34, 0.80], slit: false },
+  sea: { taper: 0.1, flat: 0.7, eyeDir: [0.44, 0.3, 0.84], slit: false }
+}
 
-/** 没写 fang 的按物种补：蝮科管牙，眼镜蛇科/海蛇前沟牙，其余无毒牙。 */
+/** 每科按物种补的牙：眼镜蛇科/海蛇前沟牙，蝮科管牙。 */
 const FANG_BY_ID = {
   'king-cobra': 'front', 'naja-atra': 'front',
   'banded-krait': 'front', 'golden-krait': 'front',
@@ -26,378 +51,458 @@ const FANG_BY_ID = {
   'sea-krait': 'front', 'black-mamba': 'front'
 }
 
-const HEAD_SCALE = {
-  // 头的宽 / 高 / 长，以半径为 1
-  cobra: [1.15, 0.9, 1.2],
-  round: [1.05, 0.85, 1.05],
-  viper: [1.5, 0.78, 1.25],
-  python: [1.3, 0.8, 1.5],
-  colubrid: [0.95, 0.75, 1.55],
-  mamba: [0.85, 0.72, 1.7],
-  sea: [1.0, 0.6, 1.35]
-}
-
-function mix(hex, other, k) {
-  return '#' + new THREE.Color(hex).lerp(new THREE.Color(other), k).getHexString()
-}
-
 /**
- * 花纹画在 256×128 画布上：x 沿身体长度（TubeGeometry 的 u），
- * y 绕身体一圈（v）。所以竖条 = 环纹，横线 = 纵向条纹。
+ * 皮肤配色：背 / 侧 / 腹三段 + 头色 + 头腹色 + 眼线色。
+ * 花纹不再是同一张纯色贴图换色，而是按物种画（环/菱/斑/网/鞍/纵线）。
  */
-function patternTexture(pattern, color, accent, id) {
-  const c = document.createElement('canvas')
-  c.width = 256
-  c.height = 128
-  const ctx = c.getContext('2d')
-  const light = mix(accent, color, 0.18)
-  ctx.fillStyle = color
-  ctx.fillRect(0, 0, 256, 128)
+const SKIN = {
+  'king-cobra': { dorsal: '#4e4021', side: '#6d5a34', belly: '#d9c89a', head: '#584723', headBelly: '#d9c89a', eyeLine: '#e6d7a8' },
+  'naja-atra': { dorsal: '#33291b', side: '#4a3b2a', belly: '#e8dcc0', head: '#3d3120', headBelly: '#e8dcc0', eyeLine: '#f0e2c4' },
+  'banded-krait': { dorsal: '#111', side: '#1b1b1b', belly: '#f4f4f4', head: '#141414', headBelly: '#e8e8e8', eyeLine: '#050505' },
+  'golden-krait': { dorsal: '#111', side: '#1a1a1a', belly: '#e2b23a', head: '#141414', headBelly: '#e2b23a', eyeLine: '#050505' },
+  acutus: { dorsal: '#745638', side: '#8a6a45', belly: '#e8dcc0', head: '#7d6040', headBelly: '#e6d9b8', eyeLine: '#2e2010' },
+  brevicaudus: { dorsal: '#68543e', side: '#7d6848', belly: '#ddd0b0', head: '#726048', headBelly: '#d8cbaa', eyeLine: '#2a2114' },
+  bamboo: { dorsal: '#2d7d3d', side: '#3f8f4a', belly: '#dce8a8', head: '#358a45', headBelly: '#dbe8a4', eyeLine: '#e8f4c0' },
+  python: { dorsal: '#a28652', side: '#c4a36a', belly: '#efe4c4', head: '#b0925c', headBelly: '#eee2c0', eyeLine: '#3a2816' },
+  'king-rat': { dorsal: '#574c3a', side: '#6e6248', belly: '#e8dfc4', head: '#6b5f48', headBelly: '#e6ddc0', eyeLine: '#231a10' },
+  'beauty-rat': { dorsal: '#bcaa7c', side: '#d7c39a', belly: '#f2ead4', head: '#cdb98e', headBelly: '#f0e8d0', eyeLine: '#2a241c' },
+  'green-snake': { dorsal: '#238354', side: '#2f9d62', belly: '#dff3dd', head: '#2b9660', headBelly: '#ddf2da', eyeLine: '#1a6b40' },
+  'sea-krait': { dorsal: '#143238', side: '#1c3d42', belly: '#d5efe8', head: '#1a3c42', headBelly: '#d5efe8', eyeLine: '#0c2226' },
+  'black-mamba': { dorsal: '#585d55', side: '#6d7268', belly: '#b8bdb0', head: '#62675e', headBelly: '#b6bbaa', eyeLine: '#121212' },
+  'tree-boa': { dorsal: '#147236', side: '#1f8a45', belly: '#dff5e4', head: '#1b7d3e', headBelly: '#ddf3e2', eyeLine: '#0d5024' }
+}
+function skinFor(spec) {
+  return SKIN[spec.id] || { dorsal: spec.color, side: spec.color, belly: mix(spec.accent, '#ffffff', 0.4), head: spec.color, headBelly: mix(spec.accent, '#ffffff', 0.4), eyeLine: '#2a2018' }
+}
 
-  if (pattern === 'bands') {
-    // 环蛇：黑白/黄黑整圈，窄环；海蛇的环更宽
-    const step = id === 'sea-krait' ? 40 : 26
-    const wide = id === 'sea-krait' ? 20 : 12
-    for (let x = 0; x < 256; x += step) {
-      ctx.fillStyle = accent
-      ctx.fillRect(x, 0, wide, 128)
-      ctx.fillStyle = 'rgba(255,255,255,0.14)'
-      ctx.fillRect(x, 0, 2, 128)
-    }
-  } else if (pattern === 'diamonds') {
-    // 尖吻蝮：链状方胜纹，深色外框 + 浅色心
-    ctx.strokeStyle = accent
-    ctx.lineWidth = 5
-    for (let x = -8; x < 264; x += 38) {
-      ctx.beginPath()
-      ctx.moveTo(x, 64)
-      ctx.lineTo(x + 18, 16)
-      ctx.lineTo(x + 36, 64)
-      ctx.lineTo(x + 18, 112)
-      ctx.closePath()
-      ctx.stroke()
-    }
-  } else if (pattern === 'blotch') {
-    // 蝮/蟒：成对的圆斑，中间夹小点
-    for (let i = 0; i < 9; i += 1) {
-      const x = 8 + i * 29
-      ctx.fillStyle = accent
-      ctx.beginPath()
-      ctx.ellipse(x, 40, 10, 16, 0.25, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.beginPath()
-      ctx.ellipse(x + 14, 92, 8, 13, -0.25, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = light
-      ctx.beginPath()
-      ctx.ellipse(x, 40, 4, 7, 0.25, 0, Math.PI * 2)
-      ctx.fill()
-    }
-  } else if (pattern === 'saddles') {
-    // 锦蛇：背上一块块矩形鞍纹，两侧浅色
-    for (let x = 6; x < 256; x += 34) {
-      ctx.fillStyle = accent
-      ctx.fillRect(x, 24, 18, 80)
-      ctx.fillStyle = light
-      ctx.fillRect(x + 3, 28, 12, 72)
-    }
-  } else if (pattern === 'reticulate') {
-    // 蟒：菱形网格
-    ctx.strokeStyle = accent
-    ctx.lineWidth = 3
-    for (let x = -128; x < 384; x += 34) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 128, 128); ctx.stroke()
-      ctx.beginPath(); ctx.moveTo(x + 128, 0); ctx.lineTo(x, 128); ctx.stroke()
-    }
-  } else if (pattern === 'hood') {
-    // 眼镜蛇：身上是浅色细横斑，正脸兜帽另有眼镜纹/倒 V
-    ctx.fillStyle = accent
-    for (let x = 10; x < 256; x += 42) {
-      ctx.fillRect(x, 8, 6, 112)
-    }
-  } else if (pattern === 'stripe') {
-    // 竹叶青 / 翠青蛇：体侧浅色纵线（画横线即可绕成一整条纵纹）
-    ctx.fillStyle = accent
-    ctx.fillRect(0, 30, 256, 5)
-    ctx.fillRect(0, 92, 256, 5)
-  } else if (pattern === 'speckle') {
-    // 黑曼巴：细碎鳞斑
-    ctx.fillStyle = accent
-    for (let i = 0; i < 220; i += 1) {
-      const x = (i * 71) % 256
-      const y = (i * 43) % 128
-      ctx.fillRect(x, y, 3, 3)
+/* ---------------- 身体：沿曲线渐变粗细（尾尖、头粗） ---------------- */
+function frameAt(T) {
+  const side = new V().crossVectors(UP, T)
+  if (side.lengthSq() < 1e-6) side.set(1, 0, 0)
+  side.normalize()
+  const top = new V().crossVectors(T, side).normalize()
+  return { side, top }
+}
+function profile(u, thick) {
+  const grow = 0.12 + 0.88 * Math.pow(Math.min(1, u / 0.24), 0.68)
+  const neck = 1 - 0.28 * smooth(0.88, 1, u)
+  return thick * grow * neck
+}
+function buildBody(curve, thick) {
+  const segs = 120, radial = 16, len = curve.getLength()
+  const pos = [], uv = [], idx = []
+  for (let i = 0; i <= segs; i += 1) {
+    const u = i / segs
+    const P = curve.getPointAt(u), T = curve.getTangentAt(u).normalize()
+    const { side, top } = frameAt(T)
+    const r = profile(u, thick)
+    for (let j = 0; j <= radial; j += 1) {
+      const a = j / radial * Math.PI * 2
+      const c = Math.cos(a) * r, s = Math.sin(a) * r
+      pos.push(P.x + side.x * c + top.x * s, P.y + side.y * c + top.y * s, P.z + side.z * c + top.z * s)
+      uv.push(u * len, j / radial)
     }
   }
+  for (let i = 0; i < segs; i += 1) for (let j = 0; j < radial; j += 1) {
+    const a = i * (radial + 1) + j, b = (i + 1) * (radial + 1) + j
+    idx.push(a, b, a + 1, b, b + 1, a + 1)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
+}
+
+/* ---------------- 花纹贴图：512×256，背深侧中腹浅，花纹只画上半背 ---------------- */
+function baseFill(ctx, skin, W, H) {
+  const g = ctx.createLinearGradient(0, 0, 0, H)
+  g.addColorStop(0, skin.side)
+  g.addColorStop(0.25, skin.dorsal)
+  g.addColorStop(0.5, skin.side)
+  g.addColorStop(0.75, skin.belly)
+  g.addColorStop(1, skin.side)
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, W, H)
+}
+function topClip(ctx, W, H, fn) {
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H * 0.62); ctx.clip(); fn(); ctx.restore()
+}
+function patternTexture(pattern, spec, skin) {
+  const W = 512, H = 256
+  const c = document.createElement('canvas')
+  c.width = W; c.height = H
+  const ctx = c.getContext('2d')
+  baseFill(ctx, skin, W, H)
+  const ink = spec.accent
+  const darkInk = mix(ink, '#000000', 0.35)
+  const back = H * 0.2
+
+  if (pattern === 'bands') {
+    // 环蛇/海蛇：整圈环纹，首尾整除保证接缝连续
+    const n = spec.id === 'sea-krait' ? 7 : 9
+    const step = W / n
+    for (let i = 0; i < n; i += 1) {
+      ctx.fillStyle = ink
+      ctx.fillRect(i * step, 0, step * (spec.id === 'sea-krait' ? 0.58 : 0.46), H)
+      ctx.fillStyle = 'rgba(255,255,255,0.16)'
+      ctx.fillRect(i * step, 0, 2, H)
+    }
+  } else if (pattern === 'diamonds') {
+    // 尖吻蝮：链状方胜，深框 + 浅心
+    topClip(ctx, W, H, () => {
+      const n = 4, step = W / n
+      ctx.lineJoin = 'round'
+      for (let i = 0; i < n; i += 1) {
+        const x = (i + 0.5) * step
+        ctx.beginPath()
+        ctx.moveTo(x, back - 34); ctx.lineTo(x + step * 0.42, back); ctx.lineTo(x, back + 34); ctx.lineTo(x - step * 0.42, back); ctx.closePath()
+        ctx.fillStyle = darkInk; ctx.fill()
+        ctx.strokeStyle = ink; ctx.lineWidth = 5; ctx.stroke()
+      }
+    })
+  } else if (pattern === 'blotch') {
+    // 蝮/锦蛇/蚺：成对椭圆斑，带深色描边
+    topClip(ctx, W, H, () => {
+      const n = 4, step = W / n
+      for (let i = 0; i < n; i += 1) {
+        const x = i * step + step * 0.3
+        ctx.fillStyle = ink
+        ctx.beginPath(); ctx.ellipse(x, back, step * 0.3, 30, 0.2, 0, Math.PI * 2); ctx.fill()
+        ctx.beginPath(); ctx.ellipse(x + step * 0.5, H * 0.42, step * 0.24, 22, -0.2, 0, Math.PI * 2); ctx.fill()
+        ctx.strokeStyle = darkInk; ctx.lineWidth = 4
+        ctx.beginPath(); ctx.ellipse(x, back, step * 0.3, 30, 0.2, 0, Math.PI * 2); ctx.stroke()
+      }
+    })
+  } else if (pattern === 'saddles') {
+    // 黑眉锦蛇：背上一块块梯形鞍纹
+    topClip(ctx, W, H, () => {
+      const n = 7, step = W / n
+      for (let i = 0; i < n; i += 1) {
+        const x = i * step
+        ctx.fillStyle = ink
+        ctx.beginPath()
+        ctx.moveTo(x + step * 0.18, back - 36); ctx.lineTo(x + step * 0.82, back - 36)
+        ctx.lineTo(x + step * 0.7, back + 36); ctx.lineTo(x + step * 0.3, back + 36)
+        ctx.closePath(); ctx.fill()
+      }
+    })
+  } else if (pattern === 'reticulate') {
+    // 缅甸蟒：金黄色菱形网纹
+    topClip(ctx, W, H, () => {
+      const n = 4, step = W / n
+      ctx.strokeStyle = ink; ctx.lineWidth = 4; ctx.lineJoin = 'round'
+      for (let i = 0; i <= n; i += 1) {
+        const x = i * step
+        ctx.beginPath()
+        ctx.moveTo(x - step * 0.5, back); ctx.lineTo(x, back - 42)
+        ctx.lineTo(x + step * 0.5, back); ctx.lineTo(x, back + 42); ctx.closePath()
+        ctx.stroke()
+      }
+    })
+  } else if (pattern === 'hood') {
+    // 眼镜蛇：背上细横斑
+    topClip(ctx, W, H, () => {
+      const n = 9, step = W / n
+      ctx.fillStyle = ink
+      for (let i = 0; i < n; i += 1) ctx.fillRect(i * step + step * 0.25, 0, step * 0.16, H * 0.62)
+    })
+  } else if (pattern === 'stripe') {
+    // 竹叶青：体侧一条浅色纵线（画横线绕成纵纹）
+    ctx.fillStyle = ink
+    ctx.fillRect(0, H * 0.5 - 5, W, 10)
+    ctx.fillStyle = 'rgba(255,255,255,0.18)'
+    ctx.fillRect(0, H * 0.5 - 5, W, 2)
+  } else if (pattern === 'speckle') {
+    // 黑曼巴：细碎鳞斑
+    topClip(ctx, W, H, () => {
+      ctx.fillStyle = darkInk
+      for (let i = 0; i < 260; i += 1) {
+        const x = (i * 79) % W, y = (i * 47) % (H * 0.62)
+        ctx.fillRect(x, y, 3, 3)
+      }
+    })
+  } else if (pattern === 'treeblotch') {
+    // 翡翠树蚺：背上白色三角斑
+    topClip(ctx, W, H, () => {
+      const n = 5, step = W / n
+      ctx.fillStyle = ink
+      for (let i = 0; i < n; i += 1) {
+        const x = (i + 0.5) * step
+        ctx.beginPath()
+        ctx.moveTo(x, back - 30); ctx.lineTo(x + step * 0.34, back + 26); ctx.lineTo(x - step * 0.34, back + 26)
+        ctx.closePath(); ctx.fill()
+      }
+    })
+  }
+  // solidgreen 等：只靠三色渐变，不再画纹
 
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.wrapS = THREE.RepeatWrapping
-  tex.wrapT = THREE.RepeatWrapping
+  tex.wrapT = THREE.ClampToEdgeWrapping
+  tex.flipY = false
+  tex.anisotropy = 8
   return tex
 }
 
 function posePoints(pose, length) {
   const pts = []
   if (pose === 'coil') {
-    for (let i = 0; i < 12; i += 1) {
-      const t = i / 11
+    for (let i = 0; i < 14; i += 1) {
+      const t = i / 13
       const a = t * Math.PI * 4.2
-      const r = 0.28 + t * 0.95
-      pts.push(new THREE.Vector3(Math.cos(a) * r, 0.14 + Math.sin(t * Math.PI) * 0.08, Math.sin(a) * r))
+      const r = 0.22 + t * 1.02
+      pts.push(new V(Math.cos(a) * r, 0.14 + Math.sin(t * Math.PI) * 0.08, Math.sin(a) * r))
     }
     return pts
   }
-  const count = 8
+  if (pose === 'reared') {
+    // 眼镜蛇：前段贴地蜿蜒、后段向前竖起（而非垂直朝天），兜帽盘正对观察者
+    const count = 15, rise = 0.64
+    for (let i = 0; i < count; i += 1) {
+      const t = i / (count - 1)
+      if (t <= rise) {
+        const s = t / rise
+        pts.push(new V((s - 0.5) * length * 0.82, 0.14, Math.sin(s * Math.PI * 2) * 0.45))
+      } else {
+        const s = (t - rise) / (1 - rise)
+        pts.push(new V(length * 0.41 + s * 0.1, 0.14 + s * 1.0, 0.45 + s * 2.0))
+      }
+    }
+    return pts
+  }
+  const count = 9
   for (let i = 0; i < count; i += 1) {
     const t = i / (count - 1)
-    let x = (t - 0.15) * length
-    let y = 0.16
-    let z = 0
+    let x = (t - 0.15) * length, y = 0.16, z = 0
     if (pose === 'sidewind') {
       z = Math.sin(t * Math.PI * 3) * 0.85
       y += Math.abs(Math.cos(t * Math.PI * 3)) * 0.08
     } else if (pose === 'climb') {
-      x *= 0.28
-      y = 0.2 + t * 1.35
-      z = Math.sin(t * Math.PI * 3) * 0.28
+      x *= 0.5; y = 0.16 + t * 1.05; z = Math.sin(t * Math.PI * 3) * 0.34
     } else if (pose === 'line') {
       z = Math.sin(t * Math.PI * 2) * 0.08
     } else {
       z = Math.sin(t * Math.PI * 2.4) * 0.62
     }
-    pts.push(new THREE.Vector3(x, y, z))
+    pts.push(new V(x, y, z))
   }
   return pts
 }
 
-/** 在头部局部坐标（+Z 朝前，+Y 向上）里加一只完整眼睛。
- *  位置必须贴着椭球颅骨表面算，直接用固定 r 倍数会整只埋进头里。 */
-function addEye(head, r, sign, hw, hh, hl, irisColor, viper) {
-  const R = r * 1.28
-  // 顶部斜俯视是园区里最常见的机位，眼睛要放在颅骨上前方才能看见
-  const ex = sign * hw * R * 0.62
-  const ey = hh * R * 0.58
-  const ez = hl * R * 0.52
-  const ring = new THREE.Mesh(
-    new THREE.SphereGeometry(r * 0.38, 10, 8),
-    new THREE.MeshStandardMaterial({ color: '#17100c', roughness: 0.5 })
-  )
-  ring.position.set(ex, ey, ez)
-  head.add(ring)
+/* ---------------- 头：变形球 + 顶点色，替代叠加的小球 ---------------- */
+function deform(x, y, z, H) {
+  const zf = z > 0 ? 1 - H.taper * z : 1
+  const X = x * H.hw * zf
+  let Y = y * H.hh * (1 - 0.25 * H.taper * Math.max(0, z))
+  if (y < 0) Y *= H.flat
+  return new V(X, Y, z * H.hl)
+}
+function buildHead(skin, style, H) {
+  const g = new THREE.SphereGeometry(1, 40, 28)
+  const p = g.attributes.position
+  const cols = new Float32Array(p.count * 3)
+  const col = new THREE.Color()
+  for (let i = 0; i < p.count; i += 1) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    const d = deform(x, y, z, H)
+    p.setXYZ(i, d.x, d.y, d.z)
+    let c
+    if (y < -0.3) c = skin.headBelly
+    else if (style.mark !== 'none' && Math.abs(Math.abs(x) - 0.72) < 0.13 && y > -0.12 && y < 0.45 && z < 0.45 && z > -0.8) c = skin.eyeLine
+    else if (z > 0.6) c = mix(skin.head, skin.headBelly, 0.14)
+    else c = skin.head
+    col.set(c)
+    cols[i * 3] = col.r; cols[i * 3 + 1] = col.g; cols[i * 3 + 2] = col.b
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(cols, 3))
+  g.computeVertexNormals()
+  return g
+}
+/** 眼球贴在变形颅骨表面：先用方向向量取表面点，再让 +Z 朝外。 */
+function makeEye(H, r, sign, dirRaw, irisColor, slit) {
+  const d = new V(sign * dirRaw[0], dirRaw[1], dirRaw[2]).normalize()
+  const surface = deform(d.x, d.y, d.z, H)
+  const g = new THREE.Group()
+  g.position.copy(surface).addScaledVector(d, r * 0.16)
+  g.quaternion.setFromUnitVectors(new V(0, 0, 1), d)
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10),
+    new THREE.MeshStandardMaterial({ color: '#17100c', roughness: 0.5 })))
+  const iris = new THREE.Mesh(new THREE.SphereGeometry(r * 0.72, 14, 10),
+    new THREE.MeshStandardMaterial({ color: irisColor, roughness: 0.2, emissive: irisColor, emissiveIntensity: 0.12 }))
+  iris.position.z = r * 0.42
+  g.add(iris)
+  const pupil = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8),
+    new THREE.MeshStandardMaterial({ color: '#080605', roughness: 0.15 }))
+  pupil.scale.set(slit ? r * 0.18 : r * 0.34, slit ? r * 0.62 : r * 0.34, r * 0.16)
+  pupil.position.z = r * 0.98
+  g.add(pupil)
+  const glint = new THREE.Mesh(new THREE.SphereGeometry(r * 0.2, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' }))
+  glint.position.set(r * 0.32, r * 0.32, r * 0.82)
+  g.add(glint)
+  return g
+}
+function makeNostril(H, r, sign, mat) {
+  const d = new V(sign * 0.22, 0.14, 0.96).normalize()
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r * 0.26, 8, 6), mat)
+  m.position.copy(deform(d.x, d.y, d.z, H)).addScaledVector(d, r * 0.1)
+  return m
+}
+function makeTongue(r, mat) {
+  const grp = new THREE.Group()
+  const add = (a, b) => grp.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 4, r * 0.09, 6, false), mat))
+  add(new V(0, 0, 0), new V(0, 0, r * 2.6))
+  add(new V(0, 0, r * 2.6), new V(-r * 0.5, 0, r * 4))
+  add(new V(0, 0, r * 2.6), new V(r * 0.5, 0, r * 4))
+  return grp
+}
 
-  const iris = new THREE.Mesh(
-    new THREE.SphereGeometry(r * 0.27, 10, 8),
-    new THREE.MeshStandardMaterial({
-      color: irisColor, roughness: 0.2, emissive: irisColor, emissiveIntensity: 0.16
+/** 兜帽眼镜斑/倒 V：canvas 贴图，比叠加圆环更像真蛇。 */
+function hoodTexture(style, skin) {
+  const S = 512
+  const c = document.createElement('canvas')
+  c.width = S; c.height = S
+  const ctx = c.getContext('2d')
+  const g = ctx.createRadialGradient(S / 2, S / 2, 40, S / 2, S / 2, S / 2)
+  g.addColorStop(0, skin.dorsal); g.addColorStop(1, mix(skin.dorsal, '#000000', 0.28))
+  ctx.fillStyle = g; ctx.fillRect(0, 0, S, S)
+  if (style.mark === 'spectacle') {
+    // 眼镜斑落在盘半径 0.55 处，头（半径约 0.4）遮不到
+    ;[-1, 1].forEach((s) => {
+      const x = S / 2 + s * 142, y = S / 2 - 6
+      ctx.fillStyle = mix(skin.dorsal, '#000', 0.5)
+      ctx.beginPath(); ctx.ellipse(x, y, 68, 56, 0, 0, Math.PI * 2); ctx.fill()
+      ctx.fillStyle = skin.belly
+      ctx.beginPath(); ctx.ellipse(x, y, 52, 42, 0, 0, Math.PI * 2); ctx.fill()
+      ctx.fillStyle = mix(skin.dorsal, '#000', 0.5)
+      ctx.beginPath(); ctx.ellipse(x, y, 29, 23, 0, 0, Math.PI * 2); ctx.fill()
     })
-  )
-  iris.position.set(ex + sign * r * 0.08, ey + r * 0.06, ez + r * 0.12)
-  head.add(iris)
-
-  // 蝮蛇竖瞳，游蛇圆瞳
-  const pupil = new THREE.Mesh(
-    new THREE.SphereGeometry(r * 0.13, 8, 6),
-    new THREE.MeshStandardMaterial({ color: '#080605', roughness: 0.15 })
-  )
-  pupil.scale.set(viper ? 0.55 : 1, viper ? 1.9 : 1, 0.5)
-  pupil.position.set(ex + sign * r * 0.11, ey + r * 0.07, ez + r * 0.2)
-  head.add(pupil)
-
-  const glint = new THREE.Mesh(
-    new THREE.SphereGeometry(r * 0.06, 6, 5),
-    new THREE.MeshBasicMaterial({ color: '#ffffff' })
-  )
-  glint.position.set(ex + sign * r * 0.11 - r * 0.05, ey + r * 0.15, ez + r * 0.26)
-  head.add(glint)
-
-  // 眉鳞：压在眼睛上方，侧看时眼窝不会糊成一颗球
-  const brow = new THREE.Mesh(
-    new THREE.BoxGeometry(r * 0.56, r * 0.12, r * 0.42),
-    new THREE.MeshStandardMaterial({ color: mix('#6d5a34', irisColor, 0.25), roughness: 0.7 })
-  )
-  brow.position.set(ex, ey + r * 0.3, ez - r * 0.04)
-  brow.rotation.z = -sign * 0.16
-  head.add(brow)
+    ctx.fillStyle = skin.belly
+    ctx.fillRect(S / 2 - 142, S / 2 - 16, 284, 22)
+  } else {
+    ctx.strokeStyle = skin.belly; ctx.lineWidth = 26; ctx.lineJoin = 'round'; ctx.lineCap = 'round'
+    ctx.beginPath(); ctx.moveTo(S / 2 - 150, S / 2 - 90); ctx.lineTo(S / 2, S / 2 + 20); ctx.lineTo(S / 2 + 150, S / 2 - 90); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(S / 2 - 110, S / 2 + 60); ctx.lineTo(S / 2, S / 2 + 120); ctx.lineTo(S / 2 + 110, S / 2 + 60); ctx.stroke()
+  }
+  ctx.strokeStyle = mix(skin.dorsal, '#ffffff', 0.25); ctx.lineWidth = 14
+  ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2 - 12, 0, Math.PI * 2); ctx.stroke()
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
 }
 
 export function buildAtlasSnake(spec) {
-  const pose = spec.pose || 'slither'
+  // 眼镜蛇竖起上身，兜帽正对观察者，眼镜斑/倒 V 才成为一眼可认的特征
+  const pose = spec.hood ? 'reared' : (spec.pose || 'slither')
   const length = spec.visualLength || 3
   const r = spec.radius || 0.09
   const curve = new THREE.CatmullRomCurve3(posePoints(pose, length))
-  const geo = new THREE.TubeGeometry(curve, 56, r, 8, false)
   const style = HEAD_STYLE[spec.id] || { type: 'round', mark: 'none', eye: '#c8a23a' }
+  const skin = skinFor(spec)
   const pattern = spec.pattern === 'solid'
-    ? (spec.id === 'black-mamba' ? 'speckle' : 'stripe')
+    ? (spec.id === 'black-mamba' ? 'speckle' : (spec.id === 'green-snake' ? 'green' : 'stripe'))
     : (spec.id === 'python' ? 'reticulate'
-      : (spec.id === 'king-rat' || spec.id === 'beauty-rat' ? 'saddles' : spec.pattern))
-  const map = patternTexture(pattern, spec.color, spec.accent, spec.id)
-  const color = new THREE.Color(spec.color)
+      : (spec.id === 'king-rat' ? 'blotch'
+        : (spec.id === 'beauty-rat' ? 'saddles'
+          : (spec.id === 'tree-boa' ? 'treeblotch'
+            : (spec.id === 'king-cobra' || spec.id === 'naja-atra' ? 'hood' : spec.pattern)))))
+
+  const geo = buildBody(curve, r)
   const mat = new THREE.MeshStandardMaterial({
-    // 花纹已经用 spec.color 画进贴图了；这里再乘一次体色会把白环压成灰、黑环压成纯黑
-    color: 0xffffff,
-    map,
-    roughness: 0.62,
-    metalness: 0.04,
-    emissive: color.clone().multiplyScalar(0.08)
+    map: patternTexture(pattern, spec, skin),
+    color: 0xffffff, roughness: 0.62, metalness: 0.04,
+    emissive: new THREE.Color(spec.color).multiplyScalar(0.08), side: THREE.DoubleSide
   })
-  const headMat = new THREE.MeshStandardMaterial({ color: mix(spec.color, '#000000', 0.06), roughness: 0.58 })
-  const lightMat = new THREE.MeshStandardMaterial({ color: mix(spec.accent, spec.color, 0.25), roughness: 0.66 })
-  const darkMat = new THREE.MeshStandardMaterial({ color: '#17100c', roughness: 0.55 })
-
-  const body = new THREE.Mesh(geo, mat)
   const group = new THREE.Group()
-  group.add(body)
+  group.add(new THREE.Mesh(geo, mat))
 
-  /* ---- 头：按科换成不同轮廓，不再是一颗通用球 ---- */
-  const headPoint = curve.getPointAt(1)
-  const headTangent = curve.getTangentAt(1).normalize()
+  /* ---- 头：变形球 + 顶点色 ---- */
+  const hp = curve.getPointAt(1)
+  const ht = curve.getTangentAt(1).normalize()
+  const hf = frameAt(ht)
   const head = new THREE.Group()
-  head.position.copy(headPoint).add(headTangent.clone().multiplyScalar(r * 0.75))
-  head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), headTangent)
+  head.position.copy(hp).addScaledVector(ht, r * 0.9)
+  head.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(hf.side, hf.top, ht))
   group.add(head)
 
   const [hw, hh, hl] = HEAD_SCALE[style.type] || HEAD_SCALE.round
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(r * 1.28, 14, 10), headMat)
-  skull.scale.set(hw, hh, hl)
-  head.add(skull)
+  const tp = TYPE_PARAMS[style.type] || TYPE_PARAMS.round
+  const H = { hw: r * 1.28 * hw, hh: r * 1.28 * hh, hl: r * 1.28 * hl, taper: tp.taper, flat: tp.flat }
+  const headMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, side: THREE.DoubleSide })
+  head.add(new THREE.Mesh(buildHead(skin, style, H), headMat))
 
-  // 吻部：蝮短而宽、游蛇细长、尖吻蝮上翘
-  const snoutLen = style.type === 'viper' ? 0.62 : (style.type === 'mamba' || style.type === 'colubrid' ? 1.0 : 0.75)
-  const snout = new THREE.Mesh(new THREE.SphereGeometry(r * 0.8, 12, 8), headMat)
-  snout.scale.set(style.type === 'viper' ? 0.95 : 0.72, 0.7, snoutLen)
-  snout.position.set(0, -r * 0.12, r * (hl * 0.72 + snoutLen * 0.35))
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#17100c', roughness: 0.55 })
+  const eyeR = r * 0.4
+  ;[1, -1].forEach((sign) => {
+    head.add(makeEye(H, eyeR, sign, tp.eyeDir, style.eye, tp.slit))
+    head.add(makeNostril(H, eyeR, sign, darkMat))
+  })
+
+  // 尖吻蝮：吻端上翘的小突起，三角头 + 上翘是它最直观的特征
   if (style.mark === 'upturned') {
-    snout.position.y += r * 0.22
-    snout.rotation.x = -0.32
-  }
-  head.add(snout)
-
-  // 下颌与唇线：浅色，正面看能分出嘴
-  const jaw = new THREE.Mesh(new THREE.BoxGeometry(r * hw * 1.05, r * 0.16, r * hl * 1.3), lightMat)
-  jaw.position.set(0, -r * 0.44, r * (hl * 0.5 + snoutLen * 0.3))
-  head.add(jaw)
-
-  const viper = style.type === 'viper' || style.type === 'python'
-  ;[1, -1].forEach((sign) => {
-    addEye(head, r, sign, hw, hh, hl, style.eye, viper)
-  })
-
-  // 鼻孔
-  ;[1, -1].forEach((sign) => {
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(r * 0.07, 6, 5), darkMat)
-    nose.position.set(sign * r * 0.22, r * 0.02, r * (hl * 0.72 + snoutLen * 0.9))
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(r * 0.42, 10, 8), headMat)
+    nose.position.set(0, r * 0.18, H.hl * 0.94)
+    nose.scale.set(0.8, 0.6, 1.1)
+    nose.rotation.x = -0.34
     head.add(nose)
-  })
+  }
 
-  // 颊窝：平时是深色小坑，热成像模式才发亮
+  // 颊窝：平时暗色，热成像模式发亮
   const pits = []
   if (style.pit || spec.pit) {
     const pitMat = new THREE.MeshStandardMaterial({ color: '#3a1c10', roughness: 0.8, emissive: '#ff7a3a', emissiveIntensity: 0 })
     ;[1, -1].forEach((sign) => {
-      const pit = new THREE.Mesh(new THREE.SphereGeometry(r * 0.16, 8, 6), pitMat)
-      pit.scale.set(1, 0.7, 0.45)
-      pit.position.set(sign * r * 0.62, -r * 0.12, r * (hl * 0.72 + snoutLen * 0.25))
-      head.add(pit)
-      pits.push(pit)
+      const pit = new THREE.Mesh(new THREE.SphereGeometry(r * 0.17, 8, 6), pitMat)
+      pit.scale.set(1, 0.72, 0.45)
+      pit.position.set(sign * r * 0.66, -r * 0.14, H.hl * 0.52)
+      head.add(pit); pits.push(pit)
     })
   }
 
-  // 脸部记号：眼镜王蛇倒 V、舟山眼镜蛇眼镜斑、黑眉锦蛇/竹叶青眼后纹、环蛇白唇
-  if (style.mark === 'chevron') {
-    ;[1, -1].forEach((sign) => {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(r * 0.95, r * 0.12, r * 0.1), lightMat)
-      bar.position.set(sign * r * 0.5, r * 0.86, r * 0.5)
-      bar.rotation.z = -sign * 0.55
-      head.add(bar)
-    })
-  } else if (style.mark === 'spectacle') {
-    ;[1, -1].forEach((sign) => {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.26, r * 0.055, 6, 12), lightMat)
-      ring.position.set(sign * r * 0.62, r * 0.36, r * 0.86)
-      head.add(ring)
-    })
-  } else if (style.mark === 'brow') {
-    ;[1, -1].forEach((sign) => {
-      const line = new THREE.Mesh(new THREE.BoxGeometry(r * 0.12, r * 0.1, r * 0.85), darkMat)
-      line.position.set(sign * r * 0.78, r * 0.38, -r * 0.15)
-      line.rotation.y = sign * 0.24
-      head.add(line)
-    })
-  } else if (style.mark === 'lip' || style.mark === 'labial') {
-    ;[1, -1].forEach((sign) => {
-      for (let i = 0; i < 4; i += 1) {
-        const scale = new THREE.Mesh(new THREE.BoxGeometry(r * 0.13, r * 0.09, r * 0.16), lightMat)
-        scale.position.set(sign * r * 0.58, -r * 0.34, r * (0.35 + i * 0.3))
-        head.add(scale)
-      }
-    })
-  }
-
-  // 吐信：细红舌 + 分叉尖
-  const tongue = new THREE.Group()
+  // 吐信：三节细管，靠 scale.z 一伸一缩
   const tongueMat = new THREE.MeshStandardMaterial({ color: '#d8423a', roughness: 0.5 })
-  const stem = new THREE.Mesh(new THREE.BoxGeometry(r * 0.06, r * 0.04, r * 0.6), tongueMat)
-  stem.position.z = r * 0.3
-  tongue.add(stem)
-  ;[1, -1].forEach((sign) => {
-    const tip = new THREE.Mesh(new THREE.BoxGeometry(r * 0.04, r * 0.03, r * 0.26), tongueMat)
-    tip.position.set(sign * r * 0.07, 0, r * 0.68)
-    tip.rotation.y = sign * 0.3
-    tongue.add(tip)
-  })
-  tongue.position.set(0, -r * 0.34, r * (hl * 0.72 + snoutLen * 1.05))
+  const tongue = makeTongue(r, tongueMat)
+  tongue.position.set(0, -r * 0.2, H.hl * 1.02)
   head.add(tongue)
 
-  /* ---- 兜帽：眼镜蛇的招牌，补上眼镜纹 / 倒 V ---- */
+  /* ---- 兜帽 ---- */
   let hood = null
   if (spec.hood) {
     hood = new THREE.Group()
-    hood.position.copy(head.position).add(headTangent.clone().multiplyScalar(-r * 1.2))
+    // 兜帽要退到头后方足够远、且比头宽一圈，眼镜斑/倒 V 才不会被头挡住
+    hood.position.copy(head.position).addScaledVector(ht, -r * 2.2)
     hood.quaternion.copy(head.quaternion)
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 1.8, 14, 10), headMat)
-    cap.scale.set(spec.hoodOpen ? 1.5 : 0.5, 0.2, 1.15)
-    hood.add(cap)
-    if (style.mark === 'chevron') {
-      const v = new THREE.Mesh(new THREE.BoxGeometry(r * 2.4, r * 0.12, r * 0.12), lightMat)
-      v.position.set(0, r * 0.32, r * 0.9)
-      v.rotation.z = 0
-      hood.add(v)
-      const v2 = new THREE.Mesh(new THREE.BoxGeometry(r * 2.4, r * 0.12, r * 0.12), lightMat)
-      v2.position.set(0, r * 0.32, r * 1.05)
-      hood.add(v2)
-    } else if (style.mark === 'spectacle') {
-      ;[1, -1].forEach((sign) => {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.5, r * 0.1, 6, 16), lightMat)
-        ring.position.set(sign * r * 0.62, r * 0.34, r * 0.95)
-        hood.add(ring)
-        const dot = new THREE.Mesh(new THREE.SphereGeometry(r * 0.13, 8, 6), darkMat)
-        dot.position.set(sign * r * 0.62, r * 0.34, r * 1.02)
-        hood.add(dot)
-      })
-    }
+    const HR = r * 3.1
+    const plate = new THREE.Mesh(new THREE.CircleGeometry(HR, 48),
+      new THREE.MeshStandardMaterial({ map: hoodTexture(style, skin), side: THREE.DoubleSide, roughness: 0.6 }))
+    plate.scale.set(1.12, 0.92, 1)
+    const back = new THREE.Mesh(new THREE.CircleGeometry(HR * 0.98, 48),
+      new THREE.MeshStandardMaterial({ color: skin.side, side: THREE.DoubleSide, roughness: 0.7 }))
+    back.position.z = -0.02
+    hood.add(plate, back)
     group.add(hood)
   }
 
-  /* ---- 尾：海蛇桨状尾，其他保留圆尾 ---- */
+  /* ---- 桨状尾（海蛇） ---- */
   if (spec.tail === 'paddle') {
-    const tail = curve.getPointAt(0)
-    const paddle = new THREE.Mesh(new THREE.SphereGeometry(r * 1.4, 10, 8), headMat)
-    paddle.scale.set(0.35, 1.5, 0.7)
-    paddle.position.copy(tail)
+    const paddle = new THREE.Mesh(new THREE.SphereGeometry(r * 1.4, 10, 8),
+      new THREE.MeshStandardMaterial({ color: skin.side, roughness: 0.6 }))
+    paddle.scale.set(0.35, 1.6, 0.75)
+    paddle.position.copy(curve.getPointAt(0))
     group.add(paddle)
   }
 
-  /* ---- 毒牙：按物种自动补，不再依赖 spec.fang ---- */
+  /* ---- 毒牙 ---- */
   const fang = spec.fang || FANG_BY_ID[spec.id]
   if (fang && fang !== 'none') {
     const fangMat = new THREE.MeshStandardMaterial({ color: '#f7f1e4', roughness: 0.4 })
-    const len = fang === 'tube' ? r * 1.4 : r * 0.7
-    const fangGeo = new THREE.ConeGeometry(r * 0.09, len, 5)
+    const len = fang === 'tube' ? r * 1.5 : r * 0.8
+    const fangGeo = new THREE.ConeGeometry(r * 0.1, len, 5)
     ;[1, -1].forEach((sign) => {
       const tooth = new THREE.Mesh(fangGeo, fangMat)
-      tooth.position.set(sign * r * 0.24, -r * 0.42, r * (hl * 0.72 + snoutLen * 0.75))
+      tooth.position.set(sign * r * 0.26, -r * 0.28, H.hl * 1.1)
       tooth.rotation.x = Math.PI + 0.16
       head.add(tooth)
     })
@@ -406,20 +511,18 @@ export function buildAtlasSnake(spec) {
   const base = geo.attributes.position.array.slice()
   group.userData.animate = (time) => {
     const attr = geo.attributes.position
-    const amp = pose === 'line' || pose === 'coil' ? 0.03 : 0.1
+    const amp = pose === 'line' || pose === 'coil' ? 0.02 : (r > 0.12 ? 0.07 : 0.045)
     for (let i = 0; i < attr.count; i += 1) {
-      const x = base[i * 3]
-      attr.setZ(i, base[i * 3 + 2] + Math.sin(x * 2.1 + time * 2.6) * amp)
+      attr.setZ(i, base[i * 3 + 2] + Math.sin(base[i * 3] * 2.1 + time * 2.4) * amp)
     }
     attr.needsUpdate = true
-    if (hood && spec.hoodOpen) {
-      const open = 1.35 + Math.sin(time * 1.4) * 0.12
-      hood.scale.x = open
-    }
-    // 头朝向由曲线切线决定，不能再写 rotation.y，否则整颗头会被转歪；
-    // 只让吐信一伸一缩就够了。
-    tongue.rotation.y = Math.sin(time * 2.4) * 0.16
-    tongue.position.z = r * (hl * 0.72 + snoutLen * 1.05) + Math.abs(Math.sin(time * 2.4)) * r * 0.18
+    if (hood && spec.hoodOpen) hood.scale.x = 1.3 + Math.sin(time * 1.4) * 0.12
+    // 吐信：每 3.2 秒吐一次，前半段伸出、后半段收起
+    const ph = time % 3.2
+    const f = ph < 0.9 ? Math.sin(ph / 0.9 * Math.PI) : 0
+    tongue.scale.z = Math.max(0.01, f)
+    tongue.visible = f > 0.02
+    tongue.rotation.y = Math.sin(time * 2.4) * 0.1
   }
   group.userData.setThermal = (on) => {
     pits.forEach((pit) => { pit.material.emissiveIntensity = on ? 0.9 : 0 })
