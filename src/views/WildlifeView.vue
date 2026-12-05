@@ -61,20 +61,24 @@
       </button>
     </nav>
 
-    <nav v-if="zooMode" class="zoo-nav">
-      <button
-        type="button"
-        class="zoo-nav-btn"
-        @click="showZooOverview"
-      >🏞️ 看全园区</button>
-      <button
-        v-for="item in habitatZones"
-        :key="item.id"
-        type="button"
-        class="zoo-nav-btn"
-        :class="{ active: zoneId === item.id }"
-        @click="openHabitat(item.id)"
-      >{{ item.emoji }} {{ item.name }}</button>
+    <!-- 底栏：区域切换已由左侧导航承担，这里换成当前园区动物的循环滚动带 -->
+    <nav v-if="zooMode" class="zoo-marquee" aria-label="园区动物">
+      <div
+        class="zoo-track"
+        :class="{ paused: reduced }"
+        :style="{ '--dur': marqueeDuration + 's' }"
+      >
+        <button
+          v-for="(item, i) in marqueeAnimals"
+          :key="item.id + '-' + i"
+          type="button"
+          class="zoo-chip"
+          :title="item.name"
+          @click="openAnimal(item)"
+        >
+          <span class="chip-emoji" aria-hidden="true">{{ animalEmoji(item) }}</span>{{ item.name }}
+        </button>
+      </div>
     </nav>
 
     <!-- 园区内场景分类：只显示某一类展品，便于对照观察 -->
@@ -505,12 +509,6 @@ import { ZooScene } from '../wildlife/ZooScene.js'
 import { LANDMARKS } from '../wildlife/landmarks.js'
 import { animalEmoji } from '../wildlife/animalEmoji.js'
 
-const HABITAT_EMOJI = {
-  asia: '🐘', africa: '🦁', europe: '🦅', 'north-america': '🦅',
-  'south-america': '🦜', oceania: '🐨', antarctica: '🐧',
-  pacific: '🐋', atlantic: '🐟', indian: '🐠', arctic: '❄️'
-}
-
 const habitats = HABITATS
 const continents = computed(() => habitats.filter((h) => h.kind === 'continent'))
 const oceans = computed(() => habitats.filter((h) => h.kind === 'ocean'))
@@ -589,7 +587,21 @@ const moduleSection = computed(() => moduleIds.includes(section.value))
 const navSections = computed(() => sections.filter((item) => !item.hidden))
 // 地球栏目渲染 WildlifeScene 的地球，其余三个走动物园的洲形状园区
 const zooMode = computed(() => ['habitats', 'animals', 'plants'].includes(section.value))
-const habitatZones = computed(() => habitats.map((item) => ({ ...item, emoji: HABITAT_EMOJI[item.id] || '🌍' })))
+
+// 底栏动物带：跟着当前园区走，全园总览时铺全部物种。
+// 轨道要位移 -50% 才无缝，所以整份列表复制一遍；物种太少时先自身重复几轮填满宽度。
+const marqueeBase = computed(() => {
+  const pool = zoneId.value ? animals.filter((item) => item.habitatId === zoneId.value) : animals
+  return pool.length ? pool : animals
+})
+const marqueeAnimals = computed(() => {
+  const base = marqueeBase.value
+  const times = Math.max(1, Math.ceil(18 / Math.max(1, base.length)))
+  const one = Array.from({ length: times }, () => base).flat()
+  return [...one, ...one]
+})
+// 速度恒定：每个胶囊约 1.35s 走完自身宽度
+const marqueeDuration = computed(() => Math.round(marqueeAnimals.value.length * 1.35))
 const showGallery = computed(() => !moduleSection.value && !['prehistoric', 'insect', 'deep'].includes(section.value))
 const sectionMeta = computed(() => sections.find((item) => item.id === section.value))
 const title = computed(() => {
@@ -1313,25 +1325,47 @@ onUnmounted(() => {
   color: #111;
 }
 
-/* 动物园底栏：全景鸟瞰 + 八个园区，参考动物园示例的导览按钮 */
-.zoo-nav {
+/* 动物园底栏：原区域切换按钮换成园区动物循环滚动带（尺寸与旧胶囊一致） */
+.zoo-marquee {
   position: absolute;
   z-index: 3;
   left: 196px;
   right: 360px;
   bottom: 232px;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
   padding: 7px 12px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.86);
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.18);
   backdrop-filter: blur(5px);
+  overflow: hidden;
+  /* 两端淡出，循环滚动时不会出现硬切口 */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 26px, #000 calc(100% - 26px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 26px, #000 calc(100% - 26px), transparent);
 }
 
-.zoo-nav-btn {
+.zoo-track {
+  display: flex;
+  gap: 6px;
+  width: max-content;
+  animation: zooScroll var(--dur, 40s) linear infinite;
+}
+
+/* 鼠标停在带上时暂停，方便点开某只动物；「减少动效」时整体停住 */
+.zoo-marquee:hover .zoo-track,
+.zoo-track.paused {
+  animation-play-state: paused;
+}
+
+@keyframes zooScroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.zoo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
   border: 0;
   background: #f0f4f8;
   color: #33404a;
@@ -1340,19 +1374,19 @@ onUnmounted(() => {
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
   white-space: nowrap;
+  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
 }
 
-.zoo-nav-btn:hover {
+.zoo-chip:hover {
   background: #ff9800;
   color: #fff;
   transform: translateY(-3px);
 }
 
-.zoo-nav-btn.active {
-  background: #ff6d00;
-  color: #fff;
+.chip-emoji {
+  font-size: 13px;
+  line-height: 1;
 }
 
 /* 场景分类条：贴在标题下方，只筛选当前园区里的展品，不移动镜头 */
@@ -1402,13 +1436,13 @@ onUnmounted(() => {
   color: #2b3b45;
 }
 
-.wild.zoo-mode .zoo-nav {
+.wild.zoo-mode .zoo-marquee {
   left: 166px;
   right: 340px;
   bottom: 188px;
 }
 
-/* 园区切换已经放到底栏，图鉴里不再重复一排生态区按钮 */
+/* 园区切换在左侧导航里，图鉴里不再重复一排生态区按钮 */
 .wild.zoo-mode .gallery .filters .chip-btn {
   display: none;
 }
@@ -1905,7 +1939,7 @@ onUnmounted(() => {
   .wild-top,
   .gallery,
   .dock,
-  .zoo-nav {
+  .zoo-marquee {
     left: 0;
     right: 0;
   }
@@ -1930,12 +1964,6 @@ onUnmounted(() => {
     bottom: 156px;
   }
 
-  .wild.zoo-mode .zoo-nav {
-    left: 0.6rem;
-    right: 0.6rem;
-    bottom: 192px;
-  }
-
   .scene-filter {
     left: 0.6rem;
     top: 92px;
@@ -1943,13 +1971,12 @@ onUnmounted(() => {
     overflow-x: auto;
   }
 
-  /* 小屏改成单行横向滚动，避免导览胶囊长高再次盖住时刻/天气。
-     选择器要与 .wild.zoo-mode .zoo-nav 同特异性，否则 bottom 会被覆盖。 */
-  .wild.zoo-mode .zoo-nav {
+  /* 小屏动物带只保留一行，横向滚动由动画自己完成，不要再长高盖住时刻/天气。
+     选择器要与 .wild.zoo-mode .zoo-marquee 同特异性，否则 bottom 会被覆盖。 */
+  .wild.zoo-mode .zoo-marquee {
+    left: 0.6rem;
+    right: 0.6rem;
     bottom: 232px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    justify-content: flex-start;
     border-radius: 18px;
   }
 
