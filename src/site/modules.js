@@ -155,12 +155,12 @@ export const TOTAL_PAGES = SITE_MODULES.reduce((n, m) => n + m.children.length, 
  */
 // 图标与配色对齐参考页 moon_footer_max.html；脚印从宇航员脚下向右前方铺开，越近越大
 const FOOTPRINT_STYLE = {
-  cosmos: { name: '宇宙', icon: '🪐', color: '#a18cd1', x: 27, y: 73, s: 0.72 },
-  life: { name: '生命', icon: '🧬', color: '#38ef7d', x: 35, y: 81, s: 0.82 },
-  knowledge: { name: '知识', icon: '📖', color: '#ffd200', x: 40, y: 74, s: 0.9 },
-  sport: { name: '运动', icon: '⚡', color: '#ff416c', x: 41, y: 82, s: 0.99 },
-  games: { name: '游戏', icon: '🎮', color: '#00f2fe', x: 49, y: 76, s: 1.08 },
-  lab: { name: '实验室', icon: '⚗️', color: '#00c6ff', x: 58, y: 86, s: 1.18 }
+  cosmos: { name: '宇宙', icon: '🪐', color: '#a18cd1', x: 35, y: 73, s: 0.72 },
+  life: { name: '生命', icon: '🧬', color: '#38ef7d', x: 44, y: 81, s: 0.82 },
+  knowledge: { name: '知识', icon: '📖', color: '#ffd200', x: 50, y: 74, s: 0.9 },
+  sport: { name: '运动', icon: '⚡', color: '#ff416c', x: 57, y: 82, s: 0.99 },
+  games: { name: '游戏', icon: '🎮', color: '#00f2fe', x: 65, y: 76, s: 1.08 },
+  lab: { name: '实验室', icon: '⚗️', color: '#00c6ff', x: 74, y: 86, s: 1.18 }
 }
 export const PORTAL_STEPS = Object.entries(FOOTPRINT_STYLE).map(([id, style]) => {
   const mod = moduleById(id)

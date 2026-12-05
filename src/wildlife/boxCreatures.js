@@ -2700,6 +2700,10 @@ const EXACT = {
   'european-brown-bear': () => makePanda({ body: mat('#6a4a28'), patch: mat('#33241a') }),
   'grizzly-bear': () => makePanda({ body: mat('#8a5a28'), patch: mat('#3a2416') }),
   'red-kangaroo': () => makeHopper({ color: '#c47a40', belly: '#f0c8a0' }),
+  // 本轮新增物种里体型特殊的：黑熊/眼镜熊复用熊猫骨架换配色，海獭复用海豹骨架
+  'american-black-bear': () => makePanda({ body: mat('#2a2420'), patch: mat('#4a4038') }),
+  'spectacled-bear': () => makePanda({ body: mat('#2a2420'), patch: mat('#e8e0d0') }),
+  'sea-otter': () => makeSeal({ color: '#5a4a3a', belly: '#8a7a68' }),
 
   // 专用体型：河马 / 犀牛 / 猿类 / 海豹 / 猫科 / 马科 / 兔形
   hippopotamus: () => makeHippo({ color: '#94816c', belly: '#b5a48d', dark: '#4a3a2e' }),
@@ -2744,6 +2748,10 @@ const EXACT = {
 }
 
 const BIRD_OPTS = {
+  // 本轮新增
+  'scarlet-macaw': { color: '#d02a20', belly: '#f0c030', beak: '#2a2a2a' },
+  'king-penguin': { upright: true, color: '#2a2a30', belly: '#f8f0d8', beak: '#f0a020', legColor: '#e8942a' },
+  'atlantic-puffin': { color: '#2a2a2a', belly: '#ffffff', beak: '#f06020' },
   // 旧 id
   emperor: { upright: true, color: '#202a38', belly: '#f2f6fa', beak: '#f2a01e', legColor: '#e8942a' },
   penguin: { upright: true, color: '#202a38', belly: '#f2f6fa', beak: '#f2a01e', legColor: '#e8942a' },
@@ -2770,6 +2778,17 @@ const BIRD_OPTS = {
 }
 
 const QUAD_OPTS = {
+  // 本轮新增：按物种给角/獠牙/尾巴等特征
+  'tibetan-antelope': { color: '#d8c8a8', belly: '#f0e6d0', horns: true, hornColor: '#3a2a1a' },
+  'red-panda': { color: '#c0561e', belly: '#2a1a12', bushyTail: true, bigEars: true },
+  'african-wild-dog': { color: '#c46a2a', belly: '#f0d8b0', bigEars: true },
+  warthog: { color: '#7a6a58', belly: '#9a8a74', tusks: true, shaggy: true },
+  'eurasian-lynx': { color: '#b09070', belly: '#e0d0b8', bushyTail: true },
+  'alpine-ibex': { color: '#a89878', belly: '#e8dcc0', horns: true, hornColor: '#5a4a34' },
+  coyote: { color: '#a89a7a', belly: '#d8ccb0', bushyTail: true },
+  wombat: { color: '#8a7a62', belly: '#c8b89a' },
+  dingo: { color: '#c8a878', belly: '#f0e0c0', bushyTail: true },
+  'arctic-wolf': { color: '#f2f4f7', belly: '#ffffff', bushyTail: true },
   zebra: { stripe: true, color: '#f2f2f2', belly: '#ffffff', dark: '#24180f', bushyTail: false },
   cheetah: { spots: true, color: '#e0b15a', belly: '#f4e6c8' },
   hyena: { spots: true, color: '#a89068', belly: '#d8c8a8', bigEars: true },
@@ -2845,6 +2864,7 @@ const ROUND_OPTS = {
 
 /** 鱼类选项：小丑鱼用白色条纹。 */
 const FISH_OPTS = {
+  lionfish: { light: '#f0b0a0' },
   clownfish: { stripe: true, light: '#f8e8c8', dark: '#f8f8f8' },
   'coral-reef-fish': { light: '#f8d090' },
   'blue-marlin': { light: '#c8d8e8' },

@@ -493,23 +493,22 @@ export class PortalScene {
 
     // 定格相机固定，预算出「屏幕右上方 72%W / 27%H」对应的世界坐标，
     // 让当前 3D 地球正好悬在 space_boat_sonnet 最终画面的地球位置。
+    // 窄屏可见半宽只有桌面的 1/3，地球往下挪一点，避免压住顶部标题。
+    const narrow = clamp((1.6 - this.camera.aspect) / 1.14)
     const cam = this.camera.clone()
     cam.position.set(0, 0.4 * (this.zoom || 1), 26 * (this.zoom || 1))
     cam.lookAt(0, 0, 0)
     cam.updateMatrixWorld()
-    const ndc = new THREE.Vector3(2 * 0.72 - 1, 1 - 2 * 0.27, 0.5)
+    const ndc = new THREE.Vector3(2 * lerp(0.72, 0.56, narrow) - 1, 1 - 2 * lerp(0.27, 0.38, narrow), 0.5)
     const dir = ndc.unproject(cam).sub(cam.position).normalize()
     this.earthFinal = cam.position.clone().addScaledVector(dir, 28)
 
     // 窄屏的可见半宽只有桌面的 1/3，3D 出舱小场景必须往画面中间收并缩小，
     // 否则着陆器会被视锥直接裁掉。
-    const narrow = clamp((1.6 - this.camera.aspect) / 1.14)
-    this.figuresX = lerp(-13.8, -2.6, narrow)
-    this.figuresScaleBase = lerp(1, 0.7, narrow)
-    if (this.moonFigures) {
-      this.moonFigures.position.x = this.figuresX
-      this.moonFigures.userData.setNarrow?.(narrow)
-    }
+    // 窄屏整组缩小（旗和手一起缩，握持关系不变），并略向左收，避免旗面被右边缘裁掉
+    this.figuresX = lerp(-13.8, -3.4, narrow)
+    this.figuresScaleBase = lerp(1, 0.62, narrow)
+    if (this.moonFigures) this.moonFigures.position.x = this.figuresX
   }
 
   #pick(event) {

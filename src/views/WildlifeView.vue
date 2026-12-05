@@ -61,7 +61,7 @@
       </button>
     </nav>
 
-    <nav v-if="zooMode || section === 'world'" class="zoo-nav">
+    <nav v-if="zooMode" class="zoo-nav">
       <button
         type="button"
         class="zoo-nav-btn"
@@ -92,7 +92,8 @@
 
     <div class="zoo-toast" :class="{ on: !!zooToast }">{{ zooToast }}</div>
 
-    <div class="wild-labels">
+    <!-- 洲/洋名只保留在左上导航；地球上的 pin 只在园区模式显示动物名 -->
+    <div v-if="zooMode" class="wild-labels">
       <button
         v-for="lab in labels"
         :key="lab.id"
@@ -1853,23 +1854,23 @@ onUnmounted(() => {
 }
 
 .card {
-  flex: 0 0 140px;
+  flex: 0 0 104px;
   text-align: left;
   background: rgba(8, 22, 16, 0.8);
   color: inherit;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
-  padding: 0.35rem;
+  border-radius: 8px;
+  padding: 0.26rem;
   cursor: pointer;
 }
 
 .card .thumb {
   width: 100%;
-  height: 62px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 34px;
+  font-size: 24px;
   line-height: 1;
   border-radius: 6px;
   background:
@@ -1884,10 +1885,15 @@ onUnmounted(() => {
   display: block;
 }
 
+.card strong {
+  font-size: 12px;
+  line-height: 1.25;
+}
+
 .card span,
 .card em {
   font-style: normal;
-  font-size: 11px;
+  font-size: 10px;
   color: rgba(231, 242, 234, 0.62);
 }
 

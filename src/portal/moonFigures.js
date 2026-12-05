@@ -8,6 +8,8 @@ import * as THREE from 'three'
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
 const UP = V(0, 1, 0)
+const HAND_W = new THREE.Vector3()
+const HAND_L = new THREE.Vector3()
 
 const standard = (color, opts = {}) => new THREE.MeshStandardMaterial({
   color, roughness: 0.86, metalness: 0.04, flatShading: true, ...opts
@@ -93,6 +95,17 @@ function createChinaFlag() {
     g.add(s)
   })
 
+  // 握杆的"拳头"：四道手指环套在杆上，由 createMoonFigures 每帧贴到掌心高度
+  const grip = new THREE.Group()
+  g.add(grip)
+  ;[[0.2, 0.215], [0.215, 0.072], [0.2, -0.072], [0.165, -0.215]].forEach(([r, y], i) => {
+    mesh(grip, new THREE.TorusGeometry(r, 0.072, 7, 14), i % 2 ? MAT.suitSide : MAT.suit,
+      [0, y, 0], [Math.PI / 2, 0, 0])
+  })
+  // 拇指压在杆前
+  mesh(grip, new THREE.SphereGeometry(0.115, 9, 8), MAT.suit, [0.115, 0.06, 0.2], [0, 0, 0.5], [1, 1.5, 0.85])
+  g.userData.grip = grip
+
   const cloth = g.children.find((c) => c.geometry === clothGeo)
   const base = Float32Array.from(clothGeo.attributes.position.array)
   g.userData.update = (t) => {
@@ -163,9 +176,13 @@ function createAstronaut() {
   forearm.rotation.z = -1.35
   arm.add(forearm)
   mesh(forearm, new THREE.CylinderGeometry(0.22, 0.24, 1.0, 10), MAT.suit, [0, -0.5, 0])
-  mesh(forearm, new THREE.SphereGeometry(0.3, 12, 10), MAT.suitSide, [0, -1.03, 0])
+  // 手套袖口；拳头本体在旗杆上（见 createChinaFlag 的 grip），由 update 每帧贴合掌心
+  mesh(forearm, new THREE.CylinderGeometry(0.25, 0.23, 0.2, 12), MAT.suitSide, [0, -0.98, 0])
+  const hand = new THREE.Object3D()
+  hand.position.set(0, -1.06, 0)
+  forearm.add(hand)
 
-  g.userData = { arm, forearm, legs }
+  g.userData = { arm, forearm, legs, hand }
   return g
 }
 
@@ -178,26 +195,34 @@ export function createMoonFigures() {
   astro.rotation.y = -0.18
   group.add(astro)
 
-  // 国旗插在宇航员右手前方：杆在 astro 本地 x+2.3 处，手正好扶住杆
+  // 国旗杆对准右掌（手世界坐标 6.899 / z2.018），略后移 0.12 让手掌在前包住杆，杆从上下穿出
   const flag = createChinaFlag()
-  flag.position.set(6.9, 0, 1.75)
+  flag.position.set(6.899, 0, 1.9)
   group.add(flag)
 
   group.userData = {
     astro,
     flag,
-    // 窄屏视锥窄：把国旗收近宇航员并缩小，否则旗面会被右边缘裁掉
-    setNarrow(narrow) {
-      flag.position.x = 6.9 - narrow * 1.4
-      flag.scale.setScalar(1 - narrow * 0.22)
-    },
     update(t) {
-      const { arm, forearm } = astro.userData
-      // 插旗定格：右臂上举扶住旗杆，只有极轻微的呼吸摆动，不再挥手
-      arm.rotation.z = 1.7 + Math.sin(t * 0.9) * 0.018
-      forearm.rotation.z = -0.35 + Math.sin(t * 0.9 + 0.6) * 0.018
+      const { arm, forearm, hand } = astro.userData
+      // 插旗定格：右臂上举扶住旗杆，前臂向上折起让手掌正好落在杆上，只留呼吸微动
+      arm.rotation.z = 1.7 + Math.sin(t * 0.9) * 0.012
+      forearm.rotation.z = 1.15 + Math.sin(t * 0.9 + 0.6) * 0.012
       astro.position.y = Math.sin(t * 1.1) * 0.02
-      astro.rotation.y = -0.18 + Math.sin(t * 0.45) * 0.03
+      astro.rotation.y = -0.18 + Math.sin(t * 0.45) * 0.02
+
+      // 旗杆底座钉在月壤不动，杆身微倾让轴线穿过掌心：
+      // 呼吸带来的手臂位移由这里吸收，任何角度手都套在杆上。
+      group.updateMatrixWorld(true)
+      hand.getWorldPosition(HAND_W)
+      group.worldToLocal(HAND_L.copy(HAND_W))
+      const dx = HAND_L.x - flag.position.x
+      const dz = HAND_L.z - flag.position.z
+      const h = Math.max(0.4, HAND_L.y)
+      flag.rotation.z = -Math.asin(THREE.MathUtils.clamp(dx / h, -1, 1))
+      flag.rotation.x = Math.asin(THREE.MathUtils.clamp(dz / h, -1, 1))
+      flag.userData.grip.position.y = HAND_L.y
+
       flag.userData.update?.(t)
     }
   }

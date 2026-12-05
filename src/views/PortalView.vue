@@ -138,12 +138,12 @@ function anchored(m) {
 
 // 窄屏下 3D 出舱模型缩在画面中央，旗帜整体下移插到模型前方，避免压住宇航员
 const NARROW_POS = {
-  cosmos: { x: 15, y: 76, s: 0.8 },
-  life: { x: 28, y: 83, s: 0.88 },
-  knowledge: { x: 41, y: 77, s: 0.96 },
-  sport: { x: 55, y: 84, s: 1.04 },
-  games: { x: 69, y: 78, s: 1.12 },
-  lab: { x: 84, y: 85, s: 1.2 }
+  cosmos: { x: 9, y: 89, s: 0.8 },
+  life: { x: 25, y: 93, s: 0.88 },
+  knowledge: { x: 41, y: 90, s: 0.96 },
+  sport: { x: 57, y: 94, s: 1.04 },
+  games: { x: 73, y: 89, s: 1.12 },
+  lab: { x: 90, y: 93, s: 1.2 }
 }
 const isNarrow = ref(typeof window !== 'undefined' && window.innerWidth <= 560)
 

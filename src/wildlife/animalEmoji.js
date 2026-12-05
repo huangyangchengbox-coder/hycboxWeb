@@ -7,6 +7,24 @@
  * 只写旧 id 会让新版 106 种动物全部退回 🐾 爪印。
  */
 const BY_ID = {
+  // ---- 本轮新增物种 ----
+  'tibetan-antelope': '🦌',
+  'red-panda': '🦝',
+  'african-wild-dog': '🐕',
+  warthog: '🐗',
+  'eurasian-lynx': '🐈',
+  'alpine-ibex': '🐐',
+  coyote: '🐺',
+  'american-black-bear': '🐻',
+  'scarlet-macaw': '🦜',
+  'spectacled-bear': '🐻',
+  wombat: '🐹',
+  dingo: '🐕',
+  'king-penguin': '🐧',
+  'sea-otter': '🦦',
+  'atlantic-puffin': '🐧',
+  lionfish: '🐠',
+  'arctic-wolf': '🐺',
   // ---- 动物世界：七大洲 ----
   panda: '🐼',
   'amur-tiger': '🐅',

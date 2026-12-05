@@ -112,21 +112,7 @@ function earthTexture() {
   ctx.closePath()
   ctx.fill()
 
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  for (const outline of Object.values(REGION_OUTLINES)) {
-    const [x, y] = xy(outline.label[0], outline.label[1])
-    const isOcean = outline.kind === 'ocean'
-    ctx.font = isOcean
-      ? 'italic 600 26px "PingFang SC", "Microsoft YaHei", sans-serif'
-      : '700 30px "PingFang SC", "Microsoft YaHei", sans-serif'
-    ctx.lineWidth = 5
-    ctx.strokeStyle = 'rgba(6, 26, 44, 0.72)'
-    ctx.strokeText(outline.name, x, y)
-    ctx.fillStyle = isOcean ? '#bfe4ff' : '#f3f8ec'
-    ctx.fillText(outline.name, x, y)
-  }
-
+  // 洲/洋名只保留在左上导航；球面不再烘焙文字，避免与导航重复。
   ctx.fillStyle = 'rgba(255,255,255,0.045)'
   for (let i = 0; i < 260; i += 1) {
     const x = Math.random() * W
