@@ -572,7 +572,8 @@ export class ZooScene {
           zone,
           habitatId: habitat.id,
           local: new THREE.Vector3(spot.x, hitY, spot.z),
-          labelOffset: baseY + scale * 1.25,
+          // 蚂蚁的标签要抬得更高：它站的位置是圆环边，标签压下来正好盖住中间的食物堆
+          labelOffset: baseY + scale * (behavior.kind === 'carry' ? 2.4 : 1.25),
           height: scale * 1.6,
           prop,
           crew,
