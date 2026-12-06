@@ -87,18 +87,17 @@ function contactShadow(radius) {
 function parseSizeMeters(sizeText) {
   const text = String(sizeText || '')
   if (/体重|kg|千克/.test(text)) return 0
+  // 单位换算：mm < cm < m。昆虫数据是毫米（如「5–8 mm」），
+  // 早期只判断 cm，导致 5–8mm 被当成 6.5 米，比例系统失真。
+  const unit = /\bmm\b/.test(text) ? 0.001 : /\bcm\b/.test(text) ? 0.01 : 1
   const m = text.match(/([0-9]+(?:\.[0-9]+)?)\s*[–~〜-]\s*([0-9]+(?:\.[0-9]+)?)/)
   if (m) {
     const a = parseFloat(m[1])
     const b = parseFloat(m[2])
-    const avg = (a + b) / 2
-    return /cm/.test(text) ? avg / 100 : avg
+    return ((a + b) / 2) * unit
   }
   const single = text.match(/([0-9]+(?:\.[0-9]+)?)/)
-  if (single) {
-    const v = parseFloat(single[1])
-    return /cm/.test(text) ? v / 100 : v
-  }
+  if (single) return parseFloat(single[1]) * unit
   return 0
 }
 
@@ -429,22 +428,24 @@ export class ZooScene {
       insects.forEach((item, index) => {
         const mesh = critter(item.shape, item.color, item.id, 1.0)
         const flying = item.insect === 'fly'
-        // 昆虫真实体型极小，但园区是「放大示意」：放大到和中小型动物相近，
-        // 才能在这套俯视机位下看清翅膀花纹、复眼、尾针等辨识特征。
-        const scale = flying ? 1.9 : 1.55
+        // 体型等比：园区里所有展品共用一套「视觉高度」标准——
+        // 小型动物（赤狐/浣熊/雪兔）≈0.75，中型≈1.5，大型 3~5。
+        // 昆虫取小型动物档：飞行类翅膀展开视觉上更大，给 1.0；爬行类 0.82。
+        // 这样昆虫不再比动物还大，仍是「放大示意」但比例与整园一致。
+        const scale = flying ? 1.0 : 0.82
         mesh.scale.setScalar(scale)
         const spot = insectSpots[index] || fallbackSpot(index + 2, insects.length + 2)
-        const baseY = flying ? 2.9 : 0.12
+        const baseY = flying ? 1.9 : 0.1
         mesh.position.set(spot.x, baseY, spot.z)
         mesh.rotation.y = index * 1.3
         mesh.traverse((o) => { o.userData.fromCreatureCache = true })
 
-        const shadow = flying ? null : contactShadow(0.62)
+        const shadow = flying ? null : contactShadow(0.4)
         if (shadow) {
-          shadow.position.set(spot.x, baseY + 0.04, spot.z)
+          shadow.position.set(spot.x, baseY + 0.03, spot.z)
           mesh.userData.contactShadow = shadow
         }
-        const hitRadius = 1.0
+        const hitRadius = 0.62
         const hitY = baseY + scale * 0.5
         const hit = new THREE.Mesh(
           new THREE.SphereGeometry(hitRadius, 8, 8),
@@ -465,7 +466,7 @@ export class ZooScene {
           labelOffset: baseY + scale * 1.25,
           height: scale * 1.6,
           // 飞行昆虫绕自己的落点小幅盘旋，让画面里有「飞来飞去」的感觉
-          insect: { flying, cx: spot.x, cz: spot.z, baseY, phase: index * 1.7 + hashSeed(habitat.id) % 7, radius: flying ? 1.25 : 0 }
+          insect: { flying, cx: spot.x, cz: spot.z, baseY, phase: index * 1.7 + hashSeed(habitat.id) % 7, radius: flying ? 0.85 : 0 }
         })
       })
 
