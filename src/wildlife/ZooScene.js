@@ -429,22 +429,23 @@ export class ZooScene {
       insects.forEach((item, index) => {
         const mesh = critter(item.shape, item.color, item.id, 1.0)
         const flying = item.insect === 'fly'
-        // 昆虫比大型动物小得多，但放大到足以在园区视角里看清积木造型
-        const scale = flying ? 1.15 : 0.95
+        // 昆虫真实体型极小，但园区是「放大示意」：放大到和中小型动物相近，
+        // 才能在这套俯视机位下看清翅膀花纹、复眼、尾针等辨识特征。
+        const scale = flying ? 1.9 : 1.55
         mesh.scale.setScalar(scale)
         const spot = insectSpots[index] || fallbackSpot(index + 2, insects.length + 2)
-        const baseY = flying ? 2.2 : 0.1
+        const baseY = flying ? 2.9 : 0.12
         mesh.position.set(spot.x, baseY, spot.z)
         mesh.rotation.y = index * 1.3
         mesh.traverse((o) => { o.userData.fromCreatureCache = true })
 
-        const shadow = flying ? null : contactShadow(0.42)
+        const shadow = flying ? null : contactShadow(0.62)
         if (shadow) {
-          shadow.position.set(spot.x, baseY + 0.03, spot.z)
+          shadow.position.set(spot.x, baseY + 0.04, spot.z)
           mesh.userData.contactShadow = shadow
         }
-        const hitRadius = 0.62
-        const hitY = baseY + 0.5
+        const hitRadius = 1.0
+        const hitY = baseY + scale * 0.5
         const hit = new THREE.Mesh(
           new THREE.SphereGeometry(hitRadius, 8, 8),
           new THREE.MeshBasicMaterial({ visible: false })
@@ -464,7 +465,7 @@ export class ZooScene {
           labelOffset: baseY + scale * 1.25,
           height: scale * 1.6,
           // 飞行昆虫绕自己的落点小幅盘旋，让画面里有「飞来飞去」的感觉
-          insect: { flying, cx: spot.x, cz: spot.z, baseY, phase: index * 1.7 + hashSeed(habitat.id) % 7, radius: flying ? 0.95 : 0 }
+          insect: { flying, cx: spot.x, cz: spot.z, baseY, phase: index * 1.7 + hashSeed(habitat.id) % 7, radius: flying ? 1.25 : 0 }
         })
       })
 

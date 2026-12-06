@@ -1503,7 +1503,67 @@ function makeTheropod(o = {}) {
   }
 }
 
-/** 昆虫 / 蜘蛛：头胸腹分节 + 六条或八条腿 + 触角；蜜蜂带翅和条纹。 */
+/* ------------------------------------------------------------------ *
+ * 园区昆虫：飞行类（蝴蝶 / 蜻蜓 / 蜜蜂）与爬行类（甲虫 / 瓢虫 / 毛毛虫 /
+ * 蚱蜢 / 蚂蚁 / 蜘蛛）。沿用 createBox 积木语言，再补球 / 锥小几何做
+ * 复眼、尾针、大颚这类「一眼认得出」的关键特征。
+ * 返回 ctx = { loopFly } 标记飞行类，交给 ZooScene 决定悬空高度与盘旋。
+ * ------------------------------------------------------------------ */
+
+/* 昆虫专用小球 / 锥 / 柱：同样进共享缓存，避免被场景 dispose 后材质失效。 */
+const bugGeoCache = new Map()
+function bugGeo(key, factory) {
+  let g = bugGeoCache.get(key)
+  if (!g) {
+    g = factory()
+    g.userData.shared = true
+    bugGeoCache.set(key, g)
+  }
+  return g
+}
+function ball(r, material, x, y, z, sx = 1, sy = 1, sz = 1, seg = 12) {
+  const m = new THREE.Mesh(bugGeo(`s${r}|${seg}`, () => new THREE.SphereGeometry(r, seg, Math.max(6, seg - 2))), material)
+  m.position.set(x, y, z)
+  m.scale.set(sx, sy, sz)
+  m.castShadow = true
+  return m
+}
+function cone(r, h, material, x, y, z, rx = 0, ry = 0, rz = 0, seg = 8) {
+  const m = new THREE.Mesh(bugGeo(`c${r}|${h}|${seg}`, () => new THREE.ConeGeometry(r, h, seg)), material)
+  m.position.set(x, y, z)
+  m.rotation.set(rx, ry, rz)
+  m.castShadow = true
+  return m
+}
+function rod(r, h, material, x, y, z, rx = 0, ry = 0, rz = 0, seg = 8) {
+  const m = new THREE.Mesh(bugGeo(`y${r}|${h}|${seg}`, () => new THREE.CylinderGeometry(r, r, h, seg)), material)
+  m.position.set(x, y, z)
+  m.rotation.set(rx, ry, rz)
+  m.castShadow = true
+  return m
+}
+/** 复眼：大球 + 高光点，放在头部两侧偏前，比原来的小方块醒目得多。 */
+function bugEyes(g, r, x, y, z, material, gloss = 0.34) {
+  ;[1, -1].forEach((s) => {
+    g.add(ball(r, material, s * x, y, z, 1, 1.05, 0.85, 12))
+    g.add(ball(r * 0.28, M.eyeWhite, s * (x + r * 0.42), y + r * 0.42, z + r * 0.5, 1, 1, 0.5, 8))
+    if (gloss) g.add(ball(r * 0.14, M.white, s * (x + r * 0.5), y + r * 0.3, z + r * 0.62, 1, 1, 0.6, 6))
+  })
+}
+/** 膝状触角：柄节 + 梗节折向前上方，末端略膨大。 */
+function bugAntenna(g, material, x, y, z, len = 0.5, sweep = 0.45) {
+  ;[1, -1].forEach((s) => {
+    const a = new THREE.Group()
+    a.position.set(s * x, y, z)
+    const scape = rod(0.045, len, material, 0, len * 0.5, 0, 0, 0, -s * sweep)
+    a.add(scape)
+    const tip = ball(0.075, material, s * Math.sin(sweep) * len, len * Math.cos(sweep), 0, 1, 1.3, 1, 8)
+    a.add(tip)
+    g.add(a)
+  })
+}
+
+/** 蚂蚁 / 蜜蜂 / 蜘蛛：头胸腹三段 + 六或八足，按物种补细腰、尾针、大颚、复眼。 */
 function makeInsect(o = {}) {
   const body = mat(o.color || '#3a2418')
   const dark = mat(o.dark || '#1a1008')
@@ -1517,51 +1577,77 @@ function makeInsect(o = {}) {
   const bee = !!o.bee
   const ant = !!o.ant
 
-  g.add(createBox(spider ? 1.5 : 0.95, spider ? 1.15 : 0.82, spider ? 1.5 : 1.0, body, 0, 1.35, -1.0))
-  g.add(createBox(0.62, 0.62, 0.75, body, 0, 1.3, 0))
-  g.add(createBox(0.62, 0.58, 0.62, body, 0, 1.32, 0.72))
+  // 腹部（蜘蛛最圆）
+  const abdomen = createBox(spider ? 1.5 : 0.95, spider ? 1.15 : 0.82, spider ? 1.5 : 1.0, body, 0, 1.35, -1.0)
+  g.add(abdomen)
+  g.add(createBox(0.62, 0.62, 0.75, body, 0, 1.3, 0)) // 胸
+  g.add(createBox(0.62, 0.58, 0.62, body, 0, 1.32, 0.72)) // 头
 
   if (bee) {
+    // 黄黑条纹：略突出腹面，俯视 / 侧视都看得见
     ;[-0.35, 0, 0.35].forEach((z) => {
-      g.add(createBox(0.98, 0.86, 0.16, stripe, 0, 1.35, z - 1.0))
+      g.add(createBox(0.99, 0.86, 0.22, stripe, 0, 1.35, z - 1.0))
     })
+    // 两对透明翅
     ;[1, -1].forEach((s) => {
-      const w1 = createBox(1.2, 0.06, 0.7, wing, s * 0.8, 1.85, -0.1)
+      const w1 = createBox(1.25, 0.06, 0.72, wing, s * 0.82, 1.85, -0.1)
       w1.rotation.z = s * 0.25
       g.add(w1)
-      const w2 = createBox(0.9, 0.06, 0.55, wing, s * 0.7, 1.8, -0.6)
+      const w2 = createBox(0.95, 0.06, 0.56, wing, s * 0.72, 1.8, -0.6)
       w2.rotation.z = s * 0.18
       g.add(w2)
     })
-    g.add(createBox(0.14, 0.4, 0.14, dark, 0, 1.05, -1.85))
+    // 尾针：腹部末端一根明显外露的硬锥 + 一滴毒液，这是蜜蜂最关键的特征。
+    // 向后水平略上翘伸出腹部轮廓，园区俯视机位下也能看到探出的针尖。
+    g.add(cone(0.17, 0.78, dark, 0, 1.25, -1.78, -Math.PI * 0.42, 0, 0, 8))
+    g.add(ball(0.09, mat('#c9a227'), 0, 1.45, -2.1, 1, 1.2, 1, 8))
+    // 大复眼 + 短触角
+    bugEyes(g, 0.19, 0.29, 1.42, 0.94, dark)
+    bugAntenna(g, dark, 0.16, 1.6, 1.0, 0.34, 0.5)
   }
 
   if (ant) {
-    g.add(createBox(0.24, 0.3, 0.4, body, 0, 1.3, -0.45))
-    ;[0.22, -0.22].forEach((x) => {
-      const jaw = createBox(0.14, 0.14, 0.4, dark, x, 1.15, 1.15)
-      jaw.rotation.y = x > 0 ? -0.4 : 0.4
-      g.add(jaw)
+    // 细腰：胸腹之间一段明显的细柄，蚂蚁的「蚂蚁腰」
+    g.add(rod(0.17, 0.52, body, 0, 1.32, -0.48, Math.PI / 2, 0, 0, 8))
+    // 大颚：头前一对向内弯的尖锥
+    ;[1, -1].forEach((s) => {
+      g.add(cone(0.11, 0.44, dark, s * 0.15, 1.16, 1.12, -Math.PI / 2, 0, s * 0.32, 8))
     })
+    bugEyes(g, 0.13, 0.27, 1.42, 0.92, M.black, 0.2)
+    bugAntenna(g, dark, 0.16, 1.6, 1.0, 0.5, 0.75)
   }
 
   if (spider) {
-    ;[0.2, 0.4, 0.6].forEach((x) => {
-      ;[1, -1].forEach((s) => {
-        g.add(createBox(0.13, 0.13, 0.13, M.black, s * x, 1.5, 1.02))
+    // 八只眼：前排两大两小，后排四个更小（真实蛛形纲的眼序）
+    const eyes = [
+      [0.19, 1.55, 1.04, 0.15], [-0.19, 1.55, 1.04, 0.15],
+      [0.42, 1.5, 0.98, 0.09], [-0.42, 1.5, 0.98, 0.09],
+      [0.12, 1.72, 0.94, 0.08], [-0.12, 1.72, 0.94, 0.08],
+      [0.3, 1.68, 0.92, 0.07], [-0.3, 1.68, 0.92, 0.07]
+    ]
+    eyes.forEach(([ex, ey, ez, er]) => {
+      g.add(ball(er, M.black, ex, ey, ez, 1, 1, 0.7, 8))
+      g.add(ball(er * 0.32, M.white, ex - er * 0.25, ey + er * 0.3, ez + er * 0.5, 1, 1, 0.5, 6))
+    })
+    // 毒牙（螯肢）：头下方一对短锥
+    ;[1, -1].forEach((s) => {
+      g.add(cone(0.1, 0.32, dark, s * 0.14, 1.0, 1.02, Math.PI, 0, s * 0.2, 8))
+    })
+    // 腹部背斑：捕鸟蛛的浅色斑纹
+    ;[[-0.3, 0.3], [0.3, 0.3], [0, -0.35], [-0.38, -0.3], [0.38, -0.3]].forEach(([x, z]) => {
+      g.add(ball(0.17, mat('#b8a48a'), x, 1.35 + 1.15 / 2, z - 1.0, 1, 0.25, 1.2, 8))
+    })
+  }
+
+  if (!spider) {
+    // 非蜘蛛：一对普通复眼（蜜蜂 / 蚂蚁已在上面单独放大，这里给兜底）
+    if (!bee && !ant) {
+      ;[0.22, -0.22].forEach((x) => {
+        g.add(ball(0.13, dark, x, 1.45, 1.0))
+        g.add(ball(0.05, M.white, x - 0.04, 1.5, 1.1, 1, 1, 0.6, 6))
       })
-    })
-  } else {
-    ;[0.22, -0.22].forEach((x) => {
-      g.add(createBox(0.16, 0.16, 0.12, M.eyeWhite, x, 1.45, 1.03))
-      g.add(createBox(0.09, 0.11, 0.1, M.black, x, 1.45, 1.1))
-    })
-    ;[0.24, -0.24].forEach((x) => {
-      const antenna = createBox(0.08, 0.6, 0.08, dark, x, 1.85, 1.0)
-      antenna.rotation.z = x > 0 ? -0.35 : 0.35
-      antenna.rotation.x = -0.3
-      g.add(antenna)
-    })
+      bugAntenna(g, dark, 0.24, 1.6, 1.0, 0.5, 0.6)
+    }
   }
 
   const legs = []
@@ -1578,6 +1664,8 @@ function makeInsect(o = {}) {
       leg.add(lower)
       g.add(leg)
       legs.push(leg)
+      // 蜜蜂后足的花粉篮：后腿上一团亮黄色花粉
+      if (bee && i === 2) g.add(ball(0.17, mat('#f4d35e'), s * 0.9, 0.95, -0.5, 1, 0.7, 1.2, 8))
     })
   }
 
@@ -1598,33 +1686,32 @@ function makeInsect(o = {}) {
   }
 }
 
-/* ------------------------------------------------------------------ *
- * 园区昆虫：飞行类（蝴蝶 / 蜻蜓）与爬行类（甲虫 / 瓢虫 / 毛毛虫 / 蚱蜢）
- * 同样用 createBox 积木语言，和全站动物保持统一风格。
- * 返回 ctx = { loopFly } 标记飞行类，交给 ZooScene 决定悬空高度与盘旋。
- * ------------------------------------------------------------------ */
-
-/** 蝴蝶：细身 + 一对大彩色翅膀，翅膀高频扇动，飞行时上下轻飘。 */
+/** 蝴蝶：细身 + 一对大彩翅，按物种画翅脉 / 白斑边 / 金属蓝，棒状触角 + 卷口器。 */
 function makeButterfly(o = {}) {
   const body = mat(o.color || '#6a4b8a')
   const dark = mat(o.dark || '#2a1a30')
   const wingA = mat(o.wing || '#ff9f43')
   const wingB = mat(o.wing2 || '#ffd166')
+  const vein = mat(o.vein || (o.id === 'monarch' ? '#241208' : (o.wing || '#ff9f43')))
+  const edge = mat(o.edge || '#fdf6df')
+  const monarch = o.id === 'monarch' || o.pattern === 'monarch'
+  const morpho = o.pattern === 'morpho'
   const root = new THREE.Group()
   const g = new THREE.Group()
   root.add(g)
 
-  // 细长身体
+  // 细长身体（分头 / 胸 / 腹）
   g.add(createBox(0.2, 0.2, 1.5, body, 0, 1.4, -0.15))
-  g.add(createBox(0.3, 0.3, 0.35, dark, 0, 1.42, 0.72)) // 头
-  ;[0.12, -0.12].forEach((x) => {
-    g.add(createBox(0.07, 0.07, 0.07, M.eyeWhite, x, 1.48, 0.9))
-    const ant = createBox(0.05, 0.42, 0.05, dark, x, 1.75, 0.86)
-    ant.rotation.z = x > 0 ? -0.5 : 0.5
-    g.add(ant)
-  })
+  g.add(createBox(0.34, 0.34, 0.42, dark, 0, 1.42, 0.68))
+  g.add(createBox(0.3, 0.3, 0.35, body, 0, 1.42, 0.72)) // 头
+  bugEyes(g, 0.14, 0.2, 1.5, 0.88, dark, 0.3)
+  // 棒状触角：细柄 + 末端膨大的锤
+  bugAntenna(g, dark, 0.12, 1.72, 0.86, 0.46, 0.32)
+  ;[1, -1].forEach((s) => g.add(ball(0.09, dark, s * Math.sin(0.32) * 0.46, 1.72 + Math.cos(0.32) * 0.46, 0.86, 1, 1.5, 1, 8)))
+  // 卷曲口器（喙）：头下方一小段
+  g.add(rod(0.045, 0.34, dark, 0, 1.2, 0.98, 0.5, 0, 0, 6))
 
-  // 左右大翅膀：每侧上下翅各一片，带斑点
+  // 左右大翅膀：每侧上下翅各一片，再叠翅脉 / 斑点
   const wings = []
   ;[1, -1].forEach((s) => {
     const upper = new THREE.Group()
@@ -1632,11 +1719,34 @@ function makeButterfly(o = {}) {
     const u = createBox(1.5, 0.08, 1.25, wingA, s * 0.85, 0.28, 0.15)
     u.rotation.z = s * 0.18
     upper.add(u)
-    upper.add(createBox(0.3, 0.1, 0.3, wingB, s * 1.25, 0.34, 0.35))
-    upper.add(createBox(0.22, 0.1, 0.22, wingB, s * 0.9, 0.34, -0.25))
+    // 帝王蝶：黑色粗翅脉 + 沿翅缘的白点
+    if (monarch) {
+      ;[0.5, 0.85, 1.2].forEach((ox) => {
+        const v = createBox(0.055, 0.1, 1.15, vein, s * ox, 0.34, 0.15)
+        v.rotation.z = s * 0.18
+        upper.add(v)
+      })
+      const cross = createBox(1.4, 0.1, 0.06, vein, s * 0.85, 0.34, 0.0)
+      cross.rotation.z = s * 0.18
+      upper.add(cross)
+      ;[0.45, 0.8, 1.15, 1.45].forEach((ox) => upper.add(ball(0.07, edge, s * ox, 0.35, 0.72, 1, 0.3, 1, 8)))
+    } else if (morpho) {
+      // 闪蝶：外缘深色描边 + 一列浅蓝亮点（结构色示意）
+      const rim = createBox(1.5, 0.1, 0.09, vein, s * 0.85, 0.34, 0.76)
+      rim.rotation.z = s * 0.18
+      upper.add(rim)
+      ;[0.55, 0.9, 1.25].forEach((ox) => upper.add(createBox(0.1, 0.11, 0.1, wingB, s * ox, 0.35, 0.66)))
+    } else {
+      upper.add(createBox(0.3, 0.1, 0.3, wingB, s * 1.25, 0.34, 0.35))
+      upper.add(createBox(0.22, 0.1, 0.22, wingB, s * 0.9, 0.34, -0.25))
+    }
     const lower = createBox(1.1, 0.07, 0.85, wingB, s * 0.7, -0.3, -0.55)
     lower.rotation.z = s * -0.22
     upper.add(lower)
+    if (monarch) {
+      const lv = createBox(0.06, 0.09, 0.8, vein, s * 0.95, -0.25, -0.55)
+      upper.add(lv)
+    }
     g.add(upper)
     wings.push({ group: upper, s })
   })
@@ -1661,7 +1771,7 @@ function makeButterfly(o = {}) {
   }
 }
 
-/** 蜻蜓：细长分节身体 + 四片透明长翅，飞行最快最高。 */
+/** 蜻蜓：巨大复眼 + 四片带翅痣的长翅 + 细长分节腹部。 */
 function makeDragonfly(o = {}) {
   const body = mat(o.color || '#2a9db5')
   const dark = mat(o.dark || '#12303a')
@@ -1671,15 +1781,27 @@ function makeDragonfly(o = {}) {
   const g = new THREE.Group()
   root.add(g)
 
-  // 长腹分节
+  // 长腹分节：每节之间一圈深色环
   for (let i = 0; i < 5; i += 1) {
     g.add(createBox(0.22 - i * 0.02, 0.2, 0.42, i % 2 ? body : dark, 0, 1.5, -0.3 - i * 0.4))
+    g.add(createBox(0.24 - i * 0.02, 0.22, 0.06, dark, 0, 1.5, -0.52 - i * 0.4))
   }
-  g.add(createBox(0.32, 0.32, 0.4, dark, 0, 1.5, 0.55)) // 胸
-  g.add(createBox(0.42, 0.36, 0.35, body, 0, 1.52, 0.92)) // 大头
-  ;[0.2, -0.2].forEach((x) => g.add(createBox(0.18, 0.18, 0.1, eye, x, 1.56, 1.1)))
+  // 尾部一对小尾须
+  ;[1, -1].forEach((s) => g.add(rod(0.03, 0.3, dark, s * 0.06, 1.5, -2.38, Math.PI / 2, 0, 0, 6)))
+  g.add(createBox(0.34, 0.34, 0.42, dark, 0, 1.5, 0.55)) // 胸
+  // 头：一对占据头部大半的球形复眼
+  g.add(createBox(0.42, 0.34, 0.32, dark, 0, 1.52, 0.9))
+  bugEyes(g, 0.27, 0.24, 1.6, 0.94, eye, 0.42)
+  // 六条细足
+  for (let i = 0; i < 3; i += 1) {
+    ;[1, -1].forEach((s) => {
+      const leg = createBox(0.06, 0.5, 0.06, dark, s * 0.24, 1.25, 0.5 - i * 0.35)
+      leg.rotation.z = s * 0.4
+      g.add(leg)
+    })
+  }
 
-  // 四片长翅
+  // 四片长翅：翅端加翅痣（蜻蜓的标志性小色块）
   const wings = []
   ;[1, -1].forEach((s) => {
     ;[0.2, -0.25].forEach((z) => {
@@ -1688,6 +1810,7 @@ function makeDragonfly(o = {}) {
       const blade = createBox(1.7, 0.05, 0.28, wing, s * 0.95, 0.06, 0)
       blade.rotation.z = s * 0.08
       w.add(blade)
+      w.add(createBox(0.16, 0.07, 0.18, dark, s * 1.72, 0.1, 0))
       g.add(w)
       wings.push({ group: w, s })
     })
@@ -1713,13 +1836,14 @@ function makeDragonfly(o = {}) {
   }
 }
 
-/** 甲虫 / 瓢虫：圆润鞘翅硬壳，甲虫带角、瓢虫带黑斑点，六足爬行。 */
+/** 甲虫 / 锹甲 / 瓢虫：圆润鞘翅 + 六足；锹甲分叉大颚、瓢虫七个黑点。 */
 function makeBeetle(o = {}) {
   const body = mat(o.color || '#7a4a2a')
   const dark = mat(o.dark || '#2a1a10')
   const shell = mat(o.shell || '#3a2a18')
   const spot = mat(o.spot || '#1a1008')
   const lady = !!o.lady
+  const stag = !!o.stag
   const root = new THREE.Group()
   const g = new THREE.Group()
   root.add(g)
@@ -1729,26 +1853,38 @@ function makeBeetle(o = {}) {
   const shellH = lady ? 1.0 : 0.9
   g.add(createBox(shellW, shellH, 1.7, shell, 0, 1.25, -0.35))
   g.add(createBox(0.08, shellH * 0.92, 1.65, dark, 0, 1.26, -0.35)) // 鞘翅中缝
-  // 斑点
+  // 鞘翅上的高光脊，增强「硬壳」质感
+  ;[1, -1].forEach((s) => g.add(createBox(0.06, 0.05, 1.5, body, s * shellW * 0.32, 1.25 + shellH / 2, -0.35)))
+
   if (lady) {
-    ;[[0.42, 0.3], [-0.42, 0.3], [0.4, -0.55], [-0.4, -0.55], [0, -0.1]].forEach(([x, z]) => {
-      g.add(createBox(0.26, 0.1, 0.26, spot, x, 1.25 + shellH / 2, z - 0.35))
+    // 七星瓢虫：左右鞘翅各 3 点 + 中缝附近 1 点
+    ;[[0.45, 0.32], [-0.45, 0.32], [0.42, -0.3], [-0.42, -0.3], [0.3, -0.85], [-0.3, -0.85], [0, 0.05]].forEach(([x, z]) => {
+      g.add(createBox(0.26, 0.11, 0.26, spot, x, 1.25 + shellH / 2, z - 0.35))
     })
-  }
-  // 头 + 触角（甲虫给一根角）
-  g.add(createBox(0.7, 0.6, 0.55, body, 0, 1.15, 0.75))
-  g.add(createBox(0.12, 0.12, 0.1, M.eyeWhite, 0.22, 1.25, 1.04))
-  g.add(createBox(0.12, 0.12, 0.1, M.eyeWhite, -0.22, 1.25, 1.04))
-  if (!lady) {
-    const horn = createBox(0.16, 0.6, 0.16, dark, 0, 1.6, 1.05)
-    horn.rotation.x = -0.5
-    g.add(horn)
+    // 黑头 + 白色颊斑
+    g.add(createBox(0.66, 0.56, 0.5, spot, 0, 1.12, 0.72))
+    ;[1, -1].forEach((s) => g.add(ball(0.1, M.white, s * 0.24, 1.2, 0.99, 1, 0.8, 0.5, 8)))
+    bugAntenna(g, spot, 0.18, 1.45, 0.98, 0.3, 0.55)
   } else {
-    ;[0.2, -0.2].forEach((x) => {
-      const ant = createBox(0.06, 0.32, 0.06, dark, x, 1.5, 1.0)
-      ant.rotation.z = x > 0 ? -0.4 : 0.4
-      g.add(ant)
-    })
+    g.add(createBox(0.7, 0.6, 0.55, body, 0, 1.15, 0.75))
+    bugEyes(g, 0.13, 0.29, 1.25, 1.0, M.black, 0.25)
+    if (stag) {
+      // 锹甲：一对向前伸、内弯并带分枝的大颚（像鹿角）
+      ;[1, -1].forEach((s) => {
+        const jaw = new THREE.Group()
+        jaw.position.set(s * 0.24, 1.22, 1.0)
+        jaw.add(cone(0.13, 0.78, dark, s * 0.14, 0.06, 0.3, Math.PI / 2 - 0.2, 0, -s * 0.34, 8))
+        jaw.add(cone(0.08, 0.32, dark, s * 0.02, 0.1, 0.42, Math.PI / 2, 0, s * 0.85, 8))
+        g.add(jaw)
+      })
+      bugAntenna(g, dark, 0.2, 1.48, 0.98, 0.36, 0.7)
+    } else {
+      // 普通甲虫：一根上翘的角 + 锯齿触角
+      const horn = createBox(0.16, 0.6, 0.16, dark, 0, 1.6, 1.05)
+      horn.rotation.x = -0.5
+      g.add(horn)
+      bugAntenna(g, dark, 0.2, 1.45, 0.98, 0.4, 0.45)
+    }
   }
 
   const legs = []
@@ -1782,11 +1918,12 @@ function makeBeetle(o = {}) {
   }
 }
 
-/** 毛毛虫：一串分节圆胖身体 + 短足 + 背上的刚毛，蠕动前进。 */
+/** 毛毛虫：一串分节圆胖身体 + 刚毛锥 + 腹足 + 眼点 + 尾角，蠕动前进。 */
 function makeCaterpillar(o = {}) {
   const body = mat(o.color || '#6fae3a')
   const dark = mat(o.dark || '#2f5a18')
   const hair = mat(o.hair || '#3a7a20')
+  const eye = mat(o.eye || '#1a1208')
   const root = new THREE.Group()
   const g = new THREE.Group()
   root.add(g)
@@ -1797,22 +1934,28 @@ function makeCaterpillar(o = {}) {
     seg.position.set(0, 0, 0.95 - i * 0.42)
     const r = 0.5 - i * 0.03
     seg.add(createBox(r * 2, r * 1.7, 0.46, i % 2 ? body : dark, 0, 0.9, 0))
-    // 背上的刚毛
-    seg.add(createBox(0.1, 0.34, 0.1, hair, 0, 0.9 + r * 0.85, 0))
+    // 每节两排短锥状刚毛
+    ;[1, -1].forEach((s) => {
+      seg.add(cone(0.07, 0.34, hair, s * r * 0.5, 0.9 + r * 0.85, 0.12, 0, 0, -s * 0.3, 6))
+    })
+    // 腹足：体节下方一对小突起
     if (i < 5) {
-      ;[1, -1].forEach((s) => seg.add(createBox(0.12, 0.34, 0.12, dark, s * r * 0.8, 0.35, 0)))
+      ;[1, -1].forEach((s) => {
+        seg.add(rod(0.09, 0.34, dark, s * r * 0.8, 0.35, 0))
+        seg.add(createBox(0.12, 0.34, 0.12, dark, s * r * 0.8, 0.35, 0))
+      })
     }
     g.add(seg)
     segs.push(seg)
   }
-  // 头
-  g.add(createBox(0.72, 0.68, 0.5, body, 0, 1.0, 1.2))
-  ;[0.2, -0.2].forEach((x) => g.add(createBox(0.1, 0.12, 0.1, M.eyeWhite, x, 1.1, 1.46)))
-  ;[0.16, -0.16].forEach((x) => {
-    const ant = createBox(0.06, 0.4, 0.06, hair, x, 1.5, 1.2)
-    ant.rotation.z = x > 0 ? -0.4 : 0.4
-    g.add(ant)
+  // 尾角
+  g.add(cone(0.1, 0.4, dark, 0, 1.15, -1.62, Math.PI / 2 + 0.3, 0, 0, 8))
+  // 头：深色的头壳 + 一列眼点 + 短触角
+  g.add(createBox(0.72, 0.68, 0.5, dark, 0, 1.0, 1.2))
+  ;[0.14, 0.28].forEach((x) => {
+    ;[1, -1].forEach((s) => g.add(ball(0.055, eye, s * x, 1.12, 1.46, 1, 1, 0.6, 6)))
   })
+  bugAntenna(g, hair, 0.16, 1.45, 1.2, 0.34, 0.55)
 
   let acting = false
   let timer = 0
@@ -1835,7 +1978,7 @@ function makeCaterpillar(o = {}) {
   }
 }
 
-/** 蚱蜢：粗壮后腿 + 尖头 + 折叠翅，受惊时弹跳。 */
+/** 蚱蜢：粗壮后腿（带锯齿）+ 折叠翅 + 大复眼 + 长触角 + 发音器。 */
 function makeGrasshopper(o = {}) {
   const body = mat(o.color || '#7fb03a')
   const dark = mat(o.dark || '#3a5a18')
@@ -1845,23 +1988,33 @@ function makeGrasshopper(o = {}) {
   root.add(g)
 
   g.add(createBox(0.6, 0.6, 1.5, body, 0, 1.3, -0.25))
-  g.add(createBox(0.72, 0.12, 1.3, wing, 0, 1.65, -0.25)) // 折叠翅
-  g.add(createBox(0.55, 0.55, 0.5, body, 0, 1.32, 0.75)) // 头
-  ;[0.22, -0.22].forEach((x) => {
-    g.add(createBox(0.13, 0.16, 0.1, M.eyeWhite, x, 1.42, 1.02))
-    const ant = createBox(0.05, 0.5, 0.05, dark, x, 1.75, 0.95)
-    ant.rotation.z = x > 0 ? -0.35 : 0.35
-    g.add(ant)
-  })
-  // 强壮后腿
+  // 腹部环节
+  for (let i = 0; i < 4; i += 1) g.add(createBox(0.62, 0.62, 0.05, dark, 0, 1.3, -0.7 - i * 0.3))
+  const fold = createBox(0.72, 0.12, 1.3, wing, 0, 1.65, -0.25)
+  g.add(fold)
+  // 发音器：前翅上一块带横纹的区域
+  for (let i = 0; i < 4; i += 1) g.add(createBox(0.74, 0.04, 0.05, dark, 0, 1.72, 0.1 - i * 0.14))
+  // 头 + 大复眼 + 长触角
+  g.add(createBox(0.55, 0.55, 0.5, body, 0, 1.32, 0.75))
+  bugEyes(g, 0.16, 0.27, 1.42, 0.98, dark, 0.28)
+  bugAntenna(g, dark, 0.14, 1.65, 0.98, 0.72, 0.28)
+  // 口器
+  g.add(cone(0.09, 0.22, dark, 0, 1.1, 1.05, Math.PI / 2, 0, 0, 6))
+
+  // 强壮后腿：大腿球 + 带锯齿的小腿
   const hind = []
   ;[1, -1].forEach((s) => {
     const leg = new THREE.Group()
-    leg.position.set(s * 0.35, 1.2, -0.45)
-    const thigh = createBox(0.32, 0.78, 0.32, body, s * 0.3, -0.1, 0)
+    leg.position.set(s * 0.35, 1.25, -0.45)
+    const thigh = createBox(0.4, 0.85, 0.4, body, s * 0.34, -0.05, 0)
     thigh.rotation.z = s * 0.5
     leg.add(thigh)
-    leg.add(createBox(0.12, 0.8, 0.12, dark, s * 0.62, -0.75, 0.2))
+    leg.add(ball(0.24, body, s * 0.52, -0.32, 0, 1, 1.2, 1, 10))
+    const shin = createBox(0.13, 0.85, 0.13, dark, s * 0.66, -0.78, 0.16)
+    shin.rotation.z = s * 0.22
+    leg.add(shin)
+    // 胫节刺
+    for (let i = 0; i < 3; i += 1) leg.add(cone(0.045, 0.16, dark, s * 0.76, -0.55 - i * 0.18, 0.16, 0, 0, -s * Math.PI / 2, 6))
     g.add(leg)
     hind.push(leg)
   })
@@ -1889,7 +2042,6 @@ function makeGrasshopper(o = {}) {
     trigger() { acting = true; timer = 0 }
   }
 }
-
 /* ================================================================== *
  * 大体型哺乳类专用骨架
  * ------------------------------------------------------------------ *
@@ -3189,11 +3341,14 @@ const EXACT = {
   spider: () => makeInsect({ spider: true, color: '#4a4038', dark: '#2a231e' }),
 
   // 园区昆虫：飞行类（蝴蝶 / 蜻蜓）与爬行类（甲虫 / 瓢虫 / 毛毛虫 / 蚱蜢）
-  butterfly: () => makeButterfly({ color: '#6a4b8a', wing: '#ff9f43', wing2: '#ffd166' }),
-  monarch: () => makeButterfly({ color: '#2a1a10', wing: '#ff7a1a', wing2: '#ffd166', dark: '#141008' }),
+  // 蝴蝶同 id 不同种：按传入配色区分欧洲紫蝶与南美闪蝶（金属蓝 + 结构色亮斑）
+  butterfly: (color) => (color && color.toLowerCase() === '#2a6fd6')
+    ? makeButterfly({ id: 'morpho', pattern: 'morpho', color: '#1f4f9e', wing: '#2a6fd6', wing2: '#7fe8ff', vein: '#123a72', dark: '#101d38' })
+    : makeButterfly({ id: 'butterfly', color: '#6a4b8a', wing: '#b07ad4', wing2: '#f0d078', dark: '#2a1a30' }),
+  monarch: () => makeButterfly({ id: 'monarch', pattern: 'monarch', color: '#2a1a10', wing: '#ff7a1a', wing2: '#ffd166', vein: '#241208', dark: '#141008' }),
   dragonfly: () => makeDragonfly({ color: '#2a9db5', eye: '#4de0ff' }),
   beetle: () => makeBeetle({ color: '#7a4a2a', shell: '#3a2a18' }),
-  stag: () => makeBeetle({ color: '#5a3218', shell: '#2a1a0e', dark: '#140c06' }),
+  stag: () => makeBeetle({ stag: true, color: '#5a3218', shell: '#2a1a0e', dark: '#140c06' }),
   ladybug: () => makeBeetle({ lady: true, color: '#c82a20', shell: '#d83228', spot: '#180c08' }),
   caterpillar: () => makeCaterpillar({ color: '#6fae3a', dark: '#3f6a1e' }),
   grasshopper: () => makeGrasshopper({ color: '#7fb03a', wing: '#a8d05a' })
@@ -3396,7 +3551,9 @@ function resolve(shape, color, id, opts) {
       return { kind: 'bird', make: () => makeBird(o), motion: 'swim' }
     }
   }
-  if (EXACT[id]) return { kind: id, make: EXACT[id], motion: 'walk' }
+  // EXACT 工厂可接收 color / opts：少数同 id 不同物种（欧洲紫蝶 vs 南美闪蝶）
+  // 靠配色区分造型，其余工厂忽略参数即可，行为不变。
+  if (EXACT[id]) return { kind: id, make: () => EXACT[id](c, opts), motion: 'walk' }
 
   if (shape === 'bird' || opts.force === 'bird') {
     const o = { ...(BIRD_OPTS[id] || {}), color: (BIRD_OPTS[id] || {}).color || c }
