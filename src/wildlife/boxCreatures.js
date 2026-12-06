@@ -1576,6 +1576,7 @@ function makeInsect(o = {}) {
   const spider = !!o.spider
   const bee = !!o.bee
   const ant = !!o.ant
+  const wings = []
 
   // 腹部（蜘蛛最圆）
   const abdomen = createBox(spider ? 1.5 : 0.95, spider ? 1.15 : 0.82, spider ? 1.5 : 1.0, body, 0, 1.35, -1.0)
@@ -1588,14 +1589,18 @@ function makeInsect(o = {}) {
     ;[-0.35, 0, 0.35].forEach((z) => {
       g.add(createBox(0.99, 0.86, 0.22, stripe, 0, 1.35, z - 1.0))
     })
-    // 两对透明翅
+    // 两对透明翅：挂在翅根枢轴上，才能整片高频扇动（采蜜悬停的关键动作）
     ;[1, -1].forEach((s) => {
-      const w1 = createBox(1.25, 0.06, 0.72, wing, s * 0.82, 1.85, -0.1)
-      w1.rotation.z = s * 0.25
-      g.add(w1)
-      const w2 = createBox(0.95, 0.06, 0.56, wing, s * 0.72, 1.8, -0.6)
-      w2.rotation.z = s * 0.18
-      g.add(w2)
+      const wg = new THREE.Group()
+      wg.position.set(s * 0.28, 1.82, -0.1)
+      const w1 = createBox(1.25, 0.06, 0.72, wing, s * 0.62, 0.02, 0)
+      w1.rotation.z = s * 0.2
+      wg.add(w1)
+      const w2 = createBox(0.95, 0.06, 0.56, wing, s * 0.52, 0, -0.5)
+      w2.rotation.z = s * 0.14
+      wg.add(w2)
+      g.add(wg)
+      wings.push({ node: wg, s })
     })
     // 尾针：腹部末端一根明显外露的硬锥 + 一滴毒液，这是蜜蜂最关键的特征。
     // 向后水平略上翘伸出腹部轮廓，园区俯视机位下也能看到探出的针尖。
@@ -1675,7 +1680,14 @@ function makeInsect(o = {}) {
     root,
     update(t) {
       legs.forEach((leg, i) => { leg.rotation.y = Math.sin(t * 4 + i * 0.8) * 0.12 })
-      g.position.y = Math.sin(t * 2.4) * 0.06
+      // 蜜蜂：悬停时翅膀高频扇动（约 18Hz 观感），身体随扇翅微微上下
+      if (bee) {
+        const buzz = Math.sin(t * 42)
+        wings.forEach(({ node, s }) => { node.rotation.z = s * (0.55 + buzz * 0.45) })
+        g.position.y = Math.sin(t * 2.4) * 0.05
+      } else {
+        g.position.y = Math.sin(t * 2.4) * 0.06
+      }
       if (acting) {
         timer += 1 / 60
         g.rotation.y = Math.sin(timer * 14) * 0.25

@@ -15,6 +15,9 @@ import { landmarkModel } from './landmarkModels.js'
 import { snakesForZone } from './snakes.js'
 import { buildAtlasSnake } from './snakeBuilder.js'
 import { insectsForZone } from './insects.js'
+import {
+  flowerClusterProp, foodCrumbProp, leafProp, webProp, grassTuftProp, logProp
+} from './insectProps.js'
 
 const CAM = {
   // 全景机位：园区铺满可视画面（底部导览栏会占掉约 1/3 屏高）。
@@ -78,6 +81,78 @@ function contactShadow(radius) {
   return mesh
 }
 
+
+/**
+ * 地面基准高度：园区的草地面在 y≈0.16，道具和爬行昆虫都贴这个面站。
+ * 写成一个常量，避免各处散落 0.14 / 0.16 / 0.19 对不齐导致悬空或陷地。
+ */
+const GROUND_Y = 0.16
+
+/**
+ * 昆虫的行为脚本：决定它「正在做什么」以及配套道具。
+ *   nectar  采蜜：悬停在花丛上方小幅盘旋，周期性俯冲吸蜜（蜜蜂 / 蝴蝶）
+ *   carry   搬运：围着食物碎屑缓慢挪动（蚂蚁）
+ *   perch   停歇：趴在叶子 / 倒木上（毛毛虫 / 瓢虫 / 甲虫 / 锹甲）
+ *   web     结网：守在蛛网中心（蜘蛛）
+ *   grass   草丛活动（蚱蜢）
+ *
+ * baseY 都是「已经算好道具表面高度」之后的落点：
+ *   叶子面 ≈ GROUND_Y + 0.07×1.3，倒木顶 ≈ GROUND_Y + 0.48×1.15，
+ * 所以虫不会陷进叶子或倒木里，也不会悬在半空。
+ */
+function insectBehaviorOf(item) {
+  const id = item.id
+  if (id === 'bee' || id === 'butterfly' || id === 'monarch') {
+    // 花丛主花顶在 y≈1.8。悬停高度压得比较低，是因为园区机位是斜俯视：
+    // 悬得太高会因视差在画面上「飘」到花丛旁边，看起来不像在采蜜。
+    return { kind: 'nectar', prop: 'flower', propScale: 1.35, baseY: 1.95, dipY: 0.45 }
+  }
+  if (id === 'ant') {
+    return { kind: 'carry', prop: 'food', propScale: 1.55, baseY: GROUND_Y + 0.02 }
+  }
+  if (id === 'caterpillar' || id === 'ladybug') {
+    // 叶子往侧面挪一点，让叶子从虫子身下露出来，不然绿虫趴绿叶子看不出在叶子上
+    return { kind: 'perch', prop: 'leaf', propScale: 1.3, baseY: GROUND_Y + 0.07 * 1.3, propOffset: [0.22, -0.1] }
+  }
+  if (id === 'beetle' || id === 'stag') {
+    // 倒木半径 0.24、缩放 1.15 → 顶面离地 0.48×1.15，再加上地面基准
+    return { kind: 'perch', prop: 'log', propScale: 1.15, baseY: GROUND_Y + 0.48 * 1.15 }
+  }
+  if (id === 'spider') return { kind: 'web', prop: 'web', propScale: 1.0, baseY: GROUND_Y + 0.04 }
+  if (id === 'grasshopper') {
+    // 草丛放在蚱蜢斜后方，别把蚱蜢整个挡住
+    return { kind: 'grass', prop: 'grass', propScale: 1.0, baseY: GROUND_Y + 0.02, propOffset: [-0.68, -0.28] }
+  }
+  // 蜻蜓等：保持原来的空中盘旋
+  return { kind: 'hover', prop: null }
+}
+
+/**
+ * 按行为类型造道具。花色用自然界常见的暖色（粉 / 黄 / 白），不跟昆虫主色走，
+ * 否则蓝色闪蝶配蓝花会很怪。
+ */
+function buildInsectProp(kind, item, scale = 1.3) {
+  let prop = null
+  if (kind === 'flower') {
+    const petals = ['#ff8fb0', '#ffd166', '#f7f0e0']
+    const petal = petals[hashSeed(item.id) % petals.length]
+    prop = flowerClusterProp(petal, '#ffb340')
+  } else if (kind === 'food') {
+    prop = foodCrumbProp()
+  } else if (kind === 'leaf') {
+    // 瓢虫停在偏亮的嫩叶上，毛毛虫啃的是偏黄的成熟叶，避免两只虫道具一模一样
+    prop = leafProp(item.id === 'ladybug' ? '#6fb345' : '#a8c94a')
+  } else if (kind === 'log') {
+    prop = logProp()
+  } else if (kind === 'web') {
+    // 园区机位偏俯视，竖直的圆网会被看成一条线，所以做成贴地的片状网
+    prop = webProp(0.95)
+  } else if (kind === 'grass') {
+    prop = grassTuftProp(item.color || '#7fb03a')
+  }
+  if (prop) prop.scale.setScalar(scale)
+  return prop
+}
 
 /**
  * 把 habitats.js 的 size 字段解析成「米」为单位的体长/身高。
@@ -435,14 +510,48 @@ export class ZooScene {
         const scale = flying ? 1.0 : 0.82
         mesh.scale.setScalar(scale)
         const spot = insectSpots[index] || fallbackSpot(index + 2, insects.length + 2)
-        const baseY = flying ? 1.9 : 0.1
+
+        // 行为道具：让昆虫「在做对应的事」——蜜蜂/蝴蝶有花丛可采，
+        // 蚂蚁围着食物碎屑，毛毛虫/瓢虫趴在叶子上，蚱蜢在草丛，甲虫在倒木，蜘蛛在网心。
+        const behavior = insectBehaviorOf(item)
+        let prop = null
+        if (behavior.prop) {
+          prop = buildInsectProp(behavior.prop, item, behavior.propScale ?? 1.3)
+          if (prop) {
+            // 道具自身都是「底面贴 y=0」建模的，所以直接放到地面基准上即可
+            const [ox, oz] = behavior.propOffset || [0, 0]
+            prop.position.set(spot.x + ox, GROUND_Y - 0.02, spot.z + oz)
+            prop.rotation.y = index * 0.7
+            prop.traverse((o) => { o.userData.fromCreatureCache = true })
+            this.occupants.add(prop)
+          }
+        }
+
+        const baseY = behavior.baseY ?? (flying ? 1.9 : GROUND_Y)
         mesh.position.set(spot.x, baseY, spot.z)
         mesh.rotation.y = index * 1.3
         mesh.traverse((o) => { o.userData.fromCreatureCache = true })
 
+        // 蚂蚁成群：主蚂蚁 + 3 只同伴围着食物碎屑，一起合力搬运。
+        // 同伴只作装饰，不加命中体，点击仍落在主蚂蚁上。
+        const crew = []
+        if (behavior.kind === 'carry') {
+          for (let i = 0; i < 3; i += 1) {
+            const mate = critter('ant', item.color, 'ant', 1.0)
+            mate.scale.setScalar(scale)
+            mate.traverse((o) => { o.userData.fromCreatureCache = true })
+            const a = (i / 3) * Math.PI * 2 + 0.6
+            mate.position.set(spot.x + Math.cos(a) * 1.0, baseY, spot.z + Math.sin(a) * 1.0)
+            mate.rotation.y = -a + Math.PI / 2 + Math.PI
+            this.occupants.add(mate)
+            crew.push(mate)
+          }
+        }
+
+        // 飞行的昆虫不落地，不给投影；爬行的统一贴在地面上
         const shadow = flying ? null : contactShadow(0.4)
         if (shadow) {
-          shadow.position.set(spot.x, baseY + 0.03, spot.z)
+          shadow.position.set(spot.x, GROUND_Y + 0.03, spot.z)
           mesh.userData.contactShadow = shadow
         }
         const hitRadius = 0.62
@@ -465,8 +574,19 @@ export class ZooScene {
           local: new THREE.Vector3(spot.x, hitY, spot.z),
           labelOffset: baseY + scale * 1.25,
           height: scale * 1.6,
-          // 飞行昆虫绕自己的落点小幅盘旋，让画面里有「飞来飞去」的感觉
-          insect: { flying, cx: spot.x, cz: spot.z, baseY, phase: index * 1.7 + hashSeed(habitat.id) % 7, radius: flying ? 0.85 : 0 }
+          prop,
+          crew,
+          // 行为：nectar 采蜜 / carry 搬食物 / perch 停歇 / web 守网 / grass 草丛 / hover 盘旋
+          insect: {
+            flying,
+            cx: spot.x,
+            cz: spot.z,
+            baseY,
+            phase: index * 1.7 + hashSeed(habitat.id) % 7,
+            radius: flying ? 0.85 : 0,
+            kind: behavior.kind,
+            dipY: behavior.dipY || 0
+          }
         })
       })
 
@@ -561,6 +681,72 @@ export class ZooScene {
   }
 
   /**
+   * 昆虫「在做对应的事」：按行为类型驱动位置与朝向。
+   *   nectar：绕花丛小幅盘旋，俯冲时下降吸蜜（蜜蜂 / 蝴蝶）
+   *   carry ：围着食物碎屑缓慢绕行，模拟合力搬运（蚂蚁）
+   *   perch ：贴伏在道具上，只做轻微起伏（毛毛虫 / 瓢虫 / 甲虫 / 蜘蛛）
+   *   grass ：草丛里小幅跳跃（蚱蜢）
+   *   hover ：普通空中盘旋（蜻蜓）
+   */
+  #animateInsect(entry, bug, t) {
+    const mesh = entry.mesh
+    const p = bug.phase
+    if (bug.kind === 'nectar') {
+      // 盘旋半径小，重心压在花丛上；周期性俯冲吸蜜
+      const a = t * 0.6 + p
+      const r = bug.radius * 0.7
+      const dip = Math.max(0, Math.sin(t * 0.9 + p)) ** 2
+      mesh.position.x = bug.cx + Math.cos(a) * r
+      mesh.position.z = bug.cz + Math.sin(a) * r
+      mesh.position.y = bug.baseY - dip * bug.dipY + Math.sin(t * 3.1 + p) * 0.06
+      mesh.rotation.y = -a + Math.PI / 2
+      // 俯冲时头略向下，像把口器探进花心
+      mesh.rotation.x = dip * 0.28
+    } else if (bug.kind === 'carry') {
+      // 主蚂蚁 + 同伴围着食物绕行，速度很慢。
+      // 朝向 = 圆心方向（π 翻转），看着像一群蚂蚁一起把食物推着走，而不是背对食物逃开。
+      const a = t * 0.28 + p
+      const r = 1.0
+      const place = (obj, ang, radius, seed) => {
+        obj.position.x = bug.cx + Math.cos(ang) * radius
+        obj.position.z = bug.cz + Math.sin(ang) * radius
+        obj.position.y = bug.baseY + Math.abs(Math.sin(t * 6 + seed)) * 0.03
+        obj.rotation.y = -ang + Math.PI / 2 + Math.PI
+      }
+      place(mesh, a, r, p)
+      // 三只同伴均匀分布，与主蚂蚁一起把食物围在中间
+      entry.crew?.forEach((mate, i) => {
+        const ang = a + ((i + 1) / 4) * Math.PI * 2
+        place(mate, ang, r * 0.94, p + i * 1.3)
+        mate.userData.animate?.(t, i * 1.7)
+      })
+    } else if (bug.kind === 'web') {
+      // 守在网心：极缓慢地左右转体巡视，几乎不动
+      mesh.position.y = bug.baseY + Math.sin(t * 1.1 + p) * 0.015
+      mesh.rotation.y = Math.sin(t * 0.32 + p) * 0.3
+    } else if (bug.kind === 'perch') {
+      // 趴在道具上：身体随呼吸轻起伏，朝向缓慢摆动
+      mesh.position.y = bug.baseY + Math.sin(t * 1.6 + p) * 0.02
+      mesh.rotation.y = Math.sin(t * 0.4 + p) * 0.25
+    } else if (bug.kind === 'grass') {
+      // 草丛里小幅跳跃：周期性离地
+      const hop = Math.max(0, Math.sin(t * 1.3 + p))
+      mesh.position.y = bug.baseY + hop * hop * 0.28
+      mesh.rotation.y = Math.sin(t * 0.5 + p) * 0.4
+    } else if (bug.flying) {
+      // 蜻蜓等：原空中盘旋
+      const a = t * 0.55 + p
+      mesh.position.x = bug.cx + Math.cos(a) * bug.radius
+      mesh.position.z = bug.cz + Math.sin(a) * bug.radius
+      mesh.position.y = bug.baseY + Math.sin(t * 1.7 + p) * 0.18
+      mesh.rotation.y = -a + Math.PI / 2
+    }
+    if (entry.hit) {
+      entry.hit.position.set(mesh.position.x, mesh.position.y + 0.4, mesh.position.z)
+    }
+  }
+
+  /**
    * 全景机位按视口宽高比自适应。
    * 桌面基准 1.5：园区铺满画面；窄屏按宽度比例拉远，否则 390px 手机上只能看到中间一小块。
    * 相机相对目标点等比后移，俯角保持不变。
@@ -623,6 +809,9 @@ export class ZooScene {
       entry.mesh.visible = on
       entry.hit.visible = on
       if (entry.shadow) entry.shadow.visible = on
+      // 行为道具（花丛 / 食物 / 叶子…）与同伴蚂蚁跟着昆虫一起显隐
+      if (entry.prop) entry.prop.visible = on
+      if (entry.crew) entry.crew.forEach((mate) => { mate.visible = on })
     }
   }
 
@@ -948,15 +1137,10 @@ export class ZooScene {
           // 夜间观察时，昼行动物停下来，只剩夜行的还在动
           if (this.nightFocus && entry.kind === 'animal' && !isNocturnal(entry.meta)) continue
           entry.mesh.userData.animate?.(t, entry.local.x)
-          // 飞行昆虫绕落点小幅盘旋；聚焦单只时停住盘旋，避免模型飘出镜头
+          // 昆虫行为动画：聚焦单只时停住，避免模型飘出镜头
           const bug = entry.insect
-          if (bug && bug.flying && !this.nightFocus && this.focusedId !== entry.id) {
-            const a = t * 0.55 + bug.phase
-            entry.mesh.position.x = bug.cx + Math.cos(a) * bug.radius
-            entry.mesh.position.z = bug.cz + Math.sin(a) * bug.radius
-            entry.mesh.position.y = bug.baseY + Math.sin(t * 1.7 + bug.phase) * 0.18
-            entry.mesh.rotation.y = -a + Math.PI / 2
-            if (entry.hit) entry.hit.position.set(entry.mesh.position.x, entry.mesh.position.y + 0.4, entry.mesh.position.z)
+          if (bug && !this.nightFocus && this.focusedId !== entry.id) {
+            this.#animateInsect(entry, bug, t)
           }
         }
       }
