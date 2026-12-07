@@ -50,6 +50,7 @@ export const SITE_MODULES = [
       { group: '演化', name: '大灭绝', route: '/life?view=extinction', desc: '五次大灭绝与复苏，含常见误区' },
       { group: '生命形态', name: '微观奇境', route: '/micro', desc: '原子、分子、DNA、细胞、病毒' },
       { group: '生命形态', name: '动物世界', route: '/wildlife', desc: '参数化生物几何、行为循环、生态标签' },
+      { group: '生命形态', name: '昆虫世界', route: '/insectworld', desc: '微距 3D 昆虫生境：点一只跟着看，昼夜切换' },
       { group: '生命形态', name: '动物大迁徙', route: '/migration', desc: '3D 马拉河渡口现场 + 2D 全球十条迁徙路线时间轴' }
     ]
   },

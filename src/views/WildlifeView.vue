@@ -59,6 +59,9 @@
       <button type="button" class="nav-item" :class="{ active: section === 'plants' }" @click="openSection('plants')">
         <span class="nav-en">PLANTS</span><span class="nav-zh">🌿 植物图鉴</span>
       </button>
+      <router-link class="nav-item" to="/insectworld">
+        <span class="nav-en">INSECTS</span><span class="nav-zh">🐞 昆虫世界</span>
+      </router-link>
     </nav>
 
     <!-- 底栏：区域切换已由左侧导航承担，这里换成当前园区动物的循环滚动带 -->
@@ -250,12 +253,15 @@
           <dd><button type="button" class="dt-link" @click="openConservation(panel)">{{ panel.status }} ›</button></dd>
           <dt>来源</dt><dd>{{ panel.source }}。{{ panel.fact }}</dd>
         </dl>
-        <div v-if="soundFor(panel) || panel.id === 'green-sea-turtle'" class="dt-actions">
+        <div v-if="soundFor(panel) || panel.id === 'green-sea-turtle' || panel.insect" class="dt-actions">
           <button v-if="soundFor(panel)" type="button" class="solid" @click="playSound(soundFor(panel))">
             🔊 听{{ soundFor(panel).name }}
           </button>
           <button v-if="panel.id === 'green-sea-turtle'" type="button" class="solid" @click="openLifecycle(panel)">
             🥚 看生命周期
+          </button>
+          <button v-if="panel.insect" type="button" class="solid" @click="enterInsectWorld(panel)">
+            🐞 进入昆虫世界
           </button>
         </div>
         <p class="warn">{{ zooMode ? '园区里这一只是低多边形示意，不是照片，也不是精确解剖。' : '台上这一只是单品示意，不是照片。栖息地里仍是轻量模型。' }}</p>
@@ -836,6 +842,19 @@ function openPlant(item, instant = false) {
   zooScene?.focusPlant(item.id, instant === true)
 }
 
+/**
+ * 从园区点开一只昆虫后，可以直接进入「昆虫世界」微距场景。
+ * 带上 species / shape / name，昆虫世界首屏就会把镜头落到同一只身上。
+ */
+function enterInsectWorld(item) {
+  const target = item || panel.value
+  if (!target) return
+  router.push({
+    path: '/insectworld',
+    query: { species: target.id, shape: target.shape || '', name: target.name || '' }
+  })
+}
+
 function onLabel(lab) {
   if (lab.kind === 'zoozone') openHabitat(lab.id)
   else if (lab.kind === 'zooanimal') {
@@ -1182,6 +1201,7 @@ onUnmounted(() => {
   display: block;
   width: 100%;
   text-align: left;
+  text-decoration: none;
   background: transparent;
   color: inherit;
   border: 0;

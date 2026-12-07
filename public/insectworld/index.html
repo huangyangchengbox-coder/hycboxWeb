@@ -1,0 +1,1291 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>昆虫世界 3D</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0b1a10;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#fff;user-select:none}
+  canvas{display:block;touch-action:none}
+  .glass{background:rgba(20,35,25,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.18);border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+  #title{position:fixed;left:18px;top:16px;padding:12px 18px;pointer-events:none}
+  #title h1{font-size:22px;letter-spacing:2px}
+  #title p{font-size:12px;opacity:.8;margin-top:4px}
+  #stat{font-size:12px;opacity:.9;margin-top:6px;color:#bff5a0}
+  #chips{position:fixed;right:16px;top:16px;display:flex;flex-direction:column;gap:6px;padding:10px;width:150px;max-height:calc(100vh - 110px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.3) transparent}
+  #chips h3{font-size:12px;opacity:.75;font-weight:normal;margin-bottom:2px;letter-spacing:1px}
+  #chips button{font-size:13px;padding:6px 10px;text-align:left;flex-shrink:0}
+  #chips button.seen::after{content:' ✓';color:#bff5a0}
+  button{cursor:pointer;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:8px 14px;font-size:14px;transition:.2s}
+  button:hover{background:rgba(255,255,255,.28);transform:translateY(-1px)}
+  button.on{background:rgba(140,230,100,.35)}
+  #bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:10px;padding:10px 14px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:96vw}
+  #bar label{font-size:12px;opacity:.85;display:flex;align-items:center;gap:6px}
+  #bar input{width:90px;accent-color:#9be564}
+  #card{position:fixed;left:18px;top:50%;transform:translateY(-50%);width:270px;padding:18px;transition:.3s}
+  #card.hide{opacity:0;pointer-events:none;transform:translate(-30px,-50%)}
+  #card h2{font-size:22px}
+  #card .latin{font-style:italic;font-size:12px;opacity:.7;margin:2px 0 10px}
+  #card .status{font-size:13px;color:#d6ff9f;margin-bottom:10px}
+  #card .fact{font-size:13px;line-height:1.7;opacity:.95;margin-bottom:12px}
+  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#10261a;font-size:20px;letter-spacing:3px;z-index:9;transition:opacity .8s}
+  @media(max-width:700px){#chips{display:none}#card{top:auto;bottom:100px;transform:none;left:10px;width:calc(100% - 20px)}#card.hide{transform:translateY(20px)}}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div id="loading">🐞 正在编织昆虫世界…</div>
+<div id="title" class="glass">
+  <h1>🐞 昆虫世界</h1>
+  <p>拖动旋转 · 滚轮缩放 · 点击昆虫跟随观察</p>
+  <div id="stat"></div>
+</div>
+<div id="chips" class="glass"><h3>昆虫图鉴</h3></div>
+<div id="card" class="glass hide">
+  <h2 id="cName"></h2>
+  <div class="latin" id="cLatin"></div>
+  <div class="status" id="cStatus"></div>
+  <div class="fact" id="cFact"></div>
+  <button id="cRelease">退出跟随</button>
+</div>
+<div id="bar" class="glass">
+  <button id="bNight">🌙 夜晚</button>
+  <button id="bRandom">🎲 随机跟随</button>
+  <button id="bFree">🎥 自由视角</button>
+  <button id="bPause">⏸ 暂停</button>
+  <button id="bRotate">🔄 自动环绕</button>
+  <label>速度 <input type="range" id="sSpeed" min="0.1" max="2.5" step="0.1" value="1"></label>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+/* ================= 基础工具 ================= */
+const rand=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const wrapA=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a};
+const lerp=(a,b,t)=>a+(b-a)*t;
+const SRGB=THREE.SRGBColorSpace;
+
+const WORLD=30;
+const POND={x:13,z:-9};
+const WATER_Y=-1.0;
+function hAt(x,z){
+  let h=Math.sin(x*0.07)*Math.cos(z*0.06)*1.2+Math.sin(x*0.17+z*0.13)*0.35+Math.cos(z*0.21-x*0.05)*0.2;
+  const dx=x-POND.x,dz=z-POND.z,w=Math.exp(-(dx*dx+dz*dz)/70);
+  return h*(1-w)+(-2.2)*w;
+}
+function isWater(x,z){
+  const dx=x-POND.x,dz=z-POND.z;
+  return dx*dx+dz*dz<225 && hAt(x,z)<WATER_Y+0.1;
+}
+
+/* ================= 渲染器 / 场景 ================= */
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.0;
+document.body.appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+scene.fog=new THREE.Fog(0xbfe9ff,35,120);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.1,1500);
+camera.position.set(14,6,20);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(0,2,0);
+controls.enableDamping=true;
+controls.dampingFactor=0.06;
+controls.maxPolarAngle=Math.PI*0.495;
+controls.minDistance=1.2;
+controls.maxDistance=70;
+controls.autoRotateSpeed=0.8;
+
+/* ================= 天空 / 光照 ================= */
+const hemi=new THREE.HemisphereLight(0xbfe6ff,0x4a6a2a,1.2);
+scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff0d0,3);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,near:1,far:220});
+sun.shadow.bias=-0.0005;sun.shadow.normalBias=0.05;
+scene.add(sun,sun.target);
+
+const skyU={top:{value:new THREE.Color()},bot:{value:new THREE.Color()}};
+const sky=new THREE.Mesh(new THREE.SphereGeometry(600,32,16),new THREE.ShaderMaterial({
+  uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:false,toneMapped:false,
+  vertexShader:`varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`uniform vec3 top;uniform vec3 bot;varying vec3 vP;void main(){float h=clamp(vP.y*1.6+0.1,0.,1.);gl_FragColor=vec4(mix(bot,top,pow(h,0.7)),1.);#include <colorspace_fragment>\n}`
+}));
+sky.renderOrder=-10;
+scene.add(sky);
+
+function glowTex(){
+  const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');
+  const g=x.createRadialGradient(32,32,0,32,32,32);
+  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.25,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');
+  x.fillStyle=g;x.fillRect(0,0,64,64);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=SRGB;return t;
+}
+const GLOW=glowTex();
+
+const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(14,24,16),new THREE.MeshBasicMaterial({color:0xfff4c0,fog:false,toneMapped:false}));
+scene.add(sunDisc);
+const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xffe9a0,fog:false,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));
+sunGlow.scale.set(160,160,1);
+scene.add(sunGlow);
+
+// 星星
+const starGeo=new THREE.BufferGeometry();
+{const p=[];for(let i=0;i<900;i++){const u=Math.random()*Math.PI*2,v=Math.acos(rand(0.02,1));const r=550;p.push(r*Math.sin(v)*Math.cos(u),r*Math.cos(v),r*Math.sin(v)*Math.sin(u));}
+ starGeo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));}
+const stars=new THREE.Points(starGeo,new THREE.PointsMaterial({size:2.2,sizeAttenuation:false,color:0xffffff,transparent:true,opacity:0,fog:false,depthWrite:false}));
+scene.add(stars);
+
+// 云
+const clouds=[];
+{
+  const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+  const g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.5,'rgba(255,255,255,.5)');g.addColorStop(1,'rgba(255,255,255,0)');
+  x.fillStyle=g;x.fillRect(0,0,128,128);
+  const tex=new THREE.CanvasTexture(c);tex.colorSpace=SRGB;
+  for(let i=0;i<8;i++){
+    const grp=new THREE.Group();
+    for(let k=0;k<6;k++){
+      const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,fog:false,transparent:true,depthWrite:false,opacity:.85}));
+      const w=rand(60,100);s.scale.set(w,w*.5,1);s.position.set(rand(-60,60),rand(-6,6),rand(-20,20));grp.add(s);
+    }
+    const a=rand(0,Math.PI*2),r=rand(220,420);
+    grp.position.set(Math.cos(a)*r,rand(90,140),Math.sin(a)*r);
+    scene.add(grp);clouds.push(grp);
+  }
+}
+
+const DAY={top:new THREE.Color('#2f8fe6'),bot:new THREE.Color('#c4ecff'),sunC:new THREE.Color('#fff1d0'),hemiS:new THREE.Color('#cfeaff'),hemiG:new THREE.Color('#5a7a30'),dir:new THREE.Vector3(.5,.75,.4)};
+const NIGHT={top:new THREE.Color('#02040f'),bot:new THREE.Color('#141a3c'),sunC:new THREE.Color('#8fa2ff'),hemiS:new THREE.Color('#3a4a8a'),hemiG:new THREE.Color('#10182a'),dir:new THREE.Vector3(-.45,.6,-.5)};
+const _d=new THREE.Vector3();
+let night=0,nightTarget=0;
+function applyNight(n){
+  skyU.top.value.copy(DAY.top).lerp(NIGHT.top,n);
+  skyU.bot.value.copy(DAY.bot).lerp(NIGHT.bot,n);
+  scene.fog.color.copy(skyU.bot.value);
+  scene.fog.near=lerp(35,18,n);scene.fog.far=lerp(120,85,n);
+  hemi.color.copy(DAY.hemiS).lerp(NIGHT.hemiS,n);
+  hemi.groundColor.copy(DAY.hemiG).lerp(NIGHT.hemiG,n);
+  hemi.intensity=lerp(1.2,0.55,n);
+  sun.color.copy(DAY.sunC).lerp(NIGHT.sunC,n);
+  sun.intensity=lerp(3,0.9,n);
+  _d.copy(DAY.dir).lerp(NIGHT.dir,n).normalize();
+  sun.position.copy(_d).multiplyScalar(90);
+  sunDisc.position.copy(_d).multiplyScalar(400);
+  sunGlow.position.copy(_d).multiplyScalar(395);
+  sunDisc.material.color.set(0xfff4c0).lerp(new THREE.Color(0xdfe8ff),n);
+  sunGlow.material.color.set(0xffe9a0).lerp(new THREE.Color(0x8fa8ff),n);
+  sunGlow.material.opacity=lerp(.8,.35,n);
+  stars.material.opacity=Math.max(0,(n-.3)/.7);
+  clouds.forEach(c=>c.children.forEach(s=>{s.material.color.setScalar(lerp(1,.18,n));s.material.opacity=lerp(.85,.5,n);}));
+  renderer.toneMappingExposure=lerp(1.0,1.25,n);
+}
+
+/* ================= 地面 ================= */
+{
+  const g=new THREE.PlaneGeometry(160,160,160,160);g.rotateX(-Math.PI/2);
+  const pos=g.attributes.position;const colors=new Float32Array(pos.count*3);
+  const col=new THREE.Color(),mud=new THREE.Color('#5a4630');
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i),h=hAt(x,z);pos.setY(i,h);
+    const n=Math.sin(x*.9)*Math.cos(z*.8)*.5+.5;
+    col.setHSL(.27+n*.04,.5,.2+n*.07+Math.max(0,h)*.03,SRGB);
+    if(h<-.6)col.lerp(mud,Math.min(1,(-.6-h)/.6));
+    colors.set([col.r,col.g,col.b],i*3);
+  }
+  g.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  g.computeVertexNormals();
+  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));
+  m.receiveShadow=true;scene.add(m);
+}
+
+// 池塘
+const water=new THREE.Mesh(new THREE.CircleGeometry(16,48).rotateX(-Math.PI/2),
+  new THREE.MeshStandardMaterial({color:0x1f7a96,roughness:.08,metalness:.1,transparent:true,opacity:.82,emissive:0x0a2a3a,emissiveIntensity:.5}));
+water.position.set(POND.x,WATER_Y,POND.z);water.receiveShadow=true;scene.add(water);
+
+const ripples=[];
+for(let i=0;i<5;i++){
+  let x,z;do{x=POND.x+rand(-8,8);z=POND.z+rand(-8,8)}while(!isWater(x,z)||hAt(x,z)>-1.3);
+  const m=new THREE.Mesh(new THREE.RingGeometry(.9,1,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.4,depthWrite:false}));
+  m.position.set(x,WATER_Y+.03,z);m.userData.o=Math.random();scene.add(m);ripples.push(m);
+}
+// 睡莲
+{
+  const padMat=new THREE.MeshStandardMaterial({color:0x2f8a3a,roughness:.7,side:THREE.DoubleSide});
+  for(let i=0;i<9;i++){
+    let x,z,tries=0;do{x=POND.x+rand(-9,9);z=POND.z+rand(-9,9);tries++}while((!isWater(x,z)||hAt(x,z)>-1.4)&&tries<60);
+    const r=rand(.9,1.6);
+    const pad=new THREE.Mesh(new THREE.CircleGeometry(r,24,0.3,Math.PI*2-.5).rotateX(-Math.PI/2),padMat);
+    pad.position.set(x,WATER_Y+.04,z);pad.rotation.y=rand(0,6);pad.receiveShadow=true;scene.add(pad);
+    if(i<3){
+      const lotus=new THREE.Group();
+      const pm=new THREE.MeshStandardMaterial({color:0xff8fc0,roughness:.5});
+      for(let k=0;k<10;k++){
+        const a=k/10*Math.PI*2;const p=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),pm);
+        p.scale.set(.4,.08,.2);const piv=new THREE.Group();piv.rotation.y=a;p.position.x=.3;p.rotation.z=.6;piv.add(p);piv.position.y=.1;lotus.add(piv);
+      }
+      const c=new THREE.Mesh(new THREE.SphereGeometry(.15,8,6),new THREE.MeshStandardMaterial({color:0xffd23a}));c.position.y=.15;lotus.add(c);
+      lotus.position.set(x,WATER_Y+.05,z);scene.add(lotus);
+    }
+  }
+}
+
+/* ================= 草 ================= */
+const grassU={uTime:{value:0}};
+{
+  const bg=new THREE.PlaneGeometry(.12,1,1,4);bg.translate(0,.5,0);
+  const p=bg.attributes.position;
+  for(let i=0;i<p.count;i++){const y=p.getY(i);p.setX(i,p.getX(i)*(1-y*.85));p.setZ(i,y*y*.25);}
+  const mat=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});
+  mat.onBeforeCompile=s=>{
+    s.uniforms.uTime=grassU.uTime;
+    s.vertexShader='uniform float uTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      float hh=position.y;
+      vec3 ip=vec3(instanceMatrix[3][0],0.,instanceMatrix[3][2]);
+      float w=sin(uTime*1.6+ip.x*.35+ip.z*.27)*.18+sin(uTime*2.7+ip.x*.8)*.05;
+      transformed.x+=w*hh*hh;transformed.z+=w*.5*hh*hh;`);
+  };
+  const N=18000;const im=new THREE.InstancedMesh(bg,mat,N);
+  const d=new THREE.Object3D(),c=new THREE.Color();let n=0;
+  while(n<N){
+    const a=rand(0,Math.PI*2),r=Math.sqrt(Math.random())*(WORLD+4);
+    const x=Math.cos(a)*r,z=Math.sin(a)*r;
+    if(isWater(x,z)||hAt(x,z)<-.9)continue;
+    d.position.set(x,hAt(x,z)-.05,z);
+    d.rotation.set(rand(-.15,.15),rand(0,6.28),rand(-.15,.15));
+    const hs=rand(.7,1.9);d.scale.set(rand(.8,1.4),hs,1);d.updateMatrix();
+    im.setMatrixAt(n,d.matrix);
+    c.setHSL(rand(.22,.31),rand(.5,.7),rand(.2,.42),SRGB);im.setColorAt(n,c);n++;
+  }
+  im.frustumCulled=false;im.receiveShadow=true;scene.add(im);
+}
+
+/* ================= 通用造型辅助 ================= */
+const SPH=new THREE.SphereGeometry(1,16,12);
+const std=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.6},o));
+function ell(parent,mat,sx,sy,sz,x=0,y=0,z=0){
+  const m=new THREE.Mesh(SPH,mat);m.scale.set(sx,sy,sz);m.position.set(x,y,z);m.castShadow=true;parent&&parent.add(m);return m;
+}
+function rod(parent,mat,rTop,rBot,len,x,y,z,rx=0,rz=0){
+  const g=new THREE.CylinderGeometry(rTop,rBot,len,6);g.translate(0,len/2,0);
+  const m=new THREE.Mesh(g,mat);m.position.set(x,y,z);m.rotation.set(rx,0,rz);m.castShadow=true;parent.add(m);return m;
+}
+const LEG=new THREE.CylinderGeometry(.5,.35,1,5).rotateZ(-Math.PI/2).translate(.5,0,0);
+function addLegs(root,mat,{y,zs,L,th,tilt}){
+  const legs=[];
+  zs.forEach((z,i)=>{for(const s of[-1,1]){
+    const outer=new THREE.Group();outer.position.set(0,y,z);
+    const inner=new THREE.Group();inner.rotation.z=-s*tilt;outer.add(inner);
+    const m=new THREE.Mesh(LEG,mat);m.scale.set(L*s,th,th);m.castShadow=true;inner.add(m);
+    root.add(outer);legs.push({outer,inner,s,i,n:zs.length,tilt});
+  }});
+  return legs;
+}
+function animLegs(legs,phase,amp){
+  for(const l of legs){
+    const grp=(l.i+(l.s>0?0:1))%2;
+    const base=l.n===3?[.45,0,-.45][l.i]:0;
+    const a=phase+grp*Math.PI;
+    l.outer.rotation.y=-l.s*(base+Math.sin(a)*amp);
+    l.inner.rotation.z=-l.s*(l.tilt-Math.max(0,Math.cos(a))*.25*(amp>0?1:0));
+  }
+}
+
+function wingGeo(shape,k){
+  const g=new THREE.ShapeGeometry(shape,16);g.computeBoundingBox();
+  const b=g.boundingBox,uv=g.attributes.uv,p=g.attributes.position;
+  for(let i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)-b.min.x)/(b.max.x-b.min.x),(p.getY(i)-b.min.y)/(b.max.y-b.min.y));
+  g.scale(k,k,1);g.rotateX(Math.PI/2);return g;
+}
+function mkWingTex(c1,c2,edge,spot='#fff'){
+  const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');
+  const g=x.createRadialGradient(0,150,5,0,150,290);
+  g.addColorStop(0,c1);g.addColorStop(.5,c2);g.addColorStop(.82,c2);g.addColorStop(1,edge);
+  x.fillStyle=g;x.fillRect(0,0,256,256);
+  x.strokeStyle='rgba(30,12,8,.55)';x.lineWidth=3;
+  for(let i=0;i<8;i++){x.beginPath();x.moveTo(0,150);x.lineTo(256,10+i*34);x.stroke();}
+  x.fillStyle=spot;
+  for(let k=-4;k<=4;k++){const a=k*.2;x.beginPath();x.arc(Math.cos(a)*222,150+Math.sin(a)*222,4.5,0,7);x.fill();}
+  const t=new THREE.CanvasTexture(cv);t.colorSpace=SRGB;return t;
+}
+function mkVeinTex(){
+  const cv=document.createElement('canvas');cv.width=256;cv.height=96;const x=cv.getContext('2d');
+  x.fillStyle='rgba(235,245,255,.38)';x.fillRect(0,0,256,96);
+  x.strokeStyle='rgba(90,80,60,.7)';x.lineWidth=2;
+  for(let i=0;i<6;i++){x.beginPath();x.moveTo(0,48);x.lineTo(256,8+i*16);x.stroke();}
+  for(let i=1;i<14;i++){x.beginPath();x.moveTo(i*19,0);x.lineTo(i*19,96);x.lineWidth=1;x.stroke();}
+  const t=new THREE.CanvasTexture(cv);t.colorSpace=SRGB;return t;
+}
+const VEIN=mkVeinTex();
+const veinMat=new THREE.MeshStandardMaterial({map:VEIN,transparent:true,opacity:.8,side:THREE.DoubleSide,depthWrite:false,roughness:.2});
+function ellipseShape(rx,ry){const s=new THREE.Shape();s.absellipse(rx,0,rx,ry,0,Math.PI*2,false,0);return s;}
+
+/* ================= 花 / 蘑菇 / 石头 ================= */
+const flowers=[];
+{
+  const petalGeo=SPH,stemMat=std(0x3d8a2c,{roughness:.8});
+  const palettes=[
+    {p:0xff6fa8,c:0xffd23a},{p:0xff4b4b,c:0x3a2a10},{p:0xb06bff,c:0xffe56a},{p:0xffffff,c:0xffc414},
+    {p:0xffc233,c:0x7a4a10},{p:0xff8a3d,c:0xffe35a},{p:0x6aa8ff,c:0xfff0a0}
+  ];
+  function makeFlower(x,z,o){
+    const g=new THREE.Group();const y=hAt(x,z);g.position.set(x,y,z);
+    const H=o.h,R=o.R;
+    const stem=new THREE.Mesh(new THREE.CylinderGeometry(.05*R,.08*R,H,6).translate(0,H/2,0),stemMat);stem.castShadow=true;g.add(stem);
+    for(let i=0;i<2;i++){
+      const l=ell(g,stemMat,.6*R,.05,.2*R,Math.cos(i*3)*.5*R,H*(.3+i*.2),Math.sin(i*3)*.5*R);l.rotation.y=-i*3;l.rotation.z=.4;
+    }
+    const head=new THREE.Group();head.position.y=H;head.rotation.set(rand(-.25,.25),0,rand(-.25,.25));g.add(head);
+    const pm=std(o.p,{roughness:.55,side:THREE.DoubleSide}),pm2=std(new THREE.Color(o.p).multiplyScalar(.8),{roughness:.55});
+    for(let layer=0;layer<2;layer++){
+      const n=o.n;
+      for(let i=0;i<n;i++){
+        const a=i/n*Math.PI*2+layer*Math.PI/n;
+        const piv=new THREE.Group();piv.rotation.y=-a;piv.position.y=layer*.03;
+        const m=new THREE.Mesh(petalGeo,layer?pm2:pm);const s=layer?.8:1;
+        m.scale.set(R*.55*s,R*.06,R*(o.n>12?.14:.22)*s);m.position.x=R*.55*s;m.rotation.z=.2+layer*.15;m.castShadow=true;piv.add(m);head.add(piv);
+      }
+    }
+    const c=ell(head,std(o.c,{roughness:.9}),R*o.cr,R*o.cr*.55,R*o.cr,0,.08,0);
+    flowers.push({top:new THREE.Vector3(x,y+H+R*.2,z)});
+    scene.add(g);return g;
+  }
+  let placed=0;
+  while(placed<42){
+    const a=rand(0,6.28),r=Math.sqrt(Math.random())*(WORLD-4);const x=Math.cos(a)*r,z=Math.sin(a)*r;
+    if(isWater(x,z)||hAt(x,z)<-.5)continue;
+    const big=Math.random()<.14,pal=pick(palettes);
+    if(big)makeFlower(x,z,{h:rand(5,6),R:1.5,n:16,p:0xffc414,c:0x5a3414,cr:.5});
+    else makeFlower(x,z,{h:rand(2.6,4.2),R:rand(.7,1.0),n:Math.random()<.5?6:8,p:pal.p,c:pal.c,cr:.28});
+    placed++;
+  }
+}
+{
+  const capG=new THREE.SphereGeometry(1,20,10,0,Math.PI*2,0,Math.PI/2);
+  const stemM=std(0xf2e8d0,{roughness:.8}),white=std(0xffffff,{roughness:.6});
+  const caps=[0xd9332b,0xc9622b,0xb04a8a,0xe8b53a];
+  for(let i=0;i<14;i++){
+    let x,z;do{x=rand(-WORLD+3,WORLD-3);z=rand(-WORLD+3,WORLD-3)}while(isWater(x,z)||hAt(x,z)<-.5||Math.hypot(x,z)>WORLD-2);
+    const cluster=1+Math.floor(Math.random()*3);
+    for(let k=0;k<cluster;k++){
+      const s=rand(.5,1.2),px=x+rand(-1,1),pz=z+rand(-1,1),g=new THREE.Group();g.position.set(px,hAt(px,pz),pz);
+      const sh=s*1.3;
+      const st=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.26*s,sh,10).translate(0,sh/2,0),stemM);st.castShadow=true;g.add(st);
+      const cm=std(caps[i%caps.length],{roughness:.4});
+      const cap=new THREE.Mesh(capG,cm);cap.scale.set(s*.95,s*.65,s*.95);cap.position.y=sh;cap.castShadow=true;g.add(cap);
+      const under=new THREE.Mesh(new THREE.CircleGeometry(.95*s,16).rotateX(Math.PI/2),std(0xe8d3a8,{side:THREE.DoubleSide}));under.position.y=sh;g.add(under);
+      if(i%4!==2)for(let d=0;d<7;d++){
+        const th=rand(.25,1.1),ph=rand(0,6.28);
+        const dot=ell(g,white,.12*s,.06*s,.12*s,Math.sin(th)*Math.cos(ph)*.93*s,sh+Math.cos(th)*.65*s*.97,Math.sin(th)*Math.sin(ph)*.93*s);
+        dot.lookAt(g.position.x+dot.position.x*5,g.position.y+sh+10,g.position.z+dot.position.z*5);
+      }
+      scene.add(g);
+    }
+  }
+}
+{
+  const m=std(0x8a8a88,{roughness:.95,flatShading:true});
+  for(let i=0;i<20;i++){
+    let x,z;do{x=rand(-WORLD,WORLD);z=rand(-WORLD,WORLD)}while(Math.hypot(x,z)>WORLD||hAt(x,z)<-1.2);
+    const g=new THREE.IcosahedronGeometry(1,1);const p=g.attributes.position;
+    for(let k=0;k<p.count;k++){const px=p.getX(k),py=p.getY(k),pz=p.getZ(k);const f=1+.25*Math.sin(px*3.1+py*2.3)*Math.cos(pz*2.7);p.setXYZ(k,px*f,py*f,pz*f);}
+    g.computeVertexNormals();
+    const r=new THREE.Mesh(g,m);const s=rand(.5,1.8);r.scale.set(s*rand(1,1.5),s*.6,s*rand(1,1.4));r.position.set(x,hAt(x,z)+s*.15,z);r.rotation.y=rand(0,6);
+    r.castShadow=r.receiveShadow=true;scene.add(r);
+  }
+}
+
+/* ================= 树木(蝉的栖息地) ================= */
+const trees=[];
+{
+  const bark=std(0x5b4026,{roughness:1,flatShading:true});
+  const leaves=[std(0x2f8a3a,{roughness:.9,flatShading:true}),std(0x3f9f48,{roughness:.9,flatShading:true}),std(0x277a34,{roughness:.9,flatShading:true})];
+  [[-22,-13],[-5,-24],[7,23],[24,7],[-25,19]].forEach(([x,z],ti)=>{
+    if(isWater(x,z))return;
+    const H=rand(9,12),y0=hAt(x,z)-.3,r0=.85,r1=.42;
+    const g=new THREE.Group();g.position.set(x,y0,z);
+    const tg=new THREE.CylinderGeometry(r1,r0,H,12,6).translate(0,H/2,0);
+    const p=tg.attributes.position;
+    for(let i=0;i<p.count;i++){const w=1+Math.sin(p.getY(i)*1.7+ti)*.05;p.setX(i,p.getX(i)*w);p.setZ(i,p.getZ(i)*w);}
+    tg.computeVertexNormals();
+    const trunk=new THREE.Mesh(tg,bark);trunk.castShadow=trunk.receiveShadow=true;g.add(trunk);
+    for(let k=0;k<7;k++){
+      const m=new THREE.Mesh(new THREE.IcosahedronGeometry(1,1),leaves[k%3]);
+      const s=rand(2.4,3.6);m.scale.set(s,s*.8,s);
+      m.position.set(rand(-2.2,2.2),H-1+rand(-.5,3),rand(-2.2,2.2));
+      m.castShadow=m.receiveShadow=true;g.add(m);
+    }
+    scene.add(g);trees.push({x,z,y0,H,r0,r1});
+  });
+}
+
+/* ================= 蚁穴 & 食物 ================= */
+const AH={x:-13,z:9},FOOD={x:-3,z:16};
+{
+  const mound=new THREE.Mesh(new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2),std(0x6b4a2a,{roughness:1}));
+  mound.scale.set(2.3,1.4,2.3);mound.position.set(AH.x,hAt(AH.x,AH.z)-.1,AH.z);mound.castShadow=mound.receiveShadow=true;scene.add(mound);
+  const hole=ell(scene,std(0x120a05),.5,.35,.2,AH.x+1.9,hAt(AH.x,AH.z)+.35,AH.z+.5);hole.lookAt(AH.x+5,hAt(AH.x,AH.z)+.4,AH.z+1.2);
+  const fg=new THREE.Group();fg.position.set(FOOD.x,hAt(FOOD.x,FOOD.z),FOOD.z);
+  const bm=std(0xd8173a,{roughness:.35});
+  for(let i=0;i<22;i++){
+    const u=Math.random()*6.28,v=Math.acos(rand(.1,1));
+    ell(fg,bm,.28,.28,.28,Math.sin(v)*Math.cos(u)*.55,.5+Math.cos(v)*.55-.1,Math.sin(v)*Math.sin(u)*.55);
+  }
+  ell(fg,bm,.6,.55,.6,0,.45,0);
+  const leaf=ell(fg,std(0x2f8a3a),.5,.05,.2,0,1.0,0);
+  fg.traverse(o=>{if(o.isMesh)o.castShadow=true});scene.add(fg);
+}
+
+/* ================= 萤火虫粒子 & 花粉 ================= */
+const FF=140;
+const ffGeo=new THREE.BufferGeometry();
+const ffBase=[],ffPh=[];
+for(let i=0;i<FF;i++){ffBase.push(rand(-WORLD,WORLD),rand(.8,7),rand(-WORLD,WORLD));ffPh.push(rand(0,100));}
+ffGeo.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(FF*3),3));
+ffGeo.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(FF*3),3));
+const fireflies=new THREE.Points(ffGeo,new THREE.PointsMaterial({size:.8,map:GLOW,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+fireflies.frustumCulled=false;scene.add(fireflies);
+
+const DN=260;
+const dustGeo=new THREE.BufferGeometry(),dustBase=[];
+for(let i=0;i<DN;i++)dustBase.push(rand(-WORLD,WORLD),rand(.5,10),rand(-WORLD,WORLD),rand(0,100));
+dustGeo.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(DN*3),3));
+const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({size:.14,map:GLOW,color:0xfff2b0,transparent:true,opacity:.8,depthWrite:false,blending:THREE.AdditiveBlending}));
+dust.frustumCulled=false;scene.add(dust);
+
+/* ================= 昆虫注册 ================= */
+const insects=[];
+function reg(root,info,hit){
+  const ins=Object.assign({root,focus:root},info);
+  const hp=hit.parent||root;
+  const hm=new THREE.Mesh(new THREE.SphereGeometry(hit.r/(hp===root?root.scale.x:1),8,6),new THREE.MeshBasicMaterial());
+  hm.visible=false;hm.position.y=hit.y||0;hp.add(hm);
+  root.userData.insect=ins;
+  scene.add(root);insects.push(ins);return ins;
+}
+
+/* ---------- 飞行控制器 ---------- */
+const _t=new THREE.Vector3();
+function makeFlyer(root,o){
+  const f={vel:new THREE.Vector3(),target:new THREE.Vector3(),dwell:0,yaw:rand(0,6.28),bank:0,pitch:0,ph:rand(0,100),atFlower:false};
+  const sx=rand(-WORLD,WORLD),sz=rand(-WORLD,WORLD);
+  root.position.set(sx,hAt(sx,sz)+rand(o.minH,o.maxH),sz);
+  root.rotation.order='YXZ';
+  f.pick=()=>{
+    if(Math.random()<o.flowerP&&flowers.length){
+      const fl=pick(flowers);f.target.copy(fl.top);f.target.x+=rand(-.2,.2);f.target.y+=o.hover;f.target.z+=rand(-.2,.2);f.atFlower=true;
+    }else{
+      let x,z;
+      if(o.pond&&Math.random()<o.pond){x=POND.x+rand(-9,9);z=POND.z+rand(-9,9);}
+      else{const a=rand(0,6.28),r=Math.sqrt(Math.random())*(WORLD-2);x=Math.cos(a)*r;z=Math.sin(a)*r;}
+      f.target.set(x,Math.max(hAt(x,z),WATER_Y)+rand(o.minH,o.maxH),z);f.atFlower=false;
+    }
+  };
+  f.pick();
+  f.step=(dt,t)=>{
+    const p=root.position;
+    if(f.dwell>0){
+      f.dwell-=dt;f.vel.multiplyScalar(Math.exp(-4*dt));p.addScaledVector(f.vel,dt);
+      p.y+=Math.sin(t*3+f.ph)*.25*dt;
+      if(f.dwell<=0)f.pick();
+    }else{
+      _t.subVectors(f.target,p);const d=_t.length();
+      if(d<o.arrive){
+        if(f.atFlower)f.dwell=rand(2.5,5);
+        else if(o.hoverP&&Math.random()<o.hoverP)f.dwell=rand(1,2.5);
+        else f.pick();
+      }else{
+        _t.divideScalar(d);
+        const w=Math.sin(t*o.wob+f.ph)*o.wobAmp;
+        const sxv=-_t.z,szv=_t.x;
+        _t.x+=sxv*w;_t.z+=szv*w;_t.y+=Math.sin(t*o.wob*1.7+f.ph*2)*o.wobAmp*.6;
+        _t.normalize().multiplyScalar(o.speed*Math.min(1,.35+d/4));
+        f.vel.lerp(_t,1-Math.exp(-o.turn*dt));
+        p.addScaledVector(f.vel,dt);
+      }
+    }
+    const gy=Math.max(hAt(p.x,p.z),WATER_Y)+.7;if(p.y<gy)p.y+=(gy-p.y)*Math.min(1,dt*5);
+    const sp=Math.hypot(f.vel.x,f.vel.z);
+    let dd=0;
+    if(sp>.3){const ty=Math.atan2(f.vel.x,f.vel.z);dd=wrapA(ty-f.yaw);f.yaw+=dd*(1-Math.exp(-6*dt));}
+    f.bank=lerp(f.bank,Math.max(-.7,Math.min(.7,-dd*2.5)),Math.min(1,dt*5));
+    f.pitch=lerp(f.pitch,Math.max(-.6,Math.min(.6,Math.atan2(f.vel.y,Math.max(sp,.01))))*.7,Math.min(1,dt*5));
+    root.rotation.set(-f.pitch,f.yaw,f.bank);
+  };
+  return f;
+}
+
+/* ---------- 蝴蝶 / 蛾 ---------- */
+const foreS=new THREE.Shape();foreS.moveTo(0,0);foreS.bezierCurveTo(.15,.55,.6,1.0,1.1,.85);foreS.bezierCurveTo(1.2,.55,1.0,.1,.55,-.12);foreS.lineTo(0,0);
+const hindS=new THREE.Shape();hindS.moveTo(0,.05);hindS.bezierCurveTo(.6,.1,1.0,-.15,.95,-.65);hindS.bezierCurveTo(.75,-1.0,.25,-.85,0,-.2);hindS.lineTo(0,.05);
+const FG=wingGeo(foreS,.55),HG=wingGeo(hindS,.55);
+const BTYPES=[
+  {tex:mkWingTex('#ffa826','#e8600c','#1a0d08'),name:'帝王蝶',latin:'Danaus plexippus',fact:'北美的帝王蝶每年秋天会迁徙超过 4000 公里飞往墨西哥越冬,而完成整个旅程的,是它们的“曾孙辈”。',n:4},
+  {tex:mkWingTex('#7fd8ff','#1f6fe0','#06143a','#cfeaff'),name:'蓝闪蝶',latin:'Morpho menelaus',fact:'它翅膀上的蓝色并非色素,而是鳞片的纳米结构对光线干涉产生的“结构色”,换个角度颜色就会变化。',n:3},
+  {tex:mkWingTex('#fff27a','#f5c400','#241600','#ffe3a0'),name:'金凤蝶',latin:'Papilio machaon',fact:'后翅带有优雅的尾突。它的幼虫受惊时会从头部伸出橙色的“臭角”,释放气味驱赶天敌。',n:3},
+  {tex:mkWingTex('#ffffff','#eef3dd','#3a3a3a','#555'),name:'菜粉蝶',latin:'Pieris rapae',fact:'白色的小蝴蝶,是最常见的花园访客之一。它们能看见紫外线,花朵在它们眼里有着我们看不到的图案。',n:3},
+  {tex:mkWingTex('#e0482a','#a8200f','#140806','#4a8fe8'),name:'孔雀蛱蝶',latin:'Aglais io',fact:'翅膀上醒目的“眼斑”会在遇到鸟类时突然展开,吓退捕食者;它还能摩擦翅膀发出嘶嘶声作为警告。',n:3},
+  {tex:mkWingTex('#e3c8ff','#8a4fe0','#1c0a3a','#f0e0ff'),name:'大紫蛱蝶',latin:'Sasakia charonda',fact:'雄蝶翅面的紫色同样是结构色,只在特定角度才会闪现。它们偏爱在树梢活动,喜欢吸食树汁。',n:2}
+];
+const MTYPES=[
+  {tex:mkWingTex('#e8ffd8','#a6e6a0','#4a7a3a','#8a3a8a'),name:'月神蛾',latin:'Actias luna',fact:'月神蛾成虫没有口器,一生都不进食,只能靠幼虫期储存的能量活大约一周,只为寻找伴侣。',n:2},
+  {tex:mkWingTex('#cbb58a','#9a8056','#3a2c1a','#5a4326'),name:'夜蛾',latin:'Noctuidae',fact:'夜蛾科是蛾类中最大的家族。许多蛾依靠月光和星光保持直线飞行,人造灯光会让它们错乱地绕圈。',n:3}
+];
+function makeButterfly(tex,fat=1){
+  const root=new THREE.Group(),body=new THREE.Group();root.add(body);
+  const bm=std(fat>1?0x6a5a44:0x2a1a14,{roughness:.8});
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.035*fat,.32,4,8),bm);torso.rotation.x=Math.PI/2;torso.castShadow=true;body.add(torso);
+  ell(body,bm,.05*fat,.05*fat,.055*fat,0,0,.22);
+  for(const s of[-1,1])rod(body,bm,.005*fat,.006*fat,.32,s*.03,.04,.26,1.1,-s*.35);
+  const mat=new THREE.MeshStandardMaterial({map:tex,side:THREE.DoubleSide,roughness:.7});
+  const pivots=[];
+  for(const s of[-1,1]){
+    const pf=new THREE.Group();pf.position.set(s*.03,.03,.08);pf.scale.x=s;const mf=new THREE.Mesh(FG,mat);mf.castShadow=true;pf.add(mf);
+    const ph=new THREE.Group();ph.position.set(s*.03,.03,.0);ph.scale.x=s;const mh=new THREE.Mesh(HG,mat);mh.castShadow=true;ph.add(mh);
+    root.add(pf,ph);pivots.push({p:pf,s,lag:0},{p:ph,s,lag:.35});
+  }
+  root.userData.flap=ph=>{for(const w of pivots)w.p.rotation.z=w.s*(.25+Math.sin(ph-w.lag)*.85);};
+  return root;
+}
+BTYPES.forEach(T=>{
+  for(let i=0;i<T.n;i++){
+    const root=makeButterfly(T.tex);root.scale.setScalar(rand(.9,1.3));
+    const f=makeFlyer(root,{speed:rand(1.6,2.4),turn:2.5,minH:1.5,maxH:8,flowerP:.8,hover:.45,arrive:.35,wob:2,wobAmp:.35,hoverP:0});
+    let ph=rand(0,10);
+    reg(root,{name:T.name,latin:T.latin,fact:T.fact,dist:4.5,
+      status:()=>f.dwell>0?'🌸 停在花上吸食花蜜':'🦋 翩翩飞行中',
+      update:(dt,t)=>{f.step(dt,t);ph+=dt*(f.dwell>0?8:20);root.userData.flap(ph);}},{r:.9});
+  }
+});
+MTYPES.forEach(T=>{
+  for(let i=0;i<T.n;i++){
+    const root=makeButterfly(T.tex,1.9);root.scale.setScalar(rand(1.0,1.3));
+    const f=makeFlyer(root,{speed:rand(1.5,2.2),turn:3,minH:1.2,maxH:7,flowerP:.5,hover:.45,arrive:.35,wob:3,wobAmp:.55,hoverP:.1});
+    let ph=rand(0,10);
+    reg(root,{name:T.name,latin:T.latin,fact:T.fact,dist:4,
+      status:()=>f.dwell>0?'🌙 停歇休息':'🦋 扑棱棱地飞行',
+      update:(dt,t)=>{f.step(dt,t);ph+=dt*(f.dwell>0?6:26);root.userData.flap(ph);}},{r:.9});
+  }
+});
+
+/* ---------- 蜜蜂 / 熊蜂 / 胡蜂 ---------- */
+function makeBee(o={}){
+  const yC=o.yel??0xffc414,bC=o.blk??0x15110a,fC=o.fuzz??0xb5822a,th=o.th??1,ln=o.ln??1;
+  const root=new THREE.Group(),yel=std(yC,{roughness:.6}),blk=std(bC,{roughness:.7}),fuzz=std(fC,{roughness:.95});
+  for(let i=0;i<5;i++)ell(root,i%2?blk:yel,(.16-i*.012)*th,(.15-i*.012)*th,.1*ln,0,0,-.1-i*.1*ln);
+  ell(root,fuzz,.15*th,.15*th,.17,0,.01,.06);
+  ell(root,blk,.11,.11,.1,0,0,.24);
+  for(const s of[-1,1]){ell(root,std(0x2a1a10,{roughness:.2,metalness:.3}),.045,.06,.05,s*.07,.03,.29);rod(root,blk,.004,.005,.2,s*.04,.07,.3,1.0,-s*.4);}
+  const st=new THREE.Mesh(new THREE.ConeGeometry(.02,.1,6).rotateX(-Math.PI/2),blk);st.position.z=-.12-.5*ln;root.add(st);
+  for(const s of[-1,1])for(let k=0;k<3;k++)rod(root,blk,.008,.01,.2,s*.07,-.1,.12-k*.1,0,-s*.5).rotation.x=.2*(k-1);
+  const wg=wingGeo(ellipseShape(.5,.14),.8),wg2=wingGeo(ellipseShape(.35,.1),.8);
+  const piv=[];
+  for(const s of[-1,1]){
+    const a=new THREE.Group();a.position.set(s*.06,.13*th+.02,.08);a.scale.x=s;a.add(new THREE.Mesh(wg,veinMat));root.add(a);
+    const b=new THREE.Group();b.position.set(s*.06,.12*th+.02,-.02);b.scale.x=s;b.add(new THREE.Mesh(wg2,veinMat));root.add(b);piv.push({p:a,s,k:1},{p:b,s,k:.8});
+  }
+  root.userData.flap=ph=>{for(const w of piv)w.p.rotation.z=w.s*(.15+Math.sin(ph)*.7*w.k);};
+  return root;
+}
+for(let i=0;i<8;i++){
+  const root=makeBee();root.scale.setScalar(rand(.9,1.2));
+  const f=makeFlyer(root,{speed:rand(3,4.2),turn:4,minH:1.5,maxH:7,flowerP:.9,hover:.3,arrive:.3,wob:5,wobAmp:.5,hoverP:0});
+  let ph=rand(0,10);
+  reg(root,{name:'西方蜜蜂',latin:'Apis mellifera',fact:'翅膀每秒振动约 230 次,发出标志性的嗡嗡声。一只工蜂一生只能酿造约 1/12 茶匙的蜂蜜。',dist:3.5,
+    status:()=>f.dwell>0?'🌼 正在采集花蜜与花粉':'🐝 嗡嗡飞行中',
+    update:(dt,t)=>{f.step(dt,t);ph+=dt*(f.dwell>0?55:75);root.userData.flap(ph);}},{r:.7});
+}
+for(let i=0;i<3;i++){
+  const root=makeBee({yel:0xf2b410,blk:0x14100a,fuzz:0x2c2216,th:1.35,ln:.9});root.scale.setScalar(rand(1.25,1.5));
+  const f=makeFlyer(root,{speed:rand(2,2.8),turn:3,minH:1.2,maxH:6,flowerP:.95,hover:.3,arrive:.3,wob:3,wobAmp:.4,hoverP:0});
+  let ph=rand(0,10);
+  reg(root,{name:'熊蜂',latin:'Bombus terrestris',fact:'毛茸茸的熊蜂能靠颤抖飞行肌来产热,在寒冷天气也能出工。它们还会用“振动授粉”把花粉从花药里震出来,番茄就靠它们。',dist:3.6,
+    status:()=>f.dwell>0?'🌼 振动授粉中':'🐝 笨重地嗡嗡飞行',
+    update:(dt,t)=>{f.step(dt,t);ph+=dt*(f.dwell>0?45:60);root.userData.flap(ph);}},{r:.9});
+}
+for(let i=0;i<2;i++){
+  const root=makeBee({yel:0xffa800,blk:0x2a1005,fuzz:0xc9780f,th:.8,ln:1.25});root.scale.setScalar(rand(1.3,1.5));
+  const f=makeFlyer(root,{speed:rand(4.2,5.2),turn:5,minH:1.5,maxH:7,flowerP:.35,hover:.3,arrive:.35,wob:6,wobAmp:.6,hoverP:.2});
+  let ph=rand(0,10);
+  reg(root,{name:'胡蜂',latin:'Vespa crabro',fact:'胡蜂是出色的猎手,会捕食其他昆虫喂养幼虫。它们咀嚼木纤维混合唾液,造出纸质的蜂巢。',dist:3.8,
+    status:()=>f.dwell>0?'👀 悬停观察':'🐝 高速巡猎中',
+    update:(dt,t)=>{f.step(dt,t);ph+=dt*(f.dwell>0?60:80);root.userData.flap(ph);}},{r:.9});
+}
+
+/* ---------- 蜻蜓 / 豆娘 ---------- */
+function makeDragonfly(c1,slim){
+  const rk=slim?.55:1,wk=slim?1.5:2.0;
+  const root=new THREE.Group(),bm=std(c1,{roughness:.35,metalness:.3}),dk=std(0x1a2a30,{roughness:.5});
+  ell(root,std(0x4a6a3a,{roughness:.6}),.16*rk+.03,.17*rk+.03,.28,0,0,0);
+  ell(root,dk,.13*rk+.02,.13*rk+.02,.13,0,.0,.3);
+  for(const s of[-1,1])ell(root,std(0x1c9fc0,{roughness:.15,metalness:.4}),.1*(slim?.8:1),.1*(slim?.8:1),.1*(slim?.8:1),s*(slim?.13:.08),.03,.36);
+  for(let i=0;i<10;i++){
+    const g=new THREE.CylinderGeometry((.045-i*.002)*rk,(.043-i*.002)*rk,.17,8).rotateX(Math.PI/2);
+    const m=new THREE.Mesh(g,i%3===2?dk:bm);m.position.z=-.2-i*.165;m.castShadow=true;root.add(m);
+  }
+  for(const s of[-1,1])for(let k=0;k<3;k++)rod(root,dk,.008,.01,.2,s*.07,-.1,.12-k*.1,0,-s*.7);
+  const wg=wingGeo(ellipseShape(.5,slim?.09:.13),wk),piv=[];
+  for(const s of[-1,1]){
+    const a=new THREE.Group();a.position.set(s*.08,.14,.12);a.scale.x=s;a.add(new THREE.Mesh(wg,veinMat));root.add(a);
+    const b=new THREE.Group();b.position.set(s*.08,.14,-.1);b.scale.x=s;b.add(new THREE.Mesh(wg,veinMat));root.add(b);piv.push({p:a,s,o:0},{p:b,s,o:Math.PI});
+  }
+  root.userData.flap=ph=>{for(const w of piv)w.p.rotation.z=w.s*(.05+Math.sin(ph+w.o)*.32);};
+  return root;
+}
+[0x2aa6e8,0x3ac27a,0xe84a3a,0x8a5ae8].forEach(c=>{
+  const root=makeDragonfly(c,false);
+  const f=makeFlyer(root,{speed:rand(5,6.5),turn:3,minH:1.5,maxH:6,flowerP:0,pond:.55,arrive:.8,wob:1.2,wobAmp:.2,hoverP:.35});
+  let ph=rand(0,10);
+  reg(root,{name:'蜻蜓',latin:'Anax parthenope',fact:'复眼由约 2.8 万只小眼组成,四片翅膀可独立控制,能悬停、急转甚至倒飞,捕猎成功率超过 90%。',dist:6,
+    status:()=>f.dwell>0?'🌀 空中悬停':'🚀 高速巡航中',
+    update:(dt,t)=>{f.step(dt,t);ph+=dt*(f.dwell>0?40:48);root.userData.flap(ph);}},{r:1.3});
+});
+[0x3a8cff,0xff7a3a,0x58d68d,0xb06bff].forEach(c=>{
+  const root=makeDragonfly(c,true);root.scale.setScalar(.85);
+  const f=makeFlyer(root,{speed:rand(2.2,3),turn:3,minH:1.2,maxH:4,flowerP:.15,hover:.4,pond:.7,arrive:.6,wob:2,wobAmp:.3,hoverP:.45});
+  let ph=rand(0,10);
+  reg(root,{name:'豆娘',latin:'Zygoptera',fact:'豆娘和蜻蜓长得很像,区别是:停歇时豆娘的翅膀会合拢竖在背上,而蜻蜓平展;豆娘的两只复眼也分得更开。',dist:4,
+    status:()=>f.dwell>0?'🌀 悬停在水草旁':'💧 轻盈地掠过水面',
+    update:(dt,t)=>{f.step(dt,t);ph+=dt*(f.dwell>0?30:38);root.userData.flap(ph);}},{r:1});
+});
+
+/* ---------- 萤火虫(可点击的真身) ---------- */
+function makeFirefly(){
+  const root=new THREE.Group(),blk=std(0x1d1a16,{roughness:.5}),hd=std(0xc84a1a,{roughness:.5});
+  const glowM=new THREE.MeshStandardMaterial({color:0xcfe85a,emissive:0xb8ff30,emissiveIntensity:.2,roughness:.5});
+  ell(root,blk,.1,.08,.26,0,0,0);
+  ell(root,hd,.1,.05,.12,0,.03,.22);
+  ell(root,blk,.05,.05,.05,0,0,.34);
+  ell(root,glowM,.09,.07,.12,0,-.03,-.28);
+  const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xc8ff50,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0}));
+  spr.position.set(0,-.03,-.34);spr.scale.set(1.8,1.8,1);spr.raycast=()=>{};root.add(spr);
+  const wg=wingGeo(ellipseShape(.5,.12),.5),piv=[];
+  for(const s of[-1,1]){
+    const a=new THREE.Group();a.position.set(s*.06,.08,.05);a.scale.x=s;a.add(new THREE.Mesh(wg,veinMat));root.add(a);piv.push({p:a,s});
+  }
+  root.userData.flap=ph=>{for(const w of piv)w.p.rotation.z=w.s*(.2+Math.sin(ph)*.7);};
+  root.scale.setScalar(1.5);
+  return {root,glowM,spr};
+}
+for(let i=0;i<6;i++){
+  const {root,glowM,spr}=makeFirefly();
+  const f=makeFlyer(root,{speed:rand(.9,1.3),turn:2,minH:.8,maxH:5,flowerP:.2,hover:.4,arrive:.5,wob:1.5,wobAmp:.3,hoverP:.3});
+  let ph=rand(0,10);const seed=rand(0,50);
+  reg(root,{name:'萤火虫',latin:'Lampyridae',fact:'萤火虫靠荧光素在酶的催化下发光,几乎不产生热量,这就是“冷光”。不同种类有各自的闪烁节奏,像在用灯光对暗号。',dist:2.6,
+    status:()=>night>.5?'✨ 闪烁着求偶的光':'💤 白天几乎不发光',
+    update:(dt,t)=>{
+      f.step(dt,t);ph+=dt*(f.dwell>0?20:50);root.userData.flap(ph);
+      const pulse=Math.pow(Math.max(0,Math.sin(t*2.2+seed)),2);
+      spr.material.opacity=(.1+.9*pulse)*(.12+.88*night);
+      glowM.emissiveIntensity=.2+pulse*2.5*(.3+.7*night);
+    }},{r:.55});
+}
+
+/* ---------- 金龟子(会飞的甲虫) ---------- */
+function makeScarab(){
+  const root=new THREE.Group(),sh=std(0x22b86a,{roughness:.18,metalness:.65}),dk=std(0x16301f,{roughness:.4,metalness:.3});
+  ell(root,sh,.26,.22,.42,0,0,-.12);
+  ell(root,dk,.22,.18,.18,0,.02,.32);
+  ell(root,sh,.14,.1,.1,0,0,.5);
+  const wg=wingGeo(ellipseShape(.5,.13),.75),piv=[];
+  for(const s of[-1,1]){
+    rod(root,dk,.01,.015,.25,s*.05,.04,.58,1.0,-s*.5);
+    for(let k=0;k<3;k++)rod(root,dk,.012,.02,.35,s*.14,-.08,.25-k*.2,0,-s*2.6).rotation.x=.3*(k-1);
+    const e=new THREE.Group();e.position.set(s*.12,.18,.15);e.rotation.z=s*.9;ell(e,sh,.13,.03,.42,s*.1,0,-.28);root.add(e);
+    const a=new THREE.Group();a.position.set(s*.1,.14,.05);a.scale.x=s;a.add(new THREE.Mesh(wg,veinMat));root.add(a);piv.push({p:a,s});
+  }
+  root.userData.flap=ph=>{for(const w of piv)w.p.rotation.z=w.s*(.1+Math.sin(ph)*.9);};
+  return root;
+}
+for(let i=0;i<4;i++){
+  const root=makeScarab();root.scale.setScalar(rand(1,1.3));
+  const f=makeFlyer(root,{speed:rand(2,2.8),turn:2.5,minH:1.2,maxH:6,flowerP:.35,hover:.35,arrive:.4,wob:2,wobAmp:.35,hoverP:.1});
+  let ph=rand(0,10);
+  reg(root,{name:'金龟子',latin:'Cetoniinae',fact:'金龟子飞行时会把坚硬的鞘翅向上掀开,靠下面的膜质后翅振翅。它们的幼虫叫“蛴螬”,生活在土里。',dist:3,
+    status:()=>f.dwell>0?'🌺 趴在花上啃食花蜜':'🪲 笨拙而有力地飞行',
+    update:(dt,t)=>{f.step(dt,t);ph+=dt*(f.dwell>0?20:55);root.userData.flap(ph);}},{r:.7});
+}
+
+/* ---------- 地面爬行控制器 ---------- */
+function makeCrawler(o){
+  const c={x:0,z:0,yaw:rand(0,6.28),tx:0,tz:0,pause:rand(0,2),phase:0,sp:o.speed,moving:false};
+  do{c.x=rand(-WORLD+4,WORLD-4);c.z=rand(-WORLD+4,WORLD-4)}while(isWater(c.x,c.z)||Math.hypot(c.x,c.z)>WORLD-3);
+  const pickT=()=>{
+    for(let k=0;k<20;k++){
+      const a=rand(0,6.28),r=rand(4,10),x=c.x+Math.cos(a)*r,z=c.z+Math.sin(a)*r;
+      if(Math.hypot(x,z)<WORLD-2&&!isWater(x,z)){c.tx=x;c.tz=z;return;}
+    }
+    c.tx=0;c.tz=0;
+  };
+  pickT();
+  c.step=dt=>{
+    if(c.pause>0){c.pause-=dt;c.moving=false;return;}
+    const dx=c.tx-c.x,dz=c.tz-c.z,d=Math.hypot(dx,dz);
+    if(d<.4){c.pause=rand(o.pmin||1,o.pmax||4);pickT();c.moving=false;return;}
+    const diff=wrapA(Math.atan2(dx,dz)-c.yaw);
+    c.yaw+=Math.max(-o.turn*dt,Math.min(o.turn*dt,diff));
+    const v=c.sp*(1-Math.min(Math.abs(diff),1.2)*.5);
+    const nx=c.x+Math.sin(c.yaw)*v*dt,nz=c.z+Math.cos(c.yaw)*v*dt;
+    if(isWater(nx,nz)){pickT();c.pause=.3;c.moving=false;return;}
+    c.x=nx;c.z=nz;c.phase+=v*dt*o.gait;c.moving=true;
+  };
+  c.place=(obj,yoff)=>{
+    const g0=hAt(c.x,c.z),g1=hAt(c.x+Math.sin(c.yaw)*.6,c.z+Math.cos(c.yaw)*.6);
+    obj.rotation.order='YXZ';obj.rotation.set(-Math.atan2(g1-g0,.6),c.yaw,0);
+    obj.position.set(c.x,g0+yoff,c.z);
+  };
+  return c;
+}
+
+/* ---------- 瓢虫 ---------- */
+function makeLadybug(){
+  const root=new THREE.Group(),red=std(0xe0201a,{roughness:.22,metalness:.1}),blk=std(0x120c0c,{roughness:.5});
+  const shell=new THREE.Mesh(new THREE.SphereGeometry(.5,24,14,0,Math.PI*2,0,Math.PI/2),red);
+  shell.scale.set(1,.85,1.2);shell.position.y=.15;shell.castShadow=true;root.add(shell);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.503,.012,6,24,Math.PI),blk);ring.rotation.y=Math.PI/2;shell.add(ring);
+  [[.5,1.0],[.5,-1.0],[.9,.45],[.9,-.45],[.9,2.3],[.9,-2.3]].forEach(([th,ps])=>{
+    const m=new THREE.Mesh(SPH,blk);m.scale.setScalar(.1);m.position.set(Math.sin(th)*Math.sin(ps)*.5,Math.cos(th)*.5,Math.sin(th)*Math.cos(ps)*.5);shell.add(m);
+  });
+  ell(root,blk,.5,.06,.6,0,.15,0);
+  ell(root,blk,.26,.15,.18,0,.2,.55);
+  for(const s of[-1,1])ell(root,std(0xffffff),.07,.04,.06,s*.14,.27,.62);
+  ell(root,blk,.15,.12,.14,0,.12,.72);
+  const legs=addLegs(root,blk,{y:.14,zs:[.3,.05,-.2],L:.32,th:.05,tilt:.85});
+  root.scale.setScalar(.5);
+  return {root,legs};
+}
+for(let i=0;i<6;i++){
+  const {root,legs}=makeLadybug();const c=makeCrawler({speed:.9,turn:3,gait:9,pmin:1,pmax:4});
+  reg(root,{name:'七星瓢虫',latin:'Coccinella septempunctata',fact:'一生可以吃掉数千只蚜虫,是农民眼中的“益虫”。鲜艳的红色是在警告天敌:我可不好吃!',dist:2.2,
+    status:()=>c.moving?'🐞 正在寻找蚜虫':'😌 停下来休息',
+    update:(dt)=>{c.step(dt);c.place(root,.1);animLegs(legs,c.phase,c.moving?.45:0);}},{r:.7,y:.2});
+}
+
+/* ---------- 独角仙 ---------- */
+function makeBeetle(){
+  const root=new THREE.Group(),shell=std(0x5a2e14,{roughness:.22,metalness:.35}),dk=std(0x24130a,{roughness:.35,metalness:.3});
+  ell(root,shell,.6,.45,.95,0,.55,-.2);
+  ell(root,dk,.45,.38,.42,0,.55,.72);
+  ell(root,dk,.28,.22,.3,0,.45,1.05);
+  rod(root,dk,.03,.09,.75,0,.5,1.15,1.0,0);
+  rod(root,dk,.012,.03,.35,0,.955,1.83,.3,0);
+  rod(root,dk,.012,.07,.5,0,.7,.75,.35,0);
+  for(const s of[-1,1])rod(root,dk,.01,.012,.3,s*.1,.5,1.25,1.2,-s*.5);
+  const legs=addLegs(root,dk,{y:.4,zs:[.55,.1,-.35],L:.6,th:.09,tilt:.95});
+  root.scale.setScalar(.6);
+  return {root,legs};
+}
+for(let i=0;i<2;i++){
+  const {root,legs}=makeBeetle();const c=makeCrawler({speed:.7,turn:2,gait:5,pmin:2,pmax:6});
+  reg(root,{name:'独角仙',latin:'Trypoxylus dichotomus',fact:'雄性头上的“角”是打架用的武器,用来把对手撬离树干。它们的力气极大,可拉动超过自身体重数十倍的物体。',dist:3.6,
+    status:()=>c.moving?'🪲 缓慢而稳重地前进':'💤 趴着休息',
+    update:(dt)=>{c.step(dt);c.place(root,.05);animLegs(legs,c.phase,c.moving?.4:0);}},{r:1,y:.4});
+}
+
+/* ---------- 天牛 ---------- */
+function makeLonghorn(){
+  const root=new THREE.Group(),blk=std(0x15151a,{roughness:.3,metalness:.3}),white=std(0xf0f0e8,{roughness:.5});
+  ell(root,blk,.28,.24,.85,0,.42,-.3);
+  ell(root,blk,.25,.22,.25,0,.44,.55);
+  ell(root,blk,.17,.15,.17,0,.4,.8);
+  for(const s of[-1,1]){
+    [-.45,-.1,.25].forEach(dz=>{
+      const x=s*.15,y=.42+.24*Math.sqrt(Math.max(0,1-(x/.28)**2-(dz/.85)**2));
+      ell(root,white,.06,.03,.06,x,y,-.3+dz);
+    });
+    rod(root,blk,.012,.02,1.6,s*.09,.45,.85,1.15,-s*.7);
+  }
+  const legs=addLegs(root,blk,{y:.35,zs:[.5,.0,-.5],L:.55,th:.05,tilt:.9});
+  root.scale.setScalar(.6);
+  return {root,legs};
+}
+for(let i=0;i<2;i++){
+  const {root,legs}=makeLonghorn();const c=makeCrawler({speed:.6,turn:2.2,gait:6,pmin:2,pmax:6});
+  reg(root,{name:'星天牛',latin:'Anoplophora chinensis',fact:'天牛的触角可达体长的数倍,是它的“雷达”。幼虫会钻进树干蛀食木质,是有名的林木害虫。',dist:3.4,
+    status:()=>c.moving?'🪲 挥动长触角探路':'💤 趴着不动',
+    update:(dt)=>{c.step(dt);c.place(root,.05);animLegs(legs,c.phase,c.moving?.4:0);}},{r:.9,y:.4});
+}
+
+/* ---------- 蜣螂(推粪球) ---------- */
+const BALLG=(()=>{const g=new THREE.IcosahedronGeometry(1,2);const p=g.attributes.position;
+  for(let k=0;k<p.count;k++){const x=p.getX(k),y=p.getY(k),z=p.getZ(k);const f=1+.08*Math.sin(x*6+y*4)*Math.cos(z*5);p.setXYZ(k,x*f,y*f,z*f);}
+  g.computeVertexNormals();return g;})();
+function makeDungBeetle(){
+  const root=new THREE.Group(),blk=std(0x1a1a22,{roughness:.25,metalness:.5});
+  ell(root,blk,.42,.34,.55,0,.4,-.2);
+  ell(root,blk,.3,.28,.25,0,.4,.38);
+  ell(root,blk,.25,.07,.14,0,.33,.62);
+  const legs=addLegs(root,blk,{y:.32,zs:[.3,.0,-.3],L:.55,th:.07,tilt:.9});
+  const ball=new THREE.Mesh(BALLG,std(0x4a3320,{roughness:1,flatShading:true}));
+  ball.scale.setScalar(.55);ball.position.set(0,.55,1.3);ball.castShadow=true;root.add(ball);
+  root.scale.setScalar(.6);
+  return {root,legs,ball};
+}
+for(let i=0;i<2;i++){
+  const {root,legs,ball}=makeDungBeetle();const c=makeCrawler({speed:.55,turn:1.8,gait:6,pmin:2,pmax:5});
+  reg(root,{name:'蜣螂',latin:'Scarabaeus sacer',fact:'俗称屎壳郎。它们会把粪便滚成球,沿直线推走。研究发现,蜣螂夜间能靠银河的光带来辨别方向。',dist:3.4,
+    status:()=>c.moving?'⚫ 倒着推粪球前进':'🤔 停下来检查粪球',
+    update:(dt)=>{c.step(dt);c.place(root,.0);animLegs(legs,c.phase,c.moving?.4:0);ball.rotation.x=c.phase*.55;}},{r:1.1,y:.5});
+}
+
+/* ---------- 毛毛虫 ---------- */
+for(let i=0;i<3;i++){
+  const root=new THREE.Group(),c=makeCrawler({speed:.55,turn:2.5,gait:5,pmin:2,pmax:5});
+  const n=8,segs=[],r0=.19;
+  const gA=std(0x86d63a,{roughness:.6}),gB=std(0x4f9a22,{roughness:.6}),orange=std(0xff9a2a,{roughness:.5});
+  for(let k=0;k<n;k++){
+    const r=r0*(1-k*.04);const m=ell(root,k%2?gB:gA,r,r*.95,r*1.05);
+    m.position.set(c.x-Math.sin(c.yaw)*(k+1)*.22,0,c.z-Math.cos(c.yaw)*(k+1)*.22);segs.push({m,r});
+  }
+  const head=ell(root,orange,.2,.19,.2);
+  for(const s of[-1,1])ell(head,std(0x111111),.2,.2,.2,s*.6,.35,.7);
+  for(const s of[-1,1])rod(head,gB,.04,.06,.8,s*.4,.7,.5,.7,-s*.3);
+  reg(root,{name:'毛毛虫',latin:'Lepidoptera (larva)',fact:'毛毛虫一生的任务就是吃——几周内体重可增长上千倍。吃饱之后它会化蛹,几周后变成翩翩起舞的蝴蝶。',dist:3,focus:head,
+    status:()=>c.moving?'🐛 一拱一拱地爬行':'🍃 啃叶子中',
+    update:(dt,t)=>{
+      c.step(dt);
+      head.position.set(c.x,hAt(c.x,c.z)+.2,c.z);head.rotation.y=c.yaw;
+      let px=c.x,pz=c.z;
+      segs.forEach((s,k)=>{
+        const p=s.m.position;let dx=p.x-px,dz=p.z-pz;const d=Math.hypot(dx,dz)||1e-3;
+        const sp=k===0?.26:.2;p.x=px+dx/d*sp;p.z=pz+dz/d*sp;
+        const hump=c.moving?Math.max(0,Math.sin(c.phase*1.3-k*.8))*.1:0;
+        p.y=hAt(p.x,p.z)+s.r+hump;px=p.x;pz=p.z;
+      });
+    }},{r:.8,y:.2,parent:head});
+}
+
+/* ---------- 竹节虫 ---------- */
+function makeStick(){
+  const root=new THREE.Group(),m=std(0x7d6a3c,{roughness:.9});
+  const b=new THREE.Mesh(new THREE.CapsuleGeometry(.05,2.1,4,8).rotateX(Math.PI/2),m);b.position.set(0,.6,-.25);b.castShadow=true;root.add(b);
+  ell(root,m,.06,.06,.11,0,.6,.95);
+  for(const s of[-1,1])rod(root,m,.004,.006,1.0,s*.03,.62,1.0,1.15,-s*.12);
+  const legs=addLegs(root,m,{y:.6,zs:[.6,.05,-.6],L:.8,th:.022,tilt:.85});
+  root.scale.setScalar(.55);
+  return {root,legs};
+}
+for(let i=0;i<2;i++){
+  const {root,legs}=makeStick();const c=makeCrawler({speed:.35,turn:1.5,gait:7,pmin:3,pmax:8});
+  reg(root,{name:'竹节虫',latin:'Phasmatodea',fact:'伪装大师,身体酷似树枝,受惊时会一动不动装死。部分种类不需要雄性也能繁殖(孤雌生殖)。',dist:3.4,
+    status:()=>c.moving?'🌿 像树枝随风摇摆般前进':'🪵 一动不动伪装成树枝',
+    update:(dt,t)=>{c.step(dt);c.place(root,.0);animLegs(legs,c.phase,c.moving?.35:0);root.rotation.z=Math.sin(t*1.5+i*2)*.07;}},{r:1,y:.5});
+}
+
+/* ---------- 螳螂 ---------- */
+function makeMantis(){
+  const root=new THREE.Group(),g=std(0x7ac043,{roughness:.5}),g2=std(0x5a9a2e,{roughness:.55}),dk=std(0x1a2210,{roughness:.6}),eye=std(0xe8f0b0,{roughness:.15});
+  ell(root,g,.13,.13,.7,0,.62,-.6);
+  ell(root,std(0x9ad860,{roughness:.6}),.17,.03,.78,0,.77,-.55);
+  ell(root,g,.11,.11,.22,0,.6,-.05);
+  rod(root,g,.055,.085,.8,0,.6,0,.5,0);
+  ell(root,g2,.17,.12,.1,0,1.33,.44);
+  const arms=[];
+  for(const s of[-1,1]){
+    ell(root,eye,.07,.1,.07,s*.15,1.38,.45);
+    rod(root,dk,.004,.007,.45,s*.05,1.42,.5,.8,-s*.4);
+    const arm=new THREE.Group();arm.position.set(s*.11,1.12,.3);root.add(arm);
+    rod(arm,g,.035,.05,.45,0,0,0,2.3,0);
+    const fore=new THREE.Group();fore.position.set(0,.45*Math.cos(2.3),.45*Math.sin(2.3));arm.add(fore);
+    rod(fore,g2,.022,.04,.45,0,0,0,-.5,0);
+    arms.push(arm);
+  }
+  const legs=addLegs(root,g2,{y:.6,zs:[-.2,-.5],L:.8,th:.035,tilt:.9});
+  root.scale.setScalar(.7);
+  return {root,legs,arms};
+}
+for(let i=0;i<2;i++){
+  const m=makeMantis();const c=makeCrawler({speed:.45,turn:2,gait:6,pmin:3,pmax:8});
+  let strike=-1,nextStrike=rand(3,7);
+  reg(m.root,{name:'螳螂',latin:'Mantodea',fact:'螳螂的捕食动作只需约 50 毫秒。它是少数能左右转动头部、拥有立体视觉的昆虫,还会静静等待猎物靠近。',dist:3.6,
+    status:()=>strike>=0?'⚡ 闪电出击!':(c.moving?'🌿 小心翼翼地踱步':'🙏 摆出祈祷姿势伏击'),
+    update:(dt,t)=>{
+      c.step(dt);c.place(m.root,0);animLegs(m.legs,c.phase,c.moving?.4:0);
+      m.root.rotation.z=Math.sin(t*1.3+i)*(c.moving?.05:.03);
+      nextStrike-=dt;if(nextStrike<=0&&strike<0){strike=0;nextStrike=rand(4,9);}
+      let sv=0;if(strike>=0){strike+=dt/.5;if(strike>=1)strike=-1;else sv=Math.sin(strike*Math.PI);}
+      m.arms.forEach(a=>a.rotation.x=-1.0*sv+Math.sin(t*1.6)*.06);
+    }},{r:.9,y:.9});
+}
+
+/* ---------- 跳跃型昆虫(蚱蜢 / 蟋蟀) ---------- */
+const TIB=new THREE.CylinderGeometry(.015,.03,1,5).rotateX(Math.PI/2).translate(0,0,.5);
+function makeHopperModel(o){
+  const root=new THREE.Group(),hips=[],knees=[],wings=[];
+  const bm=std(o.body,{roughness:.5}),bm2=std(o.body2,{roughness:.5}),wm=std(o.wing,{roughness:.6}),dk=std(0x140e08,{roughness:.4});
+  ell(root,bm,.15,.16,.62,0,.2,-.55);
+  ell(root,bm2,.19,.2,.3,0,.22,0);
+  ell(root,bm,o.hw,.2,.2,0,.27,.36);
+  for(const s of[-1,1]){
+    ell(root,dk,.065,.085,.085,s*.12,.35,.42);
+    rod(root,dk,.004,.008,o.ant,s*.05,.4,.5,o.antRx,-s*.25);
+    const piv=new THREE.Group();piv.position.set(s*.05,.42,0);
+    ell(piv,wm,.1,.025,.72,s*.1,0,-.45);root.add(piv);wings.push({p:piv,s});
+    const hip=new THREE.Group();hip.position.set(s*.18,.14,-.1);hip.rotation.x=.7;
+    ell(hip,bm2,.07,.1,.36,0,0,-.33);
+    const knee=new THREE.Group();knee.position.set(0,0,-.68);hip.add(knee);
+    const tib=new THREE.Mesh(TIB,dk);tib.scale.set(1,1,.85);tib.castShadow=true;knee.add(tib);
+    root.add(hip);hips.push(hip);knees.push(knee);
+  }
+  addLegs(root,dk,{y:.2,zs:[.25,.0],L:.3,th:.035,tilt:.8});
+  root.scale.setScalar(o.scale);
+  return {root,hips,knees,wings};
+}
+function makeHopper(o){
+  const c={x:0,z:0,yaw:rand(0,6.28),tyaw:0,timer:rand(.3,2.5),hopping:false,t:0,sx:0,sz:0,ex:0,ez:0,dur:.6,dist:1,ext:0,yoff:0,hp:0};
+  do{c.x=rand(-WORLD+4,WORLD-4);c.z=rand(-WORLD+4,WORLD-4)}while(isWater(c.x,c.z)||Math.hypot(c.x,c.z)>WORLD-3||hAt(c.x,c.z)<-.6);
+  c.tyaw=c.yaw;
+  c.pick=()=>{
+    for(let k=0;k<12;k++){
+      const a=c.yaw+rand(-1.3,1.3),r=rand(o.dmin,o.dmax),x=c.x+Math.sin(a)*r,z=c.z+Math.cos(a)*r;
+      if(Math.hypot(x,z)<WORLD-2&&!isWater(x,z)&&hAt(x,z)>-.6){
+        c.sx=c.x;c.sz=c.z;c.ex=x;c.ez=z;c.dist=r;c.tyaw=a;c.dur=o.dur*(.8+r/o.dmax*.4);c.t=0;c.hopping=true;return;
+      }
+    }
+    c.yaw+=rand(1,2.5);c.tyaw=c.yaw;c.timer=.2;
+  };
+  c.step=dt=>{
+    c.yaw+=wrapA(c.tyaw-c.yaw)*Math.min(1,dt*10);
+    if(!c.hopping){
+      c.timer-=dt;c.ext+=(0-c.ext)*Math.min(1,dt*10);c.yoff=0;c.hp=0;
+      if(c.timer<=0)c.pick();
+    }else{
+      c.t+=dt/c.dur;const k=Math.min(1,c.t);
+      c.x=lerp(c.sx,c.ex,k);c.z=lerp(c.sz,c.ez,k);
+      c.yoff=4*o.h*k*(1-k);c.hp=Math.atan2(4*o.h*(1-2*k),c.dist);
+      c.ext=k<.2?k/.2:k>.8?(1-k)/.2:1;
+      if(c.t>=1){c.hopping=false;c.timer=rand(o.pmin,o.pmax);c.yoff=0;c.hp=0;}
+    }
+  };
+  c.place=obj=>{
+    const g0=hAt(c.x,c.z),g1=hAt(c.x+Math.sin(c.yaw)*.6,c.z+Math.cos(c.yaw)*.6);
+    obj.rotation.order='YXZ';obj.rotation.set(-(Math.atan2(g1-g0,.6)+c.hp),c.yaw,0);
+    obj.position.set(c.x,g0+c.yoff,c.z);
+  };
+  return c;
+}
+function addHopper(model,hop,info,chirpy,hit){
+  const m=makeHopperModel(model),c=makeHopper(hop);
+  let chirp=0,chirpIn=rand(1,5),wv=0;
+  reg(m.root,{name:info.name,latin:info.latin,fact:info.fact,dist:info.dist,
+    status:()=>c.hopping?info.s1:(chirp>0?'🎶 摩擦翅膀鸣唱':info.s2),
+    update:(dt,t)=>{
+      c.step(dt);c.place(m.root);
+      m.hips.forEach(h=>h.rotation.x=lerp(.7,-.45,c.ext));
+      m.knees.forEach(k=>k.rotation.x=Math.PI*.9*c.ext);
+      if(chirpy){
+        if(c.hopping)chirp=0;
+        else if(chirp>0)chirp-=dt;
+        else{chirpIn-=dt;if(chirpIn<=0){chirp=rand(1,2.5);chirpIn=rand(3,8)/(1+night*2);}}
+        wv=lerp(wv,chirp>0?1:0,Math.min(1,dt*8));
+      }
+      m.wings.forEach(w=>w.p.rotation.z=-w.s*.3+w.s*wv*.85+w.s*Math.sin(t*55)*.1*wv);
+    }},hit);
+}
+for(let i=0;i<4;i++)addHopper(
+  {body:0x7fb83a,body2:0x5f9a2a,wing:0x9a8a3a,hw:.16,ant:.5,antRx:1.2,scale:.8},
+  {dmin:1.5,dmax:3.8,dur:.6,h:.9,pmin:1,pmax:4},
+  {name:'蚱蜢',latin:'Caelifera',fact:'强壮的后腿像弹簧,一跳可达体长的 20 倍。它们的“耳朵”(鼓膜)不在头上,而是长在腹部两侧。',dist:3.2,s1:'🦗 一跃而起!',s2:'🌿 趴在草间观察'},
+  false,{r:.9,y:.25});
+for(let i=0;i<3;i++)addHopper(
+  {body:0x2a1a10,body2:0x3a2616,wing:0x4a3018,hw:.18,ant:1.6,antRx:.9,scale:.6},
+  {dmin:.8,dmax:2.2,dur:.45,h:.55,pmin:.6,pmax:3},
+  {name:'蟋蟀',latin:'Gryllidae',fact:'雄蟀靠左右前翅互相摩擦发声来求偶。叫声的频率随气温变化——数一数它 14 秒鸣叫的次数再加 40,约等于当时的华氏温度。',dist:2.8,s1:'🦗 蹦跳着逃跑',s2:'🍂 藏在草根下'},
+  true,{r:.7,y:.25});
+
+/* ---------- 蝉(栖息在树干上) ---------- */
+function makeCicada(){
+  const root=new THREE.Group(),body=std(0x3a2e1c,{roughness:.5}),green=std(0x4f7a3a,{roughness:.5}),eyeM=std(0xc02a1a,{roughness:.2});
+  ell(root,body,.22,.2,.32,0,.25,0);
+  ell(root,green,.23,.1,.22,0,.4,.05);
+  ell(root,body,.17,.16,.45,0,.23,-.5);
+  ell(root,body,.26,.14,.12,0,.26,.4);
+  for(const s of[-1,1])ell(root,eyeM,.07,.07,.07,s*.22,.3,.42);
+  const legs=addLegs(root,body,{y:.25,zs:[.25,.05,-.15],L:.45,th:.04,tilt:.55});
+  const wg=wingGeo(ellipseShape(.5,.2),1.1),wg2=wingGeo(ellipseShape(.5,.17),.9),wings=[];
+  for(const s of[-1,1]){
+    [[.22,wg,.22],[.05,wg2,.19]].forEach(([z,g,off])=>{
+      const piv=new THREE.Group();piv.position.set(s*.12,.4,z);
+      const m=new THREE.Mesh(g,veinMat);m.rotation.y=Math.PI/2;m.position.x=s*off;piv.add(m);root.add(piv);wings.push({p:piv,s});
+    });
+  }
+  return {root,legs,wings};
+}
+for(let i=0;i<5&&trees.length;i++){
+  const tr=trees[i%trees.length];
+  const {root,legs,wings}=makeCicada();
+  const st={y:rand(1.2,6),ang:rand(0,6.28),pause:rand(1,5),buzz:0,buzzIn:rand(2,8),ph:0,ty:0,tang:0,has:false,face:1,moving:false,wv:0};
+  reg(root,{name:'蝉',latin:'Cicadidae',fact:'只有雄蝉会“唱歌”,靠腹部的发音肌带动鼓膜振动。周期蝉的幼虫在地下生活 13 或 17 年,然后集体破土而出。',dist:2.6,
+    status:()=>st.buzz>0?'🔊 正在鸣叫求偶':(st.moving?'🌳 沿树干爬行':'😌 紧抱树干休息'),
+    update:(dt,t)=>{
+      if(st.buzz>0)st.buzz-=dt;else{st.buzzIn-=dt;if(st.buzzIn<=0){st.buzz=rand(1.5,3.5);st.buzzIn=rand(5,12);}}
+      st.moving=false;
+      if(st.buzz<=0){
+        if(st.pause>0)st.pause-=dt;
+        else{
+          if(!st.has){st.ty=rand(1,7);st.tang=st.ang+rand(-.5,.5);st.has=true;}
+          const dy=st.ty-st.y,da=st.tang-st.ang;
+          if(Math.abs(dy)<.08&&Math.abs(da)<.03){st.has=false;st.pause=rand(2,7);}
+          else{
+            const sp=.35*dt;
+            st.y+=Math.max(-sp,Math.min(sp,dy));st.ang+=Math.max(-.6*dt,Math.min(.6*dt,da));
+            if(Math.abs(dy)>.08)st.face=dy>0?1:-1;
+            st.moving=true;
+          }
+        }
+      }
+      if(st.moving){animLegs(legs,st.ph,.4);st.ph+=dt*7;}else animLegs(legs,0,0);
+      st.wv=lerp(st.wv,st.buzz>0?1:0,Math.min(1,dt*10));
+      wings.forEach(w=>w.p.rotation.z=-w.s*.55+w.s*.15*st.wv+w.s*Math.sin(t*70)*.1*st.wv);
+      const r=lerp(tr.r0,tr.r1,st.y/tr.H)*1.06+.02,ca=Math.cos(st.ang),sa=Math.sin(st.ang);
+      const px=tr.x+ca*r,py=tr.y0+st.y,pz=tr.z+sa*r;
+      root.position.set(px,py,pz);root.up.set(ca,0,sa);root.lookAt(px,py+st.face,pz);
+    }},{r:.6,y:.25});
+}
+
+/* ---------- 水黾(池塘水面) ---------- */
+function makeStrider(){
+  const root=new THREE.Group(),m=std(0x2a2418,{roughness:.4});
+  ell(root,m,.07,.06,.35,0,.1,-.05);
+  ell(root,m,.06,.055,.1,0,.1,.3);
+  for(const s of[-1,1])ell(root,std(0x111111),.025,.025,.025,s*.04,.13,.35);
+  const legs=addLegs(root,m,{y:.1,zs:[.2,.0,-.2],L:.9,th:.018,tilt:.12});
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.9,1,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false}));
+  ring.position.y=.02;ring.raycast=()=>{};root.add(ring);
+  root.scale.setScalar(.65);
+  return {root,legs,ring};
+}
+function makeStriderCtl(){
+  const c={x:0,z:0,yaw:rand(0,6.28),v:0,tx:0,tz:0,kick:rand(0,1),moving:false,phase:0};
+  const pickT=()=>{
+    for(let k=0;k<30;k++){
+      const x=POND.x+rand(-10,10),z=POND.z+rand(-10,10);
+      if(isWater(x,z)&&hAt(x,z)<WATER_Y-.1){c.tx=x;c.tz=z;return;}
+    }
+    c.tx=POND.x;c.tz=POND.z;
+  };
+  pickT();c.x=c.tx;c.z=c.tz;pickT();
+  c.step=dt=>{
+    const dx=c.tx-c.x,dz=c.tz-c.z,d=Math.hypot(dx,dz);
+    if(d<.6){pickT();c.kick=rand(.3,1.2);}
+    const diff=wrapA(Math.atan2(dx,dz)-c.yaw);
+    c.yaw+=Math.max(-3*dt,Math.min(3*dt,diff));
+    c.kick-=dt;
+    if(c.kick<=0&&Math.abs(diff)<.6){c.v=rand(1.6,2.4);c.kick=rand(.8,2.2);}
+    c.v*=Math.exp(-1.8*dt);
+    const nx=c.x+Math.sin(c.yaw)*c.v*dt,nz=c.z+Math.cos(c.yaw)*c.v*dt;
+    if(!isWater(nx,nz)){c.v=0;pickT();}else{c.x=nx;c.z=nz;}
+    c.moving=c.v>.15;
+    if(c.moving)c.phase+=c.v*dt*8;
+  };
+  return c;
+}
+for(let i=0;i<4;i++){
+  const {root,legs,ring}=makeStrider(),c=makeStriderCtl();
+  const seed=rand(0,10);
+  reg(root,{name:'水黾',latin:'Gerridae',fact:'腿上有数百万根防水的微小刚毛,配合水的表面张力,让它们能在水面上滑行而不下沉。它们靠感知水面的振动来捕捉落水的昆虫。',dist:2.8,
+    status:()=>c.moving?'💧 划动长腿在水面疾行':'🌊 静静漂在水面',
+    update:(dt,t)=>{
+      c.step(dt);
+      root.position.set(c.x,WATER_Y+.02,c.z);root.rotation.y=c.yaw;
+      animLegs(legs,c.phase,c.moving?.5:0);
+      const s=(t*.8+seed)%1;
+      ring.scale.setScalar(.6+s*1.6);ring.material.opacity=c.moving?(1-s)*.35:0;
+    }},{r:.8,y:.1});
+}
+
+/* ---------- 蚂蚁 ---------- */
+const antCurve=(()=>{
+  const pts=[new THREE.Vector3(AH.x+2.2,0,AH.z+.6)];
+  const A=pts[0],B=new THREE.Vector3(FOOD.x-.6,0,FOOD.z-.6);
+  for(let i=1;i<=4;i++){const t=i/5;pts.push(new THREE.Vector3(lerp(A.x,B.x,t)+rand(-1.5,1.5),0,lerp(A.z,B.z,t)+rand(-1.5,1.5)));}
+  pts.push(B);return new THREE.CatmullRomCurve3(pts,false,'centripetal');
+})();
+const antLen=antCurve.getLength();
+function makeAnt(){
+  const root=new THREE.Group(),blk=std(0x3a1a0e,{roughness:.35,metalness:.1});
+  ell(root,blk,.22,.2,.32,0,.28,-.42);ell(root,blk,.06,.06,.06,0,.27,-.2);
+  ell(root,blk,.14,.13,.22,0,.27,-.02);ell(root,blk,.16,.14,.16,0,.27,.3);
+  for(const s of[-1,1]){rod(root,blk,.01,.012,.3,s*.07,.3,.4,1.0,-s*.4);rod(root,blk,.012,.02,.14,s*.06,.22,.42,2.0,-s*.3);}
+  const legs=addLegs(root,blk,{y:.26,zs:[.12,-.02,-.16],L:.42,th:.04,tilt:.75});
+  const crumb=ell(root,std(0xf5ecc8,{roughness:.8}),.14,.12,.14,0,.42,.52);crumb.visible=false;
+  root.scale.setScalar(.5);
+  return {root,legs,crumb};
+}
+for(let i=0;i<14;i++){
+  const {root,legs,crumb}=makeAnt();
+  const st={t:i/14,dir:i%2?1:-1,off:rand(-.35,.35),sp:rand(1.0,1.5),ph:rand(0,9),pause:0};
+  crumb.visible=st.dir<0;
+  reg(root,{name:'工蚁',latin:'Formicidae',fact:'蚂蚁能搬运超过自身体重数十倍的食物,并通过信息素在巢穴与食物之间留下“气味小路”,同伴循着气味排成长队。',dist:2,
+    status:()=>st.pause>0?'🤝 与同伴碰触触角交流':(st.dir<0?'🍓 搬运食物回家':'🚶 前往食物源'),
+    update:(dt,t)=>{
+      if(st.pause>0){st.pause-=dt;animLegs(legs,0,0);return;}
+      st.t+=st.dir*st.sp*dt/antLen;
+      if(st.t>1){st.t=1;st.dir=-1;st.pause=rand(.4,1.2);crumb.visible=true;}
+      if(st.t<0){st.t=0;st.dir=1;st.pause=rand(.4,1.2);crumb.visible=false;}
+      const p=antCurve.getPointAt(st.t),tg=antCurve.getTangentAt(st.t);tg.multiplyScalar(st.dir);
+      const w=Math.sin(t*2+st.ph)*.06;
+      const x=p.x-tg.z*(st.off+w),z=p.z+tg.x*(st.off+w);
+      root.position.set(x,hAt(x,z),z);root.rotation.y=Math.atan2(tg.x,tg.z);
+      st.ph+=dt*st.sp*9;animLegs(legs,st.ph,.5);
+    }},{r:.6,y:.15});
+}
+
+/* ================= 交互 / UI ================= */
+const $=id=>document.getElementById(id);
+const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2();
+let follow=null,approach=false,followDist=4,paused=false,timeScale=1;
+const roots=insects.map(i=>i.root);
+const names=[...new Set(insects.map(i=>i.name))];
+const seen=new Set(),chipBtn={};
+function updateStat(){$('stat').textContent=`共 ${insects.length} 只昆虫 · ${names.length} 个物种 · 已观察 ${seen.size}/${names.length}`;}
+
+function pickAt(e){
+  ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
+  raycaster.setFromCamera(ndc,camera);
+  const hit=raycaster.intersectObjects(roots,true)[0];
+  if(!hit)return null;
+  let o=hit.object;while(o&&!o.userData.insect)o=o.parent;
+  return o?o.userData.insect:null;
+}
+function select(ins){
+  follow=ins;approach=true;followDist=ins.dist;controls.autoRotate=false;$('bRotate').classList.remove('on');
+  $('cName').textContent=ins.name;$('cLatin').textContent=ins.latin;$('cFact').textContent=ins.fact;
+  $('cStatus').textContent=ins.status();$('card').classList.remove('hide');
+  seen.add(ins.name);if(chipBtn[ins.name])chipBtn[ins.name].classList.add('seen');updateStat();
+}
+function release(){follow=null;$('card').classList.add('hide');}
+let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY}});
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<6){const i=pickAt(e);if(i)select(i);}
+  down=null;
+});
+let hoverPending=null;
+renderer.domElement.addEventListener('pointermove',e=>{hoverPending=e});
+
+$('cRelease').onclick=release;
+$('bFree').onclick=release;
+$('bRandom').onclick=()=>select(pick(insects));
+$('bNight').onclick=()=>{
+  nightTarget=nightTarget?0:1;
+  $('bNight').textContent=nightTarget?'☀️ 白天':'🌙 夜晚';
+};
+$('bPause').onclick=()=>{paused=!paused;$('bPause').textContent=paused?'▶ 继续':'⏸ 暂停';$('bPause').classList.toggle('on',paused);};
+$('bRotate').onclick=()=>{controls.autoRotate=!controls.autoRotate;$('bRotate').classList.toggle('on',controls.autoRotate);if(controls.autoRotate)release();};
+$('sSpeed').oninput=e=>{timeScale=+e.target.value};
+addEventListener('keydown',e=>{if(e.key==='Escape')release();if(e.code==='Space'){e.preventDefault();$('bPause').click();}});
+
+// 物种图鉴列表
+{
+  const box=$('chips');
+  const icons={'帝王蝶':'🦋','蓝闪蝶':'🦋','金凤蝶':'🦋','菜粉蝶':'🦋','孔雀蛱蝶':'🦋','大紫蛱蝶':'🦋','月神蛾':'🌙','夜蛾':'🌙',
+    '西方蜜蜂':'🐝','熊蜂':'🐝','胡蜂':'🐝','蜻蜓':'🪰','豆娘':'💠','萤火虫':'✨','金龟子':'🪲','七星瓢虫':'🐞','独角仙':'🪲',
+    '星天牛':'🪲','蜣螂':'⚫','毛毛虫':'🐛','竹节虫':'🌿','螳螂':'🙏','蚱蜢':'🦗','蟋蟀':'🦗','蝉':'🎶','水黾':'💧','工蚁':'🐜'};
+  names.forEach(n=>{
+    const b=document.createElement('button');b.textContent=(icons[n]||'🐾')+' '+n;
+    b.onclick=()=>select(pick(insects.filter(i=>i.name===n)));box.appendChild(b);chipBtn[n]=b;
+  });
+  updateStat();
+}
+
+/* 园区深链：从动物世界点昆虫进入时，按物种自动跟随对应昆虫 */
+{
+  const q=new URLSearchParams(location.search);
+  const name=(q.get('name')||'').trim(),key=(q.get('species')||'').trim(),shape=(q.get('shape')||'').trim();
+  const BY_NAME={'帝王蝶':'帝王蝶','蜜蜂':'西方蜜蜂','西方蜜蜂':'西方蜜蜂','七星瓢虫':'七星瓢虫','瓢虫':'七星瓢虫',
+    '蜻蜓':'蜻蜓','蚱蜢':'蚱蜢','蚂蚁':'工蚁','工蚁':'工蚁','紫斑蝶':'蓝闪蝶','闪蝶':'蓝闪蝶',
+    '锹甲':'独角仙','甲虫':'金龟子','南极甲虫':'金龟子','毛毛虫':'毛毛虫'};
+  const BY_ID={monarch:'帝王蝶',butterfly:'蓝闪蝶',bee:'西方蜜蜂',dragonfly:'蜻蜓',ladybug:'七星瓢虫',
+    beetle:'金龟子',stag:'独角仙',caterpillar:'毛毛虫',grasshopper:'蚱蜢',ant:'工蚁'};
+  const targetName=BY_NAME[name]||BY_ID[key]||BY_ID[shape]||'';
+  const hit=targetName&&insects.find(i=>i.name===targetName);
+  if(hit)setTimeout(()=>select(hit),600);
+}
+
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
+});
+
+/* ================= 主循环 ================= */
+const clock=new THREE.Clock();
+let T=0,statusTimer=0;
+const _v=new THREE.Vector3(),_o=new THREE.Vector3();
+const ffCol=ffGeo.attributes.color,ffPos=ffGeo.attributes.position,dPos=dustGeo.attributes.position;
+applyNight(0);
+
+function loop(){
+  requestAnimationFrame(loop);
+  const raw=Math.min(clock.getDelta(),.05);
+  const dt=paused?0:raw*timeScale;T+=dt;
+  grassU.uTime.value=T;
+
+  if(Math.abs(nightTarget-night)>.001){night+=(nightTarget-night)*Math.min(1,raw*1.6);applyNight(night);}
+
+  for(const ins of insects)ins.update(dt,T);
+
+  // 萤火虫粒子
+  const fa=.05+night*.95;
+  for(let i=0;i<FF;i++){
+    const b=i*3,ph=ffPh[i];
+    ffPos.setXYZ(i,ffBase[b]+Math.sin(T*.3+ph)*2.5,ffBase[b+1]+Math.sin(T*.5+ph*2)*.8,ffBase[b+2]+Math.cos(T*.27+ph)*2.5);
+    const br=(.12+Math.pow(Math.max(0,Math.sin(T*1.7+ph*5)),3)*.9)*(night>.05?1:0)*fa;
+    ffCol.setXYZ(i,.75*br,1*br,.25*br);
+  }
+  ffPos.needsUpdate=true;ffCol.needsUpdate=true;
+  // 花粉
+  dust.material.opacity=.7*(1-night);
+  for(let i=0;i<DN;i++){
+    const b=i*4,ph=dustBase[b+3];
+    dPos.setXYZ(i,dustBase[b]+Math.sin(T*.2+ph)*2+T*.1%1,dustBase[b+1]+Math.sin(T*.4+ph)*.6,dustBase[b+2]+Math.cos(T*.23+ph)*2);
+  }
+  dPos.needsUpdate=true;
+
+  // 云 / 水波
+  clouds.forEach(c=>{c.position.x+=raw*1.2;if(c.position.x>450)c.position.x=-450;});
+  for(const r of ripples){const s=(T*.25+r.userData.o)%1;r.scale.setScalar(.5+s*4);r.material.opacity=(1-s)*.35;}
+
+  // 跟随
+  if(follow){
+    follow.focus.getWorldPosition(_v);
+    _o.subVectors(_v,controls.target).multiplyScalar(approach?Math.min(1,raw*5):1);
+    controls.target.add(_o);camera.position.add(_o);
+    if(approach){
+      _o.subVectors(camera.position,controls.target);const len=_o.length();
+      const nl=len+(followDist-len)*Math.min(1,raw*3);
+      _o.setLength(nl);camera.position.copy(controls.target).add(_o);
+      if(Math.abs(nl-followDist)<.15&&_v.distanceTo(controls.target)<.3)approach=false;
+    }
+    statusTimer+=raw;if(statusTimer>.4){statusTimer=0;$('cStatus').textContent=follow.status();}
+  }
+  controls.update();
+  const gy=Math.max(hAt(camera.position.x,camera.position.z),-1.5)+.5;
+  if(camera.position.y<gy)camera.position.y=gy;
+
+  // 悬停提示
+  if(hoverPending){renderer.domElement.style.cursor=pickAt(hoverPending)?'pointer':'grab';hoverPending=null;}
+
+  renderer.render(scene,camera);
+}
+loop();
+setTimeout(()=>{const l=$('loading');l.style.opacity=0;setTimeout(()=>l.remove(),900);},300);
+</script>
+</body>
+</html>

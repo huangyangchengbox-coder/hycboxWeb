@@ -44,6 +44,13 @@ const routes = [
         meta: { public: true, immersive: true }
       },
       {
+        // 昆虫世界：从动物世界园区点击昆虫进入的独立微距场景
+        path: 'insectworld',
+        name: 'insectworld',
+        component: () => import('../views/InsectWorldView.vue'),
+        meta: { public: true, immersive: true }
+      },
+      {
         path: 'migration',
         name: 'migration',
         component: () => import('../views/MigrationView.vue'),
