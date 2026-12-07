@@ -102,8 +102,31 @@ function spotTexture(base, mark) {
   })
 }
 
+function clownfishTexture(base) {
+  return cached(texCache, `clownfish:${base}`, () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 256
+    canvas.height = 128
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = base
+    ctx.fillRect(0, 0, 256, 128)
+    for (const x of [46, 128, 210]) {
+      ctx.fillStyle = '#241a16'
+      ctx.fillRect(x - 15, 0, 30, 128)
+      ctx.fillStyle = '#fdfbf2'
+      ctx.fillRect(x - 11, 0, 22, 128)
+    }
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = SRGB
+    return texture
+  })
+}
+
 function textured(kind, a, b) {
-  const make = kind === 'stripe' ? stripeTexture : kind === 'spot' ? spotTexture : gradientTexture
+  const make = kind === 'stripe' ? stripeTexture
+    : kind === 'spot' ? spotTexture
+      : kind === 'clownfish' ? clownfishTexture
+        : gradientTexture
   const texture = make(a, b)
   return cached(matCache, `tex:${kind}:${a}:${b}`, () =>
     new THREE.MeshStandardMaterial({
@@ -238,12 +261,109 @@ function makeEnhancedWhale(o = {}) {
   }
 }
 
+/* ---------- 鱼类：渐变体色 + 分段流线体 + 胸鳍/尾鳍枢轴 ---------- */
+function makeEnhancedFish(o = {}) {
+  const root = new THREE.Group()
+  const body = new THREE.Group()
+  root.add(body)
+  const color = o.color || '#6a8fa8'
+  const belly = o.belly || '#dfe9ee'
+  const dark = o.dark || '#26333d'
+  const kind = o.kind || 'generic'
+  const skin = o.clownfish
+    ? textured('clownfish', color, '#fdfbf2')
+    : textured('gradient', color, belly)
+  const darkMat = plain(dark, 0.65)
+  const finMat = plain(color, 0.8)
+  const length = kind === 'marlin' ? 3.6 : kind === 'tuna' ? 3.2 : 2.8
+
+  // 小丑鱼用单一躯干，避免三段各自重复整张贴图变成密集条纹
+  if (o.clownfish) {
+    box(body, 1.15, 0.85, length * 0.78, skin, 0, 0, -0.1)
+    box(body, 0.85, 0.6, 0.7, plain(color), 0, -0.02, length * 0.36)
+  } else {
+    // 三段收窄的流线躯干，替代原来一整块方箱
+    box(body, 1.2, 0.9, length * 0.5, skin, 0, 0, 0)
+    box(body, 0.9, 0.68, length * 0.28, skin, 0, 0.02, -length * 0.36)
+    box(body, 0.55, 0.42, length * 0.18, skin, 0, 0.03, -length * 0.59)
+    box(body, 0.85, 0.6, 0.7, skin, 0, -0.02, length * 0.34)
+  }
+
+  if (kind === 'marlin') {
+    box(body, 0.16, 0.14, 1.2, darkMat, 0, -0.02, length * 0.34 + 0.85)
+    box(body, 0.14, 0.95, 0.7, finMat, 0, 0.75, -0.1)
+  } else if (kind === 'tuna') {
+    box(body, 0.12, 0.6, 0.7, finMat, 0, 0.7, -0.2)
+    for (let i = 0; i < 4; i += 1) {
+      box(body, 0.1, 0.12, 0.16, finMat, 0, 0.12, -length * 0.48 - i * 0.18)
+    }
+  } else {
+    box(body, 0.14, 0.55, 0.7, finMat, 0, 0.62, -0.1)
+  }
+
+  const fins = []
+  for (const side of [-1, 1]) {
+    const fin = new THREE.Group()
+    fin.position.set(side * 0.55, -0.12, 0.35)
+    fin.rotation.z = side * 0.25
+    box(fin, 0.55, 0.08, 0.4, finMat, side * 0.28, 0, 0)
+    body.add(fin)
+    fins.push({ fin, side, lag: side > 0 ? 0 : 0.65 })
+  }
+
+  const tail = new THREE.Group()
+  tail.position.set(0, 0.03, -length * 0.7)
+  body.add(tail)
+  box(tail, 0.12, 0.5, 0.45, darkMat)
+  for (const side of [-1, 1]) {
+    const fluke = new THREE.Group()
+    fluke.position.set(side * 0.06, 0, -0.22)
+    fluke.rotation.y = side * 0.3
+    box(fluke, 0.12, kind === 'generic' ? 0.62 : 0.78, 0.6, finMat, side * 0.12, 0, -0.2)
+    tail.add(fluke)
+  }
+
+  for (const side of [-1, 1]) {
+    box(body, 0.09, 0.09, 0.09, plain('#ffffff'), side * 0.52, 0.16, length * 0.34 + 0.28)
+    box(body, 0.06, 0.07, 0.07, plain('#15100a'), side * 0.54, 0.16, length * 0.34 + 0.35)
+  }
+
+  return {
+    root,
+    motion: 'swim',
+    loopFly: false,
+    update(t) {
+      const speed = kind === 'tuna' || kind === 'marlin' ? 5.2 : 3.6
+      tail.rotation.y = Math.sin(t * speed) * (kind === 'generic' ? 0.42 : 0.3)
+      for (const item of fins) {
+        item.fin.rotation.z = item.side * (0.22 + Math.sin(t * speed * 0.8 - item.lag) * 0.3)
+      }
+      body.rotation.z = Math.sin(t * 1.7) * 0.05
+      body.position.y = Math.sin(t * 2.1) * 0.07
+    },
+    trigger() {}
+  }
+}
+
+const FISH_IDS = new Set([
+  'tuna-bluefin', 'blue-marlin', 'clownfish',
+  'antarctic-fish', 'arctic-cod', 'coral-reef-fish'
+])
+
 const BIRD_IDS = new Set(['golden-eagle', 'bald-eagle', 'wandering-albatross', 'andean-condor'])
 const WHALE_IDS = new Set([
   'blue-whale', 'gray-whale', 'beluga', 'bottlenose-dolphin', 'humpback-whale-pac', 'humpback-ind'
 ])
 
 function createEnhancedAnimal(shape, color, id) {
+  if (FISH_IDS.has(id)) {
+    return makeEnhancedFish({
+      color,
+      kind: id === 'tuna-bluefin' ? 'tuna' : id === 'blue-marlin' ? 'marlin' : 'generic',
+      clownfish: id === 'clownfish',
+      belly: id === 'clownfish' ? '#f8e8c8' : '#dfe9ee'
+    })
+  }
   if (BIRD_IDS.has(id)) {
     return makeEnhancedBird({
       color,
@@ -287,5 +407,5 @@ export function v2AnimalCritter(shape, color, id = '', height = 2.0) {
 }
 
 export function hasEnhancedAnimal(id) {
-  return BIRD_IDS.has(id) || WHALE_IDS.has(id)
+  return FISH_IDS.has(id) || BIRD_IDS.has(id) || WHALE_IDS.has(id)
 }
