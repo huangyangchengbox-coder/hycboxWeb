@@ -107,6 +107,65 @@ export const ENHANCED_ANIMAL_PROFILES = {
   'coral-reef-fish': {
     type: 'fish',
     options: (color) => ({ color, belly: '#dfe9ee', kind: 'generic' })
+  },
+
+  /* 猫科：程序化皮毛纹理 + 长尾枢轴 */
+  jaguar: {
+    type: 'cat',
+    options: (color) => ({ color: color || '#c9963f', mark: '#2a1a12', belly: '#f0dcae', kind: 'jaguar' })
+  },
+  'snow-leopard': {
+    type: 'cat',
+    options: (color) => ({ color: color || '#d8dde2', mark: '#5b6670', belly: '#f0f4f6', kind: 'snow' })
+  },
+  cheetah: {
+    type: 'cat',
+    options: (color) => ({ color: color || '#d8a44a', mark: '#2a1a12', belly: '#f4e6c8', kind: 'cheetah' })
+  },
+  'clouded-leopard': {
+    type: 'cat',
+    options: (color) => ({ color: color || '#c8a86a', mark: '#5a4020', belly: '#e8d8b0', kind: 'cloud' })
+  },
+
+  /* 犬科：长吻 + 立耳 + 蓬松尾枢轴 */
+  'european-wolf': {
+    type: 'canid',
+    options: (color) => ({ color: color || '#8a8e92', belly: '#d9dde0', kind: 'wolf' })
+  },
+  'gray-wolf-na': {
+    type: 'canid',
+    options: (color) => ({ color: color || '#8a8e92', belly: '#d0d4d6', kind: 'wolf' })
+  },
+  'arctic-wolf': {
+    type: 'canid',
+    options: (color) => ({ color: color || '#f2f4f7', belly: '#ffffff', kind: 'arctic-wolf' })
+  },
+  'red-fox': {
+    type: 'canid',
+    options: (color) => ({ color: color || '#d06a2a', belly: '#f8f0e4', tailTip: '#f8f0e4', kind: 'fox' })
+  },
+  'arctic-fox-na': {
+    type: 'canid',
+    options: (color) => ({ color: color || '#f7f7f7', belly: '#ffffff', tailTip: '#ffffff', kind: 'arctic-fox' })
+  },
+  coyote: {
+    type: 'canid',
+    options: (color) => ({ color: color || '#a89a7a', belly: '#e0d4b8', kind: 'coyote' })
+  },
+  'african-wild-dog': {
+    type: 'canid',
+    options: (color) => ({
+      color: color || '#b86a2a', mark: '#2a1a10', belly: '#f0d8b0',
+      patches: true, kind: 'wild-dog'
+    })
+  },
+  dingo: {
+    type: 'canid',
+    options: (color) => ({ color: color || '#c8a878', belly: '#f0e0c0', kind: 'dingo' })
+  },
+  fennec: {
+    type: 'canid',
+    options: (color) => ({ color: color || '#e6c98a', belly: '#fbf1d8', kind: 'fennec' })
   }
 }
 
