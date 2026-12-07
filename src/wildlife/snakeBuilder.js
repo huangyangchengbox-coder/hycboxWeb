@@ -359,35 +359,79 @@ function makeTongue(r, mat) {
   return grp
 }
 
-/** 兜帽眼镜斑/倒 V：canvas 贴图，比叠加圆环更像真蛇。 */
+/**
+ * 兜帽贴图：眼镜斑（舟山眼镜蛇）/ 倒 V 纹（眼镜王蛇）。
+ *
+ * 坐标约定：兜帽盘的正中心在贴图 (S/2, S/2)，canvas 上方 = 盘面上方。
+ * 头的位置已经由 hood.position 下移处理，所以**头永远投影在 (S/2, 约 0.22S)**，
+ * 花纹必须画在 0.45S 以下，否则会被头整个压住（旧版画在正中，只剩两个「C」）。
+ */
 function hoodTexture(style, skin) {
   const S = 512
   const c = document.createElement('canvas')
   c.width = S; c.height = S
   const ctx = c.getContext('2d')
-  const g = ctx.createRadialGradient(S / 2, S / 2, 40, S / 2, S / 2, S / 2)
+  const cx = S / 2
+  const g = ctx.createRadialGradient(cx, S / 2, 40, cx, S / 2, S / 2)
   g.addColorStop(0, skin.dorsal); g.addColorStop(1, mix(skin.dorsal, '#000000', 0.28))
   ctx.fillStyle = g; ctx.fillRect(0, 0, S, S)
+
+  const cream = skin.belly
+  const ink = mix(skin.dorsal, '#000', 0.55)
+
   if (style.mark === 'spectacle') {
-    // 眼镜斑落在盘半径 0.55 处，头（半径约 0.4）遮不到
-    ;[-1, 1].forEach((s) => {
-      const x = S / 2 + s * 142, y = S / 2 - 6
-      ctx.fillStyle = mix(skin.dorsal, '#000', 0.5)
-      ctx.beginPath(); ctx.ellipse(x, y, 68, 56, 0, 0, Math.PI * 2); ctx.fill()
-      ctx.fillStyle = skin.belly
-      ctx.beginPath(); ctx.ellipse(x, y, 52, 42, 0, 0, Math.PI * 2); ctx.fill()
-      ctx.fillStyle = mix(skin.dorsal, '#000', 0.5)
-      ctx.beginPath(); ctx.ellipse(x, y, 29, 23, 0, 0, Math.PI * 2); ctx.fill()
-    })
-    ctx.fillStyle = skin.belly
-    ctx.fillRect(S / 2 - 142, S / 2 - 16, 284, 22)
+    /* 舟山眼镜蛇：两片镜片 + 一道鼻梁，标准的「眼镜」形。
+     * 画法：先描一道更粗的深色，再压一道细的奶白色，奶白环内外都有深色描边，
+     * 镜片内部保持兜帽底色 —— 这样才读得出是「眼镜」，而不是两个白点。 */
+    const cy = S * 0.68
+    const lx = S * 0.195
+    const rx = S * 0.145
+    const ry = S * 0.155
+    const rings = (color, width) => {
+      ctx.strokeStyle = color
+      ctx.lineWidth = width
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ;[-1, 1].forEach((s) => {
+        ctx.beginPath()
+        ctx.ellipse(cx + s * lx, cy, rx, ry, 0, 0, Math.PI * 2)
+        ctx.stroke()
+      })
+      // 鼻梁：两镜片内缘之间架一道浅拱，眼镜才不会散成两个圈。
+      // 两端要伸进镜片环里一点，否则接口处会露出断口。
+      ctx.beginPath()
+      ctx.moveTo(cx - lx + rx * 0.86, cy - ry * 0.42)
+      ctx.quadraticCurveTo(cx, cy - ry * 1.02, cx + lx - rx * 0.86, cy - ry * 0.42)
+      ctx.stroke()
+    }
+    rings(ink, S * 0.075)
+    rings(cream, S * 0.045)
   } else {
-    ctx.strokeStyle = skin.belly; ctx.lineWidth = 26; ctx.lineJoin = 'round'; ctx.lineCap = 'round'
-    ctx.beginPath(); ctx.moveTo(S / 2 - 150, S / 2 - 90); ctx.lineTo(S / 2, S / 2 + 20); ctx.lineTo(S / 2 + 150, S / 2 - 90); ctx.stroke()
-    ctx.beginPath(); ctx.moveTo(S / 2 - 110, S / 2 + 60); ctx.lineTo(S / 2, S / 2 + 120); ctx.lineTo(S / 2 + 110, S / 2 + 60); ctx.stroke()
+    /* 眼镜王蛇：兜帽上一列浅色倒 V（∧，尖端朝头），越往下越宽、越淡。
+     * 旧版画成了 V（尖端朝下），方向是反的。 */
+    const rows = [
+      { apex: 0.47, halfW: 0.175, drop: 0.105, w: 0.075, a: 1.0 },
+      { apex: 0.615, halfW: 0.235, drop: 0.125, w: 0.068, a: 0.85 },
+      { apex: 0.75, halfW: 0.255, drop: 0.125, w: 0.058, a: 0.62 }
+    ]
+    ctx.lineJoin = 'round'
+    ctx.lineCap = 'round'
+    rows.forEach((row) => {
+      ctx.globalAlpha = row.a
+      ctx.strokeStyle = cream
+      ctx.lineWidth = S * row.w
+      ctx.beginPath()
+      ctx.moveTo(cx - S * row.halfW, S * (row.apex + row.drop))
+      ctx.lineTo(cx, S * row.apex)
+      ctx.lineTo(cx + S * row.halfW, S * (row.apex + row.drop))
+      ctx.stroke()
+    })
+    ctx.globalAlpha = 1
   }
-  ctx.strokeStyle = mix(skin.dorsal, '#ffffff', 0.25); ctx.lineWidth = 14
-  ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2 - 12, 0, Math.PI * 2); ctx.stroke()
+
+  // 兜帽外缘一圈浅色描边，让盘的轮廓从深色身体上分出来
+  ctx.strokeStyle = mix(skin.dorsal, '#ffffff', 0.22); ctx.lineWidth = 12
+  ctx.beginPath(); ctx.arc(cx, S / 2, S / 2 - 10, 0, Math.PI * 2); ctx.stroke()
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
   return tex
@@ -471,8 +515,13 @@ export function buildAtlasSnake(spec) {
   let hood = null
   if (spec.hood) {
     hood = new THREE.Group()
-    // 兜帽要退到头后方足够远、且比头宽一圈，眼镜斑/倒 V 才不会被头挡住
-    hood.position.copy(head.position).addScaledVector(ht, -r * 2.2)
+    // 兜帽退到头后方，并且沿盘面再往下一截：
+    // 真实眼镜蛇的头长在兜帽的**上缘**，宽大的部分是头下方的颈部。
+    // 如果兜帽盘心正对头，头会盖掉花纹的正中，眼镜斑只剩两个「C」。
+    // 盘沿局部 +Y 下移约 1.5r 后，头正好投影在贴图 0.22S 处，下方 0.45S 以后全是空的。
+    hood.position.copy(head.position)
+      .addScaledVector(ht, -r * 2.0)
+      .addScaledVector(hf.top, -r * 1.5)
     hood.quaternion.copy(head.quaternion)
     const HR = r * 3.1
     const plate = new THREE.Mesh(new THREE.CircleGeometry(HR, 48),
