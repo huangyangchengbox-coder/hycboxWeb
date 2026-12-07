@@ -8,6 +8,7 @@
  * 以独立模块 + creatures.js 路由的方式接入，不修改 boxCreatures.js。
  */
 import * as THREE from 'three'
+import { enhancedAnimalProfile } from './enhancedProfiles.js'
 
 const SRGB = THREE.SRGBColorSpace
 const geoCache = new Map()
@@ -345,39 +346,13 @@ function makeEnhancedFish(o = {}) {
   }
 }
 
-const FISH_IDS = new Set([
-  'tuna-bluefin', 'blue-marlin', 'clownfish',
-  'antarctic-fish', 'arctic-cod', 'coral-reef-fish'
-])
-
-const BIRD_IDS = new Set(['golden-eagle', 'bald-eagle', 'wandering-albatross', 'andean-condor'])
-const WHALE_IDS = new Set([
-  'blue-whale', 'gray-whale', 'beluga', 'bottlenose-dolphin', 'humpback-whale-pac', 'humpback-ind'
-])
-
 function createEnhancedAnimal(shape, color, id) {
-  if (FISH_IDS.has(id)) {
-    return makeEnhancedFish({
-      color,
-      kind: id === 'tuna-bluefin' ? 'tuna' : id === 'blue-marlin' ? 'marlin' : 'generic',
-      clownfish: id === 'clownfish',
-      belly: id === 'clownfish' ? '#f8e8c8' : '#dfe9ee'
-    })
-  }
-  if (BIRD_IDS.has(id)) {
-    return makeEnhancedBird({
-      color,
-      belly: id === 'bald-eagle' || id === 'wandering-albatross' ? '#f0f0ea' : '#c8a06a',
-      wideWings: true
-    })
-  }
-  if (WHALE_IDS.has(id)) {
-    return makeEnhancedWhale({
-      color,
-      dolphin: shape === 'dolphin' || id === 'bottlenose-dolphin',
-      belly: id === 'beluga' ? '#f8fbff' : '#e2ebf0'
-    })
-  }
+  const profile = enhancedAnimalProfile(id, shape)
+  if (!profile) return null
+  const options = profile.options(color, shape)
+  if (profile.type === 'fish') return makeEnhancedFish(options)
+  if (profile.type === 'bird') return makeEnhancedBird(options)
+  if (profile.type === 'whale') return makeEnhancedWhale(options)
   return null
 }
 
@@ -404,8 +379,4 @@ export function v2AnimalCritter(shape, color, id = '', height = 2.0) {
   outer.userData.boxKind = 'animal-v2'
   outer.traverse((o) => { o.userData.fromCreatureCache = true })
   return outer
-}
-
-export function hasEnhancedAnimal(id) {
-  return FISH_IDS.has(id) || BIRD_IDS.has(id) || WHALE_IDS.has(id)
 }

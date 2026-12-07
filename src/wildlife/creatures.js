@@ -8,26 +8,21 @@
 import * as THREE from 'three'
 import { boxCritter, clearBoxCaches } from './boxCreatures.js'
 import { v2InsectCritter } from './insectV2Models.js'
-import { v2AnimalCritter, hasEnhancedAnimal } from './animalEnhancements.js'
-
-/** 园区昆虫改用 insect_sonnet_v2.html 的造型：翅脉、条纹、复眼、尾针等细节更清楚。 */
-const V2_INSECT_SHAPES = new Set([
-  'monarch', 'butterfly', 'bee', 'dragonfly',
-  'ladybug', 'beetle', 'stag', 'caterpillar', 'grasshopper', 'ant'
-])
+import { v2AnimalCritter } from './animalEnhancements.js'
+import { ENHANCED_INSECT_SHAPES, hasEnhancedAnimal } from './enhancedProfiles.js'
 
 /** 场景中按 shape/color/id 生成一只动物（已归一化，底部对齐 y=0）。
  *  @param {number} height 目标高度；默认 2.0，可按真实体型覆盖。
  */
 export function critter(shape, color, id = '', height = 2.0) {
-  if (V2_INSECT_SHAPES.has(shape)) return v2InsectCritter(shape, color, id, height)
+  if (ENHANCED_INSECT_SHAPES.has(shape)) return v2InsectCritter(shape, color, id, height)
   if (hasEnhancedAnimal(id)) return v2AnimalCritter(shape, color, id, height)
   return boxCritter(shape, color, id, { height })
 }
 
 /** 图鉴 / 肖像展台里的放大单品。 */
 export function portraitAnimal(animal) {
-  const model = V2_INSECT_SHAPES.has(animal.shape)
+  const model = ENHANCED_INSECT_SHAPES.has(animal.shape)
     ? v2InsectCritter(animal.shape, animal.color, animal.id, 2.3)
     : hasEnhancedAnimal(animal.id)
       ? v2AnimalCritter(animal.shape, animal.color, animal.id, 2.3)

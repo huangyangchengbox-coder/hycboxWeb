@@ -6,6 +6,9 @@
  * 只负责「长什么样 + 局部动作」，位置/行为仍由 ZooScene 的昆虫行为系统控制。
  */
 import * as THREE from 'three'
+import {
+  enhancedInsectKind, ENHANCED_FLYING_INSECTS
+} from './enhancedProfiles.js'
 
 const SRGB = THREE.SRGBColorSpace
 const SPHERE = new THREE.SphereGeometry(1, 16, 12)
@@ -516,25 +519,22 @@ function makeAnt(colorHex) {
 }
 
 function createInsect(shape, color, id) {
-  switch (shape) {
+  const kind = enhancedInsectKind(shape, color, id)
+  switch (kind) {
     case 'monarch': return makeButterfly('monarch')
-    case 'butterfly': {
-      const blue = /#2a6fd6|#4de0ff|#8af0ff/i.test(color || '')
-      return makeButterfly(blue ? 'morpho' : 'purple')
-    }
+    case 'morpho': return makeButterfly('morpho')
+    case 'purple': return makeButterfly('purple')
     case 'bee': return makeBee(color)
     case 'dragonfly': return makeDragonfly(color)
     case 'ladybug': return makeLadybug(color)
     case 'stag': return makeBeetle(color, true)
-    case 'beetle': return makeBeetle(color, id === 'stag')
+    case 'beetle': return makeBeetle(color, false)
     case 'caterpillar': return makeCaterpillar(color)
     case 'grasshopper': return makeGrasshopper(color)
     case 'ant': return makeAnt(color)
     default: return makeBee(color)
   }
 }
-
-const FLYERS = new Set(['monarch', 'butterfly', 'bee', 'dragonfly'])
 
 /** 与 boxCritter 相同的归一化输出：底部对齐 y=0，固定目标高度。 */
 export function v2InsectCritter(shape, color, id = '', height = 2.0) {
@@ -554,7 +554,7 @@ export function v2InsectCritter(shape, color, id = '', height = 2.0) {
   outer.userData.animate = (t, seed = 0) => inst.update(t + seed * 0.13)
   outer.userData.motion = 'walk'
   outer.userData.boxKind = 'insect-v2'
-  outer.userData.loopFly = FLYERS.has(shape)
+  outer.userData.loopFly = ENHANCED_FLYING_INSECTS.has(shape)
   outer.traverse((o) => { o.userData.fromCreatureCache = true })
   return outer
 }
