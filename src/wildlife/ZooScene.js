@@ -196,6 +196,18 @@ function hashSeed(text) {
   return h
 }
 
+/**
+ * 同一物种的个体差异：稳定 hash 保证每次进园看到的是同一只，不会闪烁。
+ * scale 控制在 ±4%，只打破复制感，不改变等比体型体系。
+ */
+function instanceVariation(key, index = 0) {
+  const unit = (hashSeed(`${key}:${index}`) % 1000) / 1000
+  return {
+    scale: 1 + (unit - 0.5) * 0.08,
+    phase: unit * Math.PI * 2
+  }
+}
+
 /** 轮廓采样失败时的兜底摆位（网格）。 */
 function fallbackSpot(index, count) {
   const cols = Math.min(Math.max(2, Math.ceil(Math.sqrt(count))), 4)
@@ -454,21 +466,22 @@ export class ZooScene {
       animals.forEach((animal, index) => {
         const realMeters = parseSizeMeters(animal.size)
         const targetHeight = sizeToSceneHeight(realMeters, isOcean)
+        const variation = instanceVariation(animal.id, index)
         const mesh = critter(animal.shape, animal.color, animal.id, targetHeight)
-        mesh.scale.setScalar(ANIMAL_BASE_SCALE)
+        mesh.scale.setScalar(ANIMAL_BASE_SCALE * variation.scale)
         const spot = animalSpots[index] || fallbackSpot(index, animals.length)
         // 海洋动物略微下沉，更像在水里游动
         mesh.position.set(spot.x, isOcean ? 0.45 : 0.16, spot.z)
-        mesh.rotation.y = 0.35 + (index % 3) * 0.2
+        mesh.rotation.y = 0.35 + variation.phase * 0.16
         mesh.traverse((o) => { o.userData.fromCreatureCache = true })
         // 脚下的软阴影：半径跟着体型走，大动物影子大。
         // 必须挂在 occupants（未缩放）而不是 zone（scale=1.8），否则位置和大小都会被二次放大。
-        const shadowRadius = Math.max(0.5, targetHeight * 0.72) * ANIMAL_BASE_SCALE * 0.85
+        const shadowRadius = Math.max(0.5, targetHeight * 0.72) * ANIMAL_BASE_SCALE * variation.scale * 0.85
         const shadow = contactShadow(shadowRadius)
         shadow.position.set(spot.x, (isOcean ? 0.45 : 0.16) + 0.03, spot.z)
         mesh.userData.contactShadow = shadow
-        const hitRadius = Math.max(0.45, targetHeight * 0.55) * ANIMAL_BASE_SCALE
-        const hitY = Math.max(0.55, targetHeight * 0.55) * ANIMAL_BASE_SCALE
+        const hitRadius = Math.max(0.45, targetHeight * 0.55) * ANIMAL_BASE_SCALE * variation.scale
+        const hitY = Math.max(0.55, targetHeight * 0.55) * ANIMAL_BASE_SCALE * variation.scale
         const hit = new THREE.Mesh(
           new THREE.SphereGeometry(hitRadius, 8, 8),
           new THREE.MeshBasicMaterial({ visible: false })
@@ -485,9 +498,10 @@ export class ZooScene {
           zone,
           habitatId: habitat.id,
           local: new THREE.Vector3(spot.x, hitY, spot.z),
-          labelOffset: targetHeight * ANIMAL_BASE_SCALE + 0.35,
+          phase: variation.phase,
+          labelOffset: targetHeight * ANIMAL_BASE_SCALE * variation.scale + 0.35,
           // 世界坐标下的实际高度，聚焦时据此决定机位远近
-          height: targetHeight * ANIMAL_BASE_SCALE
+          height: targetHeight * ANIMAL_BASE_SCALE * variation.scale
         })
       })
 
@@ -503,11 +517,12 @@ export class ZooScene {
       insects.forEach((item, index) => {
         const mesh = critter(item.shape, item.color, item.id, 1.0)
         const flying = item.insect === 'fly'
+        const variation = instanceVariation(item.id, index)
         // 体型等比：园区里所有展品共用一套「视觉高度」标准——
         // 小型动物（赤狐/浣熊/雪兔）≈0.75，中型≈1.5，大型 3~5。
         // 昆虫取小型动物档：飞行类翅膀展开视觉上更大，给 1.0；爬行类 0.82。
         // 这样昆虫不再比动物还大，仍是「放大示意」但比例与整园一致。
-        const scale = flying ? 1.0 : 0.82
+        const scale = (flying ? 1.0 : 0.82) * variation.scale
         mesh.scale.setScalar(scale)
         const spot = insectSpots[index] || fallbackSpot(index + 2, insects.length + 2)
 
@@ -529,7 +544,7 @@ export class ZooScene {
 
         const baseY = behavior.baseY ?? (flying ? 1.9 : GROUND_Y)
         mesh.position.set(spot.x, baseY, spot.z)
-        mesh.rotation.y = index * 1.3
+        mesh.rotation.y = index * 1.3 + variation.phase * 0.2
         mesh.traverse((o) => { o.userData.fromCreatureCache = true })
 
         // 蚂蚁成群：主蚂蚁 + 3 只同伴围着食物碎屑，一起合力搬运。
@@ -538,7 +553,7 @@ export class ZooScene {
         if (behavior.kind === 'carry') {
           for (let i = 0; i < 3; i += 1) {
             const mate = critter('ant', item.color, 'ant', 1.0)
-            mate.scale.setScalar(scale)
+            mate.scale.setScalar(scale * instanceVariation('ant-crew', index * 3 + i).scale)
             mate.traverse((o) => { o.userData.fromCreatureCache = true })
             const a = (i / 3) * Math.PI * 2 + 0.6
             mate.position.set(spot.x + Math.cos(a) * 1.0, baseY, spot.z + Math.sin(a) * 1.0)
@@ -572,6 +587,7 @@ export class ZooScene {
           zone,
           habitatId: habitat.id,
           local: new THREE.Vector3(spot.x, hitY, spot.z),
+          phase: variation.phase,
           // 蚂蚁的标签要抬得更高：它站的位置是圆环边，标签压下来正好盖住中间的食物堆
           labelOffset: baseY + scale * (behavior.kind === 'carry' ? 2.4 : 1.25),
           height: scale * 1.6,
@@ -583,7 +599,7 @@ export class ZooScene {
             cx: spot.x,
             cz: spot.z,
             baseY,
-            phase: index * 1.7 + hashSeed(habitat.id) % 7,
+            phase: index * 1.7 + variation.phase,
             radius: flying ? 0.85 : 0,
             kind: behavior.kind,
             dipY: behavior.dipY || 0
@@ -1137,7 +1153,7 @@ export class ZooScene {
           if (!entry.mesh.visible) continue
           // 夜间观察时，昼行动物停下来，只剩夜行的还在动
           if (this.nightFocus && entry.kind === 'animal' && !isNocturnal(entry.meta)) continue
-          entry.mesh.userData.animate?.(t, entry.local.x)
+          entry.mesh.userData.animate?.(t, entry.phase ?? entry.local.x)
           // 昆虫行为动画：聚焦单只时停住，避免模型飘出镜头
           const bug = entry.insect
           if (bug && !this.nightFocus && this.focusedId !== entry.id) {
