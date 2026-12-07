@@ -241,6 +241,17 @@
         <h2>{{ panel.name }}</h2>
         <div class="latin">{{ panel.scientificName }}</div>
         <p>{{ panel.summary }}</p>
+        <figure v-if="animalRef(panel.id)" class="ref-shot">
+          <img
+            :src="animalRef(panel.id).src"
+            :alt="panel.name + ' 形态参考图'"
+            width="320"
+            height="240"
+          />
+          <figcaption>
+            {{ animalRef(panel.id).kind === 'photo' ? '实拍参考' : '模型参考' }}：{{ animalRef(panel.id).credit }}
+          </figcaption>
+        </figure>
         <dl>
           <dt>分类</dt>
           <dd><button type="button" class="dt-link" @click="openTaxonomy(panel)">{{ categoryName(panel.category) }} ›</button></dd>
@@ -264,7 +275,7 @@
             🐞 进入昆虫世界
           </button>
         </div>
-        <p class="warn">{{ zooMode ? '园区里这一只是低多边形示意，不是照片，也不是精确解剖。' : '台上这一只是单品示意，不是照片。栖息地里仍是轻量模型。' }}</p>
+        <p class="warn">{{ zooMode ? '园区里这一只是低多边形示意，不是照片，也不是精确解剖。' : '台上这一只是单品示意，不是照片。栖息地里仍是轻量模型。' }}{{ animalRef(panel.id) ? '上方参考图仅作形态对照，与站内模型不是同一套几何。' : '' }}</p>
         <button type="button" class="solid" @click="backToHabitat">回到区域</button>
       </template>
       <template v-else-if="panel.type === 'plant'">
@@ -478,6 +489,7 @@ import { WildlifeScene } from '../wildlife/WildlifeScene.js'
 import { ZooScene } from '../wildlife/ZooScene.js'
 import { LANDMARKS } from '../wildlife/landmarks.js'
 import { animalEmoji } from '../wildlife/animalEmoji.js'
+import { animalRef } from '../wildlife/animalRefs.js'
 import { INSECTS_BY_REGION } from '../wildlife/insects.js'
 
 const habitats = HABITATS
@@ -1529,6 +1541,31 @@ onUnmounted(() => {
 
 .dossier p.warn {
   color: #f0c9a0;
+}
+
+/* 详情面板里的形态参考图：第三方 3D 模型缩略图 */
+.ref-shot {
+  margin: 0.55rem 0 0.7rem;
+}
+
+.ref-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background:
+    radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.96), rgba(228, 223, 213, 0.9));
+}
+
+.ref-shot figcaption {
+  margin-top: 0.28rem;
+  font-size: 11px;
+  line-height: 1.35;
+  color: rgba(231, 242, 234, 0.56);
+  letter-spacing: 0.02em;
 }
 
 .dossier dl {

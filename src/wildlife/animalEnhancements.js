@@ -426,9 +426,9 @@ function makeEnhancedCat(o = {}) {
   const eyeMat = plain(kind === 'snow' ? '#b8d8d0' : '#d8e8c0')
   const slender = kind === 'cheetah'
   const bulky = kind === 'jaguar'
-  const bodyW = slender ? 1.2 : bulky ? 1.7 : 1.45
-  const bodyH = slender ? 1.25 : 1.45
-  const bodyL = slender ? 2.5 : 2.25
+  const bodyW = slender ? 1.15 : bulky ? 1.55 : 1.4
+  const bodyH = slender ? 1.25 : 1.42
+  const bodyL = slender ? 2.65 : bulky ? 2.7 : 2.3
 
   box(body, bodyW, bodyH, bodyL, coat, 0, 1.55, 0)
   box(body, bodyW * 0.92, bodyH * 0.9, 0.9, coat, 0, 1.58, -bodyL * 0.52)
@@ -441,7 +441,7 @@ function makeEnhancedCat(o = {}) {
   const head = new THREE.Group()
   head.position.set(0, slender ? 2.2 : 2.28, bodyL * 0.58)
   body.add(head)
-  const headW = kind === 'cloud' ? 1.25 : 1.1
+  const headW = kind === 'cloud' ? 1.18 : kind === 'jaguar' ? 0.98 : 1.08
   box(head, headW, 1.0, 0.95, coat)
   box(head, headW * 0.62, 0.45, 0.5, bellyMat, 0, -0.18, 0.62)
   box(head, 0.28, 0.18, 0.16, noseMat, 0, -0.12, 0.9)
@@ -467,11 +467,16 @@ function makeEnhancedCat(o = {}) {
   })
 
   const tail = new THREE.Group()
-  tail.position.set(0, 1.75, -bodyL * 0.55)
+  tail.position.set(kind === 'jaguar' ? 0.18 : 0, 1.75, -bodyL * 0.55)
+  if (kind === 'jaguar') {
+    // 让长尾从侧后方露出，默认 3/4 视角也能看到
+    tail.rotation.y = 0.38
+    tail.rotation.x = -0.12
+  }
   body.add(tail)
   const tailSegs = []
   let parent = tail
-  const tailCount = slender || kind === 'snow' ? 4 : 3
+  const tailCount = slender || kind === 'snow' || kind === 'jaguar' ? 5 : 3
   for (let i = 0; i < tailCount; i += 1) {
     const seg = new THREE.Group()
     seg.position.set(0, i === 0 ? 0 : 0.1, i === 0 ? 0 : -0.42)
@@ -519,21 +524,26 @@ function makeEnhancedCanid(o = {}) {
   const darkMat = plain(mark)
   const noseMat = plain('#1e1814')
   const tipMat = plain(o.tailTip || belly)
-  const bodyW = small ? 0.9 : 1.25
-  const bodyL = small ? 1.8 : 2.4
+  const bodyW = small ? 0.9 : fox ? 1.15 : 1.25
+  const bodyL = small ? 1.8 : fox ? 2.6 : 2.4
+  const bodyY = fox ? 1.62 : 1.35
 
-  box(body, bodyW, 1.1, bodyL, coat, 0, 1.35, 0)
-  box(body, bodyW * 0.9, 0.95, 0.8, coat, 0, 1.38, -bodyL * 0.5)
-  box(body, bodyW * 0.75, 0.7, 0.75, coat, 0, 1.25, bodyL * 0.48)
-  box(body, bodyW * 0.5, 0.32, bodyL * 0.6, bellyMat, 0, 0.92, 0.2)
+  box(body, bodyW, 1.1, bodyL, coat, 0, bodyY, 0)
+  box(body, bodyW * 0.9, 0.95, 0.8, coat, 0, bodyY + 0.03, -bodyL * 0.5)
+  box(body, bodyW * 0.75, 0.7, 0.75, coat, 0, bodyY - 0.1, bodyL * 0.48)
+  box(body, bodyW * 0.5, 0.32, bodyL * 0.6, bellyMat, 0, bodyY - 0.43, 0.2)
   if (kind === 'wolf' || kind === 'arctic-wolf') {
     box(body, bodyW * 0.8, 0.5, 0.5, bellyMat, 0, 1.55, 0.8)
   }
+  if (fox) {
+    // 赤狐/北极狐的白色胸毛
+    box(body, bodyW * 0.52, 0.48, 0.38, bellyMat, 0, bodyY + 0.12, bodyL * 0.35)
+  }
 
   const head = new THREE.Group()
-  head.position.set(0, small ? 1.95 : 2.05, bodyL * 0.52)
+  head.position.set(0, bodyY + (small ? 0.6 : 0.7), bodyL * 0.5)
   body.add(head)
-  const headW = small ? 0.75 : 0.95
+  const headW = small ? 0.75 : fox ? 0.86 : 0.95
   if (fox) {
     // 狐狸：上宽下尖的三角楔形脸，明显区别于狼/狗的方吻
     box(head, headW, 0.78, 0.78, coat, 0, 0.1, 0)
@@ -554,6 +564,8 @@ function makeEnhancedCanid(o = {}) {
       cheek.rotation.z = side * 0.28
       const liner = box(head, 0.1, 0.2, 0.06, darkMat, side * 0.24, 0.02, 0.5)
       liner.rotation.z = side * 0.45
+      // 狐狸标志性的白颊
+      box(head, 0.26, 0.24, 0.18, bellyMat, side * 0.24, -0.24, 0.58)
     }
     box(head, 0.16, 0.16, 0.08, plain('#e8f0d8'), side * (fox ? 0.22 : 0.25), fox ? 0.18 : 0.14, 0.43)
     box(head, 0.08, 0.1, 0.08, noseMat, side * (fox ? 0.22 : 0.25), fox ? 0.18 : 0.14, 0.48)
@@ -564,25 +576,33 @@ function makeEnhancedCanid(o = {}) {
   }
 
   const legs = []
+  const legTop = fox ? 1.3 : 0.95
+  const legH = fox ? 1.0 : 0.75
   ;[[-0.45, 0.8], [0.45, 0.8], [-0.45, -0.78], [0.45, -0.78]].forEach(([x, z], i) => {
     const leg = new THREE.Group()
-    leg.position.set(x, 0.95, z)
-    box(leg, small ? 0.26 : 0.32, 0.75, 0.34, coat, 0, -0.35, 0)
-    box(leg, small ? 0.3 : 0.36, 0.14, 0.42, bellyMat, 0, -0.75, 0.06)
+    leg.position.set(x, legTop, z)
+    box(leg, small ? 0.26 : 0.32, legH, 0.34, coat, 0, -legH / 2, 0)
+    if (fox) {
+      // 赤狐标志性的黑色下肢
+      box(leg, 0.34, 0.42, 0.36, darkMat, 0, -legH + 0.18, 0)
+    }
+    box(leg, small ? 0.3 : 0.36, 0.14, 0.42, fox ? darkMat : bellyMat, 0, -legH - 0.07, 0.06)
     body.add(leg)
     legs.push({ leg, phase: i === 0 || i === 3 ? 0 : Math.PI })
   })
 
   const tail = new THREE.Group()
-  tail.position.set(0, 1.6, -bodyL * 0.55)
+  tail.position.set(0, fox ? 1.85 : 1.6, -bodyL * 0.55)
+  if (fox) tail.rotation.x = -0.42
   body.add(tail)
   const tailSegs = []
   let parent = tail
-  for (let i = 0; i < 3; i += 1) {
+  const tailCount = fox ? 4 : 3
+  for (let i = 0; i < tailCount; i += 1) {
     const seg = new THREE.Group()
-    seg.position.set(0, i === 0 ? 0 : 0.08, i === 0 ? 0 : -0.4)
-    const t = bushy ? 0.56 - i * 0.06 : 0.26 - i * 0.03
-    box(seg, t, t, 0.5, i === 2 ? tipMat : coat, 0, 0, -0.25)
+    seg.position.set(0, i === 0 ? 0 : 0.1, i === 0 ? 0 : -0.55)
+    const t = bushy ? (fox ? 0.7 - i * 0.07 : 0.56 - i * 0.06) : 0.26 - i * 0.03
+    box(seg, t, t, 0.62, i === tailCount - 1 ? tipMat : coat, 0, 0, -0.3)
     parent.add(seg)
     tailSegs.push(seg)
     parent = seg

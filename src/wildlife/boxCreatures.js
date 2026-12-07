@@ -261,7 +261,7 @@ function makePanda(o = {}) {
 
   ;[1.1, -1.1].forEach((lx) => {
     const leg = createBox(1.1, 1.1, 2.0, black, lx, -1.1, 1.4)
-    leg.add(createBox(0.6, 0.6, 0.1, M.pink, 0, 0, 1.02))
+    leg.add(createBox(0.42, 0.34, 0.08, M.pink, 0, -0.1, 1.02))
     body.add(leg)
   })
 
@@ -314,50 +314,69 @@ function makeGiraffe(o = {}) {
   const yellow = o.body || M.giraffeYellow
   const brown = o.patch || M.giraffeBrown
   const root = new THREE.Group()
-  root.position.set(0, 4.2, 0)
+  root.position.set(0, 5.0, 0)
   root.rotation.y = -0.6
   let acting = false
   let actionTimer = 0
 
-  const body = createBox(2.4, 2.4, 4.2, yellow)
-  ;[[-1.21, 0.3, 0.8], [1.21, -0.2, -0.8], [-1.21, -0.4, -1.0], [1.21, 0.5, 1.0]].forEach((p) => {
-    body.add(createBox(0.1, 0.8, 0.8, brown, p[0], p[1], p[2]))
+  // 躯干：比旧版更瘦，肩部抬高做出长颈鹿的斜坡背线
+  const body = createBox(2.05, 2.0, 3.6, yellow)
+  const shoulder = createBox(2.1, 2.3, 1.5, yellow, 0, 0.2, 1.15)
+  body.add(shoulder)
+  // 网状斑：侧面三列两行，深浅交错，避免旧版只有四块大方斑
+  const patchZ = [-1.15, -0.25, 0.65]
+  ;[1, -1].forEach((s) => {
+    patchZ.forEach((pz, i) => {
+      body.add(createBox(0.08, 0.6, 0.6, brown, s * 1.05, 0.42 - (i % 2) * 0.62, pz))
+      body.add(createBox(0.08, 0.44, 0.44, brown, s * 1.05, -0.3 + (i % 2) * 0.2, pz + 0.45))
+    })
   })
+  body.add(
+    createBox(1.5, 0.08, 0.55, brown, 0, 1.02, -0.5),
+    createBox(1.5, 0.08, 0.55, brown, 0, 1.02, 0.6)
+  )
   root.add(body)
 
   const makeLeg = (lx, lz) => {
     const leg = new THREE.Group()
     leg.position.set(lx, -1.0, lz)
     leg.add(
-      createBox(0.65, 3.6, 0.65, yellow, 0, -1.5, 0),
-      createBox(0.7, 0.4, 0.7, brown, 0, -3.2, 0)
+      createBox(0.52, 4.6, 0.52, yellow, 0, -1.9, 0),
+      createBox(0.56, 0.5, 0.56, brown, 0, -0.35, 0),
+      createBox(0.58, 0.42, 0.58, brown, 0, -4.0, 0)
     )
     return leg
   }
-  const legs = [makeLeg(0.8, 1.5), makeLeg(-0.8, 1.5), makeLeg(0.8, -1.5), makeLeg(-0.8, -1.5)]
+  const legs = [makeLeg(0.72, 1.25), makeLeg(-0.72, 1.25), makeLeg(0.72, -1.3), makeLeg(-0.72, -1.3)]
   legs.forEach((l) => body.add(l))
 
   const neckPivot = new THREE.Group()
-  neckPivot.position.set(0, 0.8, 1.6)
-  neckPivot.rotation.x = 0.35
+  neckPivot.position.set(0, 1.0, 1.35)
+  neckPivot.rotation.x = 0.18
   body.add(neckPivot)
 
-  const neck = createBox(1.1, 6.2, 1.2, yellow, 0, 2.8, 0)
-  neck.add(createBox(0.2, 5.8, 0.4, brown, 0, 0, -0.65))
-  neck.add(createBox(1.15, 0.7, 0.6, brown, 0, 1.0, 0))
-  neck.add(createBox(1.15, 0.7, 0.6, brown, 0, -1.0, 0.1))
+  // 脖子：更长更细，沿长度分四段斑，背侧加鬃毛
+  const neck = createBox(0.82, 7.2, 0.92, yellow, 0, 3.3, 0)
+  for (let i = 0; i < 4; i += 1) {
+    neck.add(createBox(0.86, 0.72, 0.72, brown, 0, 0.6 + i * 1.55, 0.02))
+  }
+  neck.add(createBox(0.3, 6.4, 0.16, brown, 0, 0.2, -0.5))
   neckPivot.add(neck)
 
   const head = new THREE.Group()
-  head.position.set(0, 6.0, 0.2)
+  head.position.set(0, 7.0, 0.18)
   neckPivot.add(head)
   head.add(
-    createBox(1.3, 1.2, 2.0, yellow, 0, 0, 0.5),
-    createBox(1.0, 0.8, 1.0, brown, 0, -0.1, 1.6),
-    createBox(0.2, 0.7, 0.2, brown, 0.35, 0.8, 0),
-    createBox(0.2, 0.7, 0.2, brown, -0.35, 0.8, 0),
-    createBox(0.2, 0.2, 0.2, M.black, 0.68, 0.2, 0.6),
-    createBox(0.2, 0.2, 0.2, M.black, -0.68, 0.2, 0.6)
+    createBox(1.0, 0.95, 1.55, yellow, 0, 0, 0.42),
+    createBox(0.78, 0.66, 0.9, brown, 0, -0.08, 1.35),
+    createBox(0.16, 0.62, 0.16, brown, 0.28, 0.72, 0.05),
+    createBox(0.16, 0.62, 0.16, brown, -0.28, 0.72, 0.05),
+    createBox(0.16, 0.16, 0.16, M.black, 0.28, 0.9, 0.05),
+    createBox(0.16, 0.16, 0.16, M.black, -0.28, 0.9, 0.05),
+    createBox(0.22, 0.3, 0.3, brown, 0.52, 0.34, -0.1),
+    createBox(0.22, 0.3, 0.3, brown, -0.52, 0.34, -0.1),
+    createBox(0.2, 0.2, 0.2, M.black, 0.52, 0.16, 0.52),
+    createBox(0.2, 0.2, 0.2, M.black, -0.52, 0.16, 0.52)
   )
 
   return {
@@ -498,6 +517,11 @@ function makeElephant(o = {}) {
   const drops = []
 
   const body = createBox(4.0, 3.6, 5.6, grey)
+  // 腹部收窄 + 臀部收窄，让侧影不是一块方砖
+  body.add(
+    createBox(3.65, 1.0, 4.5, grey, 0, -1.55, 0.1),
+    createBox(3.45, 2.7, 1.5, grey, 0, -0.25, -2.55)
+  )
   // 亚洲象拱背、非洲象微凹背
   if (asian) {
     body.add(createBox(3.4, 0.7, 3.6, grey, 0, 1.9, 0.1))
@@ -539,27 +563,38 @@ function makeElephant(o = {}) {
     head.add(tusk)
   })
 
-  // 非洲象巨型蒲扇耳 vs 亚洲象小圆耳
-  const earW = asian ? 0.82 : 2.35
-  const earH = asian ? 1.08 : 2.95
-  const earX = asian ? 0.36 : 1.08
+  // 非洲象巨型蒲扇耳 vs 亚洲象小圆耳（亚洲象耳朵仍应明显大于头宽的一半）
+  const earW = asian ? 1.28 : 2.35
+  const earH = asian ? 1.85 : 2.95
+  const earX = asian ? 0.56 : 1.08
   const earL = new THREE.Group()
   earL.position.set(1.45, 0.2, 0.18)
-  earL.add(createBox(earW, earH, 0.28, grey, earX, 0, 0))
   const earR = new THREE.Group()
   earR.position.set(-1.45, 0.2, 0.18)
-  earR.add(createBox(earW, earH, 0.28, grey, -earX, 0, 0))
+  ;[earL, earR].forEach((ear, i) => {
+    const side = i === 0 ? 1 : -1
+    ear.add(createBox(earW, earH, 0.28, grey, side * earX, 0, 0))
+    // 亚洲象的小扇形耳：外缘再补两级窄片，避免一个大方片
+    if (asian) {
+      ear.add(
+        createBox(earW * 0.72, earH * 0.56, 0.3, grey, side * (earX + earW * 0.3), earH * 0.28, 0.02),
+        createBox(earW * 0.5, earH * 0.42, 0.3, grey, side * (earX + earW * 0.48), -earH * 0.3, 0.02)
+      )
+    }
+    // 耳内暗色，增加层次
+    ear.add(createBox(earW * 0.42, earH * 0.5, 0.12, dark, side * (earX + earW * 0.08), -earH * 0.05, 0.15))
+  })
   head.add(earL, earR)
 
   const trunk = new THREE.Group()
-  trunk.position.set(0, -0.2, 1.7)
+  trunk.position.set(0, -0.2, asian ? 1.95 : 1.7)
   head.add(trunk)
   const trunkSegs = []
   let parent = trunk
   for (let i = 0; i < 6; i += 1) {
     const seg = new THREE.Group()
     seg.position.set(0, i === 0 ? 0 : -0.6, 0)
-    const s = 0.85 - i * 0.07
+    const s = 1.0 - i * 0.075
     seg.add(createBox(s, 0.7, s, grey, 0, -0.3, 0))
     parent.add(seg)
     trunkSegs.push(seg)
@@ -999,14 +1034,40 @@ function makeBird(o = {}) {
   root.add(g)
 
   const upright = !!o.upright
-  const torso = createBox(upright ? 1.5 : 1.3, upright ? 2.2 : 1.5, upright ? 1.3 : 1.5, bodyMat, 0, upright ? 1.5 : 1.25, 0)
-  torso.add(createBox(upright ? 1.15 : 1.0, upright ? 1.7 : 1.1, upright ? 0.7 : 1.2, bellyMat, 0, upright ? -0.1 : -0.15, upright ? 0.42 : 0.45))
+  // 走禽（鸵鸟/鸸鹋/美洲鸵/鹤）：细长脖子 + 长腿，这是它们的辨识核心
+  const longNeck = !!o.longNeck
+  const neckH = longNeck ? 2.35 : 0
+  const torsoW = upright ? 1.5 : longNeck ? 1.42 : 1.3
+  const torsoH = upright ? 2.2 : longNeck ? 1.1 : 1.5
+  const torsoD = upright ? 1.3 : longNeck ? 1.9 : 1.5
+  const torsoY = upright ? 1.5 : 1.25
+  const torso = createBox(torsoW, torsoH, torsoD, bodyMat, 0, torsoY, 0)
+  torso.add(
+    createBox(
+      upright ? 1.15 : longNeck ? 1.1 : 1.0,
+      upright ? 1.7 : longNeck ? 0.9 : 1.1,
+      upright ? 0.7 : 1.2,
+      bellyMat,
+      0,
+      upright ? -0.1 : -0.15,
+      upright ? 0.42 : 0.45
+    )
+  )
   g.add(torso)
 
   const head = new THREE.Group()
-  head.position.set(0, upright ? 2.85 : 2.1, 0.25)
+  head.position.set(0, (upright ? 2.85 : 2.1) + neckH, 0.25)
   g.add(head)
-  head.add(createBox(0.95, 0.9, 0.95, bodyMat, 0, 0, 0))
+  if (longNeck) {
+    // 脖子是裸露皮肤，不用羽毛色；从躯干顶一直连到头部
+    const neckMat = mat(o.neckColor || o.legColor || o.color || '#e6b54a')
+    g.add(createBox(0.3, neckH + 0.55, 0.32, neckMat, 0, (upright ? 2.85 : 2.1) + neckH / 2 - 0.22, 0.16))
+  }
+  head.add(createBox(longNeck ? 0.78 : 0.95, longNeck ? 0.74 : 0.9, longNeck ? 0.82 : 0.95, bodyMat, 0, 0, 0))
+  // 丹顶鹤的红色头顶：一块就够，是它最直接的辨识点
+  if (o.crown) {
+    head.add(createBox(0.4, 0.16, 0.4, mat(o.crown), 0, longNeck ? 0.42 : 0.5, 0.02))
+  }
   if (o.bigEyes) {
     ;[0.3, -0.3].forEach((x) => {
       head.add(createBox(0.4, 0.4, 0.14, M.eyeWhite, x, 0.1, 0.48))
@@ -1015,13 +1076,16 @@ function makeBird(o = {}) {
       head.add(createBox(0.2, 0.45, 0.2, bodyMat, x * 1.5, 0.62, -0.1))
     })
   } else {
+    // 长颈鸟的头更小，五官要贴到新的表面上，否则会悬空
+    const fz = longNeck ? 0.42 : 0.5
     ;[0.3, -0.3].forEach((x) => {
-      head.add(createBox(0.2, 0.2, 0.1, M.eyeWhite, x, 0.15, 0.5))
-      head.add(createBox(0.1, 0.14, 0.11, M.black, x, 0.15, 0.56))
+      head.add(createBox(0.2, 0.2, 0.1, M.eyeWhite, x, 0.15, fz))
+      head.add(createBox(0.1, 0.14, 0.11, M.black, x, 0.15, fz + 0.06))
     })
   }
   const beakLen = o.bigBeak ? 1.6 : 0.5
-  head.add(createBox(o.bigBeak ? 0.55 : 0.42, o.bigBeak ? 0.5 : 0.3, beakLen, beakMat, 0, -0.1, 0.48 + beakLen / 2))
+  const beakZ = (longNeck ? 0.4 : 0.48) + beakLen / 2
+  head.add(createBox(o.bigBeak ? 0.55 : 0.42, o.bigBeak ? 0.5 : 0.3, beakLen, beakMat, 0, -0.1, beakZ))
   if (o.bigBeak) head.add(createBox(0.5, 0.12, 1.5, M.black, 0, -0.32, 0.48 + beakLen / 2))
 
   const wings = []
@@ -1038,9 +1102,10 @@ function makeBird(o = {}) {
     wings.push(w)
   })
 
-  const legLen = o.longLegs ? 1.9 : 0.6
+  const legLen = o.longLegs ? (longNeck ? 2.6 : 1.9) : 0.6
+  const legW = longNeck ? 0.14 : 0.16
   ;[0.32, -0.32].forEach((x) => {
-    g.add(createBox(0.16, legLen, 0.16, legMat, x, 0.45 - legLen / 2 + (upright ? 0.35 : 0.7), 0))
+    g.add(createBox(legW, legLen, legW, legMat, x, 0.45 - legLen / 2 + (upright ? 0.35 : 0.7), 0))
     g.add(createBox(0.42, 0.12, 0.55, legMat, x, 0.1, 0.18))
   })
   if (!upright) g.add(createBox(0.8, 0.2, 0.9, bodyMat, 0, 1.05, -0.9))
@@ -3653,14 +3718,14 @@ const BIRD_OPTS = {
   'golden-eagle': { wideWings: true, color: '#8a6230', belly: '#c8a06a', beak: '#e8b64a' },
 
   // 动物世界新物种
-  'red-crowned-crane': { longLegs: true, color: '#f7f7f7', belly: '#ffffff', beak: '#d04030', legColor: '#4a4a4a' },
-  ostrich: { longLegs: true, color: '#1a1a1a', belly: '#f0e8d8', beak: '#c8a060', legColor: '#8a7050' },
+  'red-crowned-crane': { longLegs: true, longNeck: true, color: '#f7f7f7', belly: '#ffffff', beak: '#8a9a5a', legColor: '#4a4a4a', neckColor: '#2a2a2a', crown: '#d02818' },
+  ostrich: { longLegs: true, longNeck: true, color: '#1a1a1a', belly: '#f0e8d8', beak: '#c8a060', legColor: '#c8a898', neckColor: '#c8a898' },
   'eurasian-eagle-owl': { bigEyes: true, color: '#6a5344', belly: '#d9c6a8', beak: '#d8a13a' },
   'bald-eagle': { wideWings: true, color: '#1a1a1a', belly: '#ffffff', beak: '#e8b64a' },
   'toco-toucan': { bigBeak: true, color: '#e8a020', belly: '#f5e9c8', beak: '#d05020' },
-  'greater-rhea': { longLegs: true, color: '#b8b0a0', belly: '#ded8c8', beak: '#8a8258' },
+  'greater-rhea': { longLegs: true, longNeck: true, color: '#b8b0a0', belly: '#ded8c8', beak: '#8a8258', neckColor: '#c8c2b2', legColor: '#a89a80' },
   'andean-condor': { wideWings: true, color: '#2a2a2a', belly: '#5a5a5a', beak: '#d8c8a0' },
-  emu: { longLegs: true, color: '#6a5238', belly: '#9a8060', beak: '#4a3a28' },
+  emu: { longLegs: true, longNeck: true, color: '#6a5238', belly: '#9a8060', beak: '#4a3a28', neckColor: '#5a6a78', legColor: '#8a8070' },
   kookaburra: { bigBeak: true, color: '#9a8a60', belly: '#e8dcc0', beak: '#6a5a3a' },
   'emperor-penguin': { upright: true, color: '#1d1d1d', belly: '#f2f6fa', beak: '#f2a01e', legColor: '#e8942a' },
   'adelie-penguin': { upright: true, color: '#1a1a1a', belly: '#ffffff', beak: '#e8a040', legColor: '#d08040' },
