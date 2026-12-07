@@ -8,6 +8,7 @@
 import * as THREE from 'three'
 import { boxCritter, clearBoxCaches } from './boxCreatures.js'
 import { v2InsectCritter } from './insectV2Models.js'
+import { v2AnimalCritter, hasEnhancedAnimal } from './animalEnhancements.js'
 
 /** 园区昆虫改用 insect_sonnet_v2.html 的造型：翅脉、条纹、复眼、尾针等细节更清楚。 */
 const V2_INSECT_SHAPES = new Set([
@@ -20,6 +21,7 @@ const V2_INSECT_SHAPES = new Set([
  */
 export function critter(shape, color, id = '', height = 2.0) {
   if (V2_INSECT_SHAPES.has(shape)) return v2InsectCritter(shape, color, id, height)
+  if (hasEnhancedAnimal(id)) return v2AnimalCritter(shape, color, id, height)
   return boxCritter(shape, color, id, { height })
 }
 
@@ -27,7 +29,9 @@ export function critter(shape, color, id = '', height = 2.0) {
 export function portraitAnimal(animal) {
   const model = V2_INSECT_SHAPES.has(animal.shape)
     ? v2InsectCritter(animal.shape, animal.color, animal.id, 2.3)
-    : boxCritter(animal.shape, animal.color, animal.id, { height: 2.3 })
+    : hasEnhancedAnimal(animal.id)
+      ? v2AnimalCritter(animal.shape, animal.color, animal.id, 2.3)
+      : boxCritter(animal.shape, animal.color, animal.id, { height: 2.3 })
   model.rotation.y = -0.65
   return model
 }
