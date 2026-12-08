@@ -1036,17 +1036,20 @@ function makeBird(o = {}) {
   const upright = !!o.upright
   // 走禽（鸵鸟/鸸鹋/美洲鸵/鹤）：细长脖子 + 长腿，这是它们的辨识核心
   const longNeck = !!o.longNeck
-  const neckH = longNeck ? 2.35 : 0
-  const torsoW = upright ? 1.5 : longNeck ? 1.42 : 1.3
-  const torsoH = upright ? 2.2 : longNeck ? 1.1 : 1.5
-  const torsoD = upright ? 1.3 : longNeck ? 1.9 : 1.5
-  const torsoY = upright ? 1.5 : 1.25
+  // 走禽比例：躯干要够大（占全身约 1/4），否则会变成「小方块 + 细杆脖子」。
+  // 腿 2.3 / 躯干 1.5 / 脖 1.85 / 头 0.78 —— 接近真实鸵鸟、鹤的体块分布。
+  const neckH = longNeck ? 1.85 : 0
+  const torsoW = upright ? 1.5 : longNeck ? 1.7 : 1.3
+  const torsoH = upright ? 2.2 : longNeck ? 1.5 : 1.5
+  const torsoD = upright ? 1.3 : longNeck ? 2.1 : 1.5
+  const torsoY = upright ? 1.5 : longNeck ? 1.3 : 1.25
+  const torsoTop = torsoY + torsoH / 2
   const torso = createBox(torsoW, torsoH, torsoD, bodyMat, 0, torsoY, 0)
   torso.add(
     createBox(
-      upright ? 1.15 : longNeck ? 1.1 : 1.0,
-      upright ? 1.7 : longNeck ? 0.9 : 1.1,
-      upright ? 0.7 : 1.2,
+      upright ? 1.15 : longNeck ? 1.35 : 1.0,
+      upright ? 1.7 : longNeck ? 1.15 : 1.1,
+      upright ? 0.7 : longNeck ? 1.5 : 1.2,
       bellyMat,
       0,
       upright ? -0.1 : -0.15,
@@ -1056,12 +1059,16 @@ function makeBird(o = {}) {
   g.add(torso)
 
   const head = new THREE.Group()
-  head.position.set(0, (upright ? 2.85 : 2.1) + neckH, 0.25)
+  // 非 longNeck 保持原来的 2.1 基准；longNeck 从躯干顶面起算，避免脖子与躯干脱节。
+  const headBase = longNeck ? torsoTop : 2.1
+  head.position.set(0, (upright ? 2.85 : headBase) + neckH, 0.25)
   g.add(head)
   if (longNeck) {
-    // 脖子是裸露皮肤，不用羽毛色；从躯干顶一直连到头部
+    // 脖子是裸露皮肤，不用羽毛色；略加粗，避免远看像根细杆
     const neckMat = mat(o.neckColor || o.legColor || o.color || '#e6b54a')
-    g.add(createBox(0.3, neckH + 0.55, 0.32, neckMat, 0, (upright ? 2.85 : 2.1) + neckH / 2 - 0.22, 0.16))
+    const neckBottom = torsoTop - 0.2
+    const neckTop = headBase + neckH + 0.15
+    g.add(createBox(0.36, neckTop - neckBottom, 0.38, neckMat, 0, (neckTop + neckBottom) / 2, 0.16))
   }
   head.add(createBox(longNeck ? 0.78 : 0.95, longNeck ? 0.74 : 0.9, longNeck ? 0.82 : 0.95, bodyMat, 0, 0, 0))
   // 丹顶鹤的红色头顶：一块就够，是它最直接的辨识点
@@ -1091,24 +1098,24 @@ function makeBird(o = {}) {
   const wings = []
   ;[1, -1].forEach((s) => {
     const w = new THREE.Group()
-    w.position.set(s * (upright ? 0.8 : 0.72), upright ? 1.6 : 1.35, 0)
+    w.position.set(s * (upright ? 0.8 : longNeck ? 0.86 : 0.72), upright ? 1.6 : longNeck ? 1.4 : 1.35, 0)
     if (o.wideWings) {
       w.add(createBox(1.8, 0.2, 1.1, bodyMat, s * 0.9, 0, 0))
       w.add(createBox(1.0, 0.18, 0.8, dark, s * 1.7, -0.05, -0.1))
     } else {
-      w.add(createBox(0.28, upright ? 1.3 : 0.9, upright ? 0.6 : 1.3, bodyMat, s * 0.12, -0.1, 0))
+      w.add(createBox(0.28, upright ? 1.3 : longNeck ? 1.05 : 0.9, upright ? 0.6 : 1.3, bodyMat, s * 0.12, -0.1, 0))
     }
     g.add(w)
     wings.push(w)
   })
 
-  const legLen = o.longLegs ? (longNeck ? 2.6 : 1.9) : 0.6
-  const legW = longNeck ? 0.14 : 0.16
+  const legLen = o.longLegs ? (longNeck ? 2.3 : 1.9) : 0.6
+  const legW = longNeck ? 0.2 : 0.16
   ;[0.32, -0.32].forEach((x) => {
     g.add(createBox(legW, legLen, legW, legMat, x, 0.45 - legLen / 2 + (upright ? 0.35 : 0.7), 0))
-    g.add(createBox(0.42, 0.12, 0.55, legMat, x, 0.1, 0.18))
+    g.add(createBox(longNeck ? 0.5 : 0.42, 0.12, longNeck ? 0.68 : 0.55, legMat, x, 0.1, 0.18))
   })
-  if (!upright) g.add(createBox(0.8, 0.2, 0.9, bodyMat, 0, 1.05, -0.9))
+  if (!upright) g.add(createBox(0.8, 0.2, 0.9, bodyMat, 0, longNeck ? 1.2 : 1.05, longNeck ? -1.05 : -0.9))
   // 始祖鸟：长尾而非短尾羽，和现代鸟区分开
   if (o.longTail) {
     for (let i = 0; i < 4; i += 1) {
@@ -1926,6 +1933,377 @@ function makeRound(o = {}) {
     update(t) {
       g.rotation.y = Math.sin(t * 0.7) * 0.12
       g.position.y = Math.sin(t * 1.6) * 0.12
+    },
+    trigger() {}
+  }
+}
+
+/**
+ * 大砗磲：扇形贝壳 + 波浪状壳缘 + 彩色外套膜。
+ * 之前走 round 默认分支，做成了「有眼睛耳朵的方块小兽」，完全不像双壳类。
+ * 识别核心：壳面放射肋、荷叶边一样的波浪壳口、壳内黄绿色外套膜。
+ */
+function makeClam(o = {}) {
+  const shell = mat(o.color || '#6b6250')
+  const shellDark = mat(o.dark || '#3f3a2e')
+  const mantle = mat(o.mantle || '#9fb83e')
+  const mantleLight = mat(o.mantleLight || '#d8cf5a')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  // 下壳：碗状，前宽后窄，用三段体块堆出厚度
+  g.add(createBox(3.4, 0.5, 2.6, shellDark, 0, 0.25, 0))
+  g.add(createBox(2.9, 0.55, 2.2, shellDark, 0, 0.62, -0.15))
+  // 上壳：一整片扇面从壳顶向后上方张开，前缘宽、壳顶窄
+  const upper = new THREE.Group()
+  upper.position.set(0, 0.55, -0.75)
+  upper.rotation.x = -0.42
+  g.add(upper)
+  upper.add(createBox(3.5, 0.38, 2.6, shell, 0, 0, -0.9))
+  upper.add(createBox(3.9, 0.3, 0.8, shell, 0, 0.05, 0.35))   // 前缘加宽
+  upper.add(createBox(2.6, 0.32, 0.9, shellDark, 0, -0.05, -2.3)) // 壳顶收窄
+
+  // 放射肋：贴在壳面上，从壳顶向前发散
+  for (let i = -3; i <= 3; i += 1) {
+    const x = i * 0.5
+    const rib = createBox(0.2, 0.1, 2.8, shellDark, x, 0.22, -0.8)
+    rib.rotation.y = i * 0.11
+    upper.add(rib)
+  }
+
+  // 外套膜：壳口一圈黄绿色波浪褶，像荷叶边
+  for (let i = 0; i < 9; i += 1) {
+    const a = (i / 8) * Math.PI - Math.PI / 2
+    const x = Math.sin(a) * 1.55
+    const fold = createBox(0.44, 0.22, 0.7, i % 2 ? mantle : mantleLight, x, 0.78, 1.05)
+    fold.rotation.y = -a * 0.6
+    fold.rotation.z = Math.sin(i * 1.7) * 0.2
+    g.add(fold)
+  }
+  // 壳口内部一整片彩色膜
+  const inner = createBox(2.8, 0.14, 1.5, mantle, 0, 0.7, 0.3)
+  g.add(inner)
+
+  return {
+    root,
+    update(t) {
+      // 砗磲固定不动，只让外套膜轻微起伏
+      g.position.y = Math.sin(t * 0.8) * 0.03
+      upper.rotation.x = -0.42 + Math.sin(t * 0.5) * 0.04
+    },
+    trigger() {}
+  }
+}
+
+/**
+ * 海马：马头 + 卷鼻 + S 形分节身体 + 卷尾。
+ * 之前是「方块小兽」，没有一点马的特征。
+ */
+function makeSeahorse(o = {}) {
+  const body = mat(o.color || '#c98a3a')
+  const light = mat(o.light || '#e6b25c')
+  const dark = mat(o.dark || '#6b4720')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  // S 形身体：上段直、中段前凸、下段回收
+  const torso = createBox(0.82, 1.5, 0.75, body, 0, 2.0, 0)
+  torso.rotation.z = -0.18
+  g.add(torso)
+  g.add(createBox(0.9, 0.9, 0.8, body, 0, 1.15, 0.3))
+  const lower = createBox(0.7, 1.0, 0.7, body, 0, 0.55, 0)
+  lower.rotation.z = 0.25
+  g.add(lower)
+
+  // 体环：海马标志性的分节
+  for (let i = 0; i < 6; i += 1) {
+    const ring = createBox(0.86, 0.1, 0.8, dark, 0, 2.6 - i * 0.38, i < 3 ? 0 : 0.2)
+    ring.rotation.z = -0.18
+    g.add(ring)
+  }
+
+  // 头：马头形状，吻部前伸
+  const head = new THREE.Group()
+  head.position.set(0.05, 2.95, 0)
+  g.add(head)
+  head.add(createBox(0.72, 0.7, 0.7, body, 0, 0, 0))
+  head.add(createBox(0.46, 0.36, 0.8, light, 0, -0.12, 0.6))
+  // 卷曲的管状吻
+  head.add(createBox(0.26, 0.26, 0.7, light, 0, -0.28, 1.05))
+  head.add(createBox(0.22, 0.22, 0.4, light, 0, -0.46, 1.3))
+  // 眼
+  ;[0.38, -0.38].forEach((x) => {
+    head.add(createBox(0.12, 0.14, 0.1, M.eyeWhite, x, 0.12, 0.32))
+    head.add(createBox(0.07, 0.08, 0.08, M.black, x, 0.12, 0.39))
+  })
+  // 头冠
+  head.add(createBox(0.1, 0.34, 0.12, dark, 0, 0.5, -0.1))
+  // 背鳍
+  g.add(createBox(0.08, 0.6, 0.7, light, -0.5, 1.7, -0.15))
+
+  // 卷尾：螺旋收拢
+  const tail = new THREE.Group()
+  tail.position.set(0, 0.2, 0)
+  g.add(tail)
+  for (let i = 0; i < 5; i += 1) {
+    const a = i * 0.7
+    const seg = createBox(0.4 - i * 0.045, 0.34 - i * 0.04, 0.4 - i * 0.045, body,
+      Math.sin(a) * 0.42, -0.15 - i * 0.22, Math.cos(a) * 0.1)
+    seg.rotation.z = -a * 0.3
+    tail.add(seg)
+  }
+
+  return {
+    root,
+    update(t) {
+      g.rotation.y = Math.sin(t * 0.6) * 0.16
+      head.rotation.y = Math.sin(t * 0.9) * 0.1
+      tail.rotation.z = Math.sin(t * 0.8) * 0.08
+    },
+    trigger() {}
+  }
+}
+
+/**
+ * 龙虾 / 磷虾：分节长身 + 双螯/长须 + 扇尾。
+ * crustacean=true 走龙虾（大螯 + 触须），否则走磷虾（细长半透明 + 红眼）。
+ */
+function makeCrustacean(o = {}) {
+  const big = !!o.big
+  const body = mat(o.color || (big ? '#b84a2a' : '#4a9fc4'))
+  const light = mat(o.light || (big ? '#e07a3a' : '#8fd4e8'))
+  const dark = mat(o.dark || (big ? '#7a2c18' : '#26607a'))
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+  root.position.y = big ? 0.9 : 0.75
+
+  const W = big ? 1.5 : 1.1
+  const H = big ? 1.1 : 0.9
+
+  // 头胸部（z 轴为长轴，直接水平摆放，不再旋转 root —— 旋转会打乱归一化包围盒）
+  g.add(createBox(W * 1.1, H, 1.5, body, 0, 0, 0.9))
+  g.add(createBox(W, H * 0.8, 0.7, light, 0, 0, 1.8))
+  // 分节腹部
+  for (let i = 0; i < 5; i += 1) {
+    const s = 1 - i * 0.11
+    g.add(createBox(W * 0.85 * s, H * 0.85 * s, 0.62, i % 2 ? body : light, 0, 0, 0.2 - i * 0.62))
+  }
+  // 扇尾
+  ;[-0.4, 0, 0.4].forEach((x) => {
+    g.add(createBox(0.35, 0.1, 0.9, light, x, 0, -3.1))
+  })
+
+  // 眼
+  ;[W * 0.38, -W * 0.38].forEach((x) => {
+    g.add(createBox(big ? 0.2 : 0.28, big ? 0.2 : 0.28, big ? 0.2 : 0.28,
+      big ? M.black : mat('#d02818'), x, H * 0.38, 1.85))
+  })
+  // 触须
+  ;[0.35, -0.35].forEach((x) => {
+    const ant = createBox(0.06, 0.06, big ? 2.2 : 1.8, dark, x, H * 0.3, 2.6)
+    ant.rotation.y = x > 0 ? 0.32 : -0.32
+    g.add(ant)
+  })
+  // 步足
+  for (let i = 0; i < 4; i += 1) {
+    ;[1, -1].forEach((s) => {
+      const leg = createBox(0.1, 0.1, 0.85, dark, s * W * 0.6, -H * 0.35, 1.1 - i * 0.55)
+      leg.rotation.z = s * 0.5
+      g.add(leg)
+    })
+  }
+  if (big) {
+    // 龙虾双螯：柄 + 大钳 + 活动指
+    const claws = []
+    ;[1, -1].forEach((s) => {
+      const claw = new THREE.Group()
+      claw.position.set(s * 0.85, 0, 2.05)
+      claw.add(createBox(0.35, 0.32, 0.7, body, s * 0.25, 0, 0.25))
+      claw.add(createBox(0.55, 0.45, 0.7, body, s * 0.55, 0, 0.7))
+      claw.add(createBox(0.18, 0.34, 0.5, light, s * 0.75, 0.24, 0.95))
+      claw.add(createBox(0.18, 0.34, 0.5, light, s * 0.75, -0.24, 0.95))
+      g.add(claw)
+      claws.push(claw)
+    })
+    return {
+      root,
+      update(t) {
+        claws.forEach((c, i) => { c.rotation.y = Math.sin(t * 1.4 + i * 2) * 0.18 })
+      },
+      trigger() {}
+    }
+  }
+
+  return {
+    root,
+    update(t) {
+      g.rotation.x = Math.sin(t * 2.1) * 0.08
+      g.position.y = Math.sin(t * 1.3) * 0.08
+    },
+    trigger() {}
+  }
+}
+
+/**
+ * 蟹：宽扁甲壳 + 两只大螯 + 八条步足 + 柄眼。
+ * 椰子蟹之前走 round 默认分支，做成了「有耳朵的方块小兽」。
+ */
+function makeCrab(o = {}) {
+  const shell = mat(o.color || '#6b4a7a')
+  const light = mat(o.light || '#9a7ba8')
+  const dark = mat(o.dark || '#3a2848')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+  root.position.y = 0.85
+
+  // 宽扁甲壳：中间鼓、两侧收
+  g.add(createBox(2.6, 0.95, 2.0, shell, 0, 0, 0))
+  g.add(createBox(2.0, 0.55, 1.6, light, 0, 0.42, -0.1))
+  g.add(createBox(2.85, 0.22, 1.9, dark, 0, -0.5, 0))
+
+  // 柄眼：两根短柄顶着眼睛
+  ;[0.55, -0.55].forEach((x) => {
+    g.add(createBox(0.12, 0.45, 0.12, shell, x, 0.6, 0.85))
+    g.add(createBox(0.24, 0.22, 0.2, M.eyeWhite, x, 0.85, 0.9))
+    g.add(createBox(0.12, 0.12, 0.1, M.black, x, 0.85, 1.02))
+  })
+
+  // 八条步足：每侧四条，向外下方张开
+  const legs = []
+  for (let i = 0; i < 4; i += 1) {
+    ;[1, -1].forEach((s) => {
+      const leg = new THREE.Group()
+      leg.position.set(s * 1.25, -0.15, 0.7 - i * 0.48)
+      const upper = createBox(0.9, 0.16, 0.18, shell, s * 0.42, -0.12, 0)
+      upper.rotation.z = s * -0.3
+      leg.add(upper)
+      const lower = createBox(0.16, 0.7, 0.16, dark, s * 0.78, -0.55, 0)
+      lower.rotation.z = s * 0.15
+      leg.add(lower)
+      g.add(leg)
+      legs.push(leg)
+    })
+  }
+
+  // 两只大螯：椰子蟹的螯不对称，一大一小
+  const claws = []
+  ;[1, -1].forEach((s) => {
+    const claw = new THREE.Group()
+    claw.position.set(s * 1.4, 0.05, 1.05)
+    const bigSide = s > 0
+    const cw = bigSide ? 0.8 : 0.58
+    claw.add(createBox(0.5, 0.3, 0.6, shell, s * 0.28, 0, 0.2))
+    claw.add(createBox(cw, 0.55, 0.75, shell, s * 0.62, 0, 0.7))
+    claw.add(createBox(cw * 0.35, 0.42, 0.55, light, s * 0.86, 0.28, 0.95))
+    claw.add(createBox(cw * 0.35, 0.42, 0.55, light, s * 0.86, -0.28, 0.95))
+    g.add(claw)
+    claws.push(claw)
+  })
+
+  return {
+    root,
+    update(t) {
+      claws.forEach((c, i) => { c.rotation.y = Math.sin(t * 1.2 + i * 2.2) * 0.14 })
+      legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 2 + i * 0.7) * 0.08 })
+    },
+    trigger() {}
+  }
+}
+
+/**
+ * 树懒：灰褐毛团 + 圆脸深色眼罩 + 长臂大弯爪，攀树姿态。
+ * 之前走 round 默认分支，是个「方盒子 + 耳朵 + 短腿」，完全没有树懒特征。
+ */
+function makeSloth(o = {}) {
+  const fur = mat(o.color || '#8b8068')
+  const furLight = mat(o.light || '#b3a98c')
+  const mask = mat(o.dark || '#4a3f32')
+  const bark = mat('#6b5038')
+  const barkDark = mat('#4a3826')
+  const leaf = mat('#4e7a3a')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+  root.position.y = 0.6
+
+  // 树干道具：树懒的攀挂姿态靠它才能一眼看懂，放在身后偏左。
+  // 挂在 root 而非 g 下——树干是环境，不该跟着动物的呼吸摇晃。
+  const trunk = new THREE.Group()
+  trunk.position.set(-0.75, 0, -0.95)
+  root.add(trunk)
+  trunk.add(createBox(0.9, 3.4, 0.9, bark, 0, 1.7, 0))
+  // 树皮纵纹
+  ;[-0.28, 0.06, 0.32].forEach((x) => {
+    trunk.add(createBox(0.07, 3.1, 0.1, barkDark, x, 1.7, 0.47))
+  })
+  // 顶部几片叶子
+  ;[[0.4, 3.3, 0.2], [-0.45, 3.5, -0.1], [0.1, 3.7, 0.4]].forEach(([x, y, z], i) => {
+    const lf = createBox(0.75, 0.1, 0.4, leaf, x, y, z)
+    lf.rotation.z = (i - 1) * 0.4
+    trunk.add(lf)
+  })
+
+  // 躯干：圆胖毛团，前倾（树懒总是挂在树上身体前倾）
+  const torso = createBox(1.9, 2.0, 1.7, fur, 0, 1.4, 0)
+  torso.rotation.x = -0.18
+  g.add(torso)
+  g.add(createBox(1.5, 1.3, 0.6, furLight, 0, 1.25, 0.75)) // 浅色胸毛
+
+  // 头：圆脸 + 标志性深色眼罩 + 小暗鼻
+  const head = new THREE.Group()
+  head.position.set(0, 2.75, 0.25)
+  g.add(head)
+  head.add(createBox(1.25, 1.15, 1.0, furLight, 0, 0, 0))
+  head.add(createBox(1.0, 0.9, 0.16, fur, 0, 0.02, 0.55))  // 面部浅色盘
+  ;[0.32, -0.32].forEach((x) => {
+    // 眼罩：树懒最直接的辨识点，斜向的深色块
+    const patch = createBox(0.38, 0.26, 0.1, mask, x, 0.16, 0.66)
+    patch.rotation.z = x > 0 ? 0.35 : -0.35
+    head.add(patch)
+    head.add(createBox(0.11, 0.12, 0.08, M.black, x, 0.15, 0.72)) // 眼
+  })
+  head.add(createBox(0.2, 0.15, 0.18, mask, 0, -0.12, 0.7))      // 小鼻子
+  head.add(createBox(0.5, 0.06, 0.08, fur, 0, -0.34, 0.62))       // 嘴线
+  // 小圆耳
+  ;[0.62, -0.62].forEach((x) => {
+    head.add(createBox(0.22, 0.26, 0.2, fur, x, 0.3, -0.05))
+  })
+
+  // 长臂 + 三只大弯爪：向斜上方伸，搭在身后的树干上
+  const arms = []
+  ;[1, -1].forEach((s) => {
+    const arm = new THREE.Group()
+    arm.position.set(s * 0.95, 2.0, 0.05)
+    arm.rotation.z = s * 0.4           // 向外上方抬起
+    arm.rotation.x = -0.75             // 向后环抱树干
+    arm.add(createBox(0.44, 1.5, 0.46, fur, s * 0.22, -0.65, -0.35))
+    arm.add(createBox(0.5, 0.42, 0.5, furLight, s * 0.35, -1.32, -0.8))
+    for (let i = -1; i <= 1; i += 1) {
+      const claw = createBox(0.11, 0.5, 0.11, mask, s * 0.35 + i * 0.16, -1.65, -0.95)
+      claw.rotation.x = -1.0
+      claw.rotation.z = s * 0.25
+      arm.add(claw)
+    }
+    g.add(arm)
+    arms.push(arm)
+  })
+  // 短腿 + 爪
+  ;[0.45, -0.45].forEach((x) => {
+    g.add(createBox(0.45, 0.7, 0.5, fur, x, 0.45, 0.15))
+    g.add(createBox(0.5, 0.16, 0.6, mask, x, 0.12, 0.3))
+  })
+
+  return {
+    root,
+    update(t) {
+      // 树懒动作极慢：手臂轻摆，身体微晃
+      arms.forEach((a, i) => { a.rotation.x = Math.sin(t * 0.5 + i * 1.6) * 0.09 })
+      head.rotation.y = Math.sin(t * 0.35) * 0.08
+      g.rotation.z = Math.sin(t * 0.4) * 0.03
     },
     trigger() {}
   }
@@ -4715,6 +5093,13 @@ function resolve(shape, color, id, opts) {
     return { kind: 'fish', make: () => makeFish(o), motion: 'swim' }
   }
   if (shape === 'round') {
+    // 双壳类 / 海马 / 甲壳类不再套「圆滚滚小兽」骨架
+    if (id === 'giant-clam') return { kind: 'clam', make: () => makeClam({ color: c }), motion: 'still' }
+    if (id === 'sea-horse') return { kind: 'seahorse', make: () => makeSeahorse({ color: c }), motion: 'swim' }
+    if (id === 'american-lobster') return { kind: 'crustacean', make: () => makeCrustacean({ color: c, big: true }), motion: 'walk' }
+    if (id === 'antarctic-krill') return { kind: 'crustacean', make: () => makeCrustacean({ color: c, big: false }), motion: 'swim' }
+    if (id === 'coconut-crab') return { kind: 'crab', make: () => makeCrab({ color: c }), motion: 'walk' }
+    if (id === 'brown-throated-sloth') return { kind: 'sloth', make: () => makeSloth({ color: c }), motion: 'climb' }
     const o = { ...(ROUND_OPTS[id] || {}), color: c, light: '#f2d9c0' }
     return { kind: 'round', make: () => makeRound(o), motion: 'swim' }
   }
