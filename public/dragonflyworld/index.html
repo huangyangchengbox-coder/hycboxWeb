@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>蜻蜓观察 · 3D</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;overflow:hidden;background:#8fc4d8;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#eaf6ef;user-select:none}
+  canvas{display:block;touch-action:none}
+  .glass{background:rgba(12,32,26,.52);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.2);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.22)}
+  #title{position:fixed;left:16px;top:14px;padding:12px 16px;pointer-events:none;max-width:min(340px,calc(100vw - 32px))}
+  #title h1{font-size:19px;letter-spacing:1px}
+  #title p{font-size:12px;opacity:.82;margin-top:4px;line-height:1.5}
+  #views{position:fixed;right:16px;top:14px;display:flex;gap:8px;padding:8px;flex-wrap:wrap;justify-content:flex-end}
+  #views button{font-size:13px;padding:7px 13px;color:#eaf6ef;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:10px;cursor:pointer;transition:.2s}
+  #views button:hover{background:rgba(255,255,255,.24)}
+  #views button.on{background:rgba(120,220,150,.32);border-color:rgba(160,255,190,.65)}
+  #hint{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);font-size:12px;opacity:.85;padding:8px 14px;white-space:nowrap}
+  #detail{position:fixed;right:16px;bottom:16px;width:min(340px,calc(100vw - 32px));padding:12px;display:none;z-index:5}
+  #detail.show{display:block}
+  #detail .dhead{display:flex;gap:12px;align-items:flex-start}
+  #detail img{width:130px;height:100px;object-fit:cover;border-radius:9px;background:#17352a;flex-shrink:0}
+  #detail h2{font-size:18px;margin-bottom:3px}
+  #detail .latin{font-style:italic;font-size:12px;opacity:.72;margin-bottom:6px}
+  #detail .act{font-size:12px;color:#bff5a0;margin-bottom:6px}
+  #detail .desc{font-size:12px;line-height:1.65;opacity:.92;margin-top:8px}
+  #detail .close{position:absolute;right:8px;top:8px;border:0;background:rgba(0,0,0,.28);color:#fff;width:24px;height:24px;border-radius:50%;cursor:pointer;font-size:13px}
+  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#173a2c;font-size:17px;letter-spacing:2px;z-index:9;transition:opacity .6s}
+  @media(max-width:700px){
+    #title p{display:none}
+    #views{top:auto;bottom:14px;right:10px}
+    #hint{display:none}
+    #detail{right:10px;left:10px;width:auto;bottom:64px}
+    #detail img{width:104px;height:82px}
+  }
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div id="loading">🪰 正在搭建蜻蜓栖息地…</div>
+<div id="title" class="glass">
+  <h1>🪰 蜻蜓观察</h1>
+  <p>12 种蜻蜓 · 池塘点水 · 枝头停歇 · 空中巡猎<br>点击任意一只蜻蜓查看实物照片与介绍</p>
+</div>
+<div id="views" class="glass">
+  <button data-view="all" class="on">全景</button>
+  <button data-view="pond">池塘</button>
+  <button data-view="branch">树枝</button>
+</div>
+<div id="hint" class="glass">拖动旋转 · 滚轮缩放 · 点击蜻蜓看详情</div>
+<div id="detail" class="glass">
+  <button class="close" id="dClose">✕</button>
+  <div class="dhead">
+    <img id="dImg" alt="蜻蜓实物照片" />
+    <div>
+      <h2 id="dName"></h2>
+      <div class="latin" id="dLatin"></div>
+      <div class="act" id="dAct"></div>
+    </div>
+  </div>
+  <div class="desc" id="dDesc"></div>
+</div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

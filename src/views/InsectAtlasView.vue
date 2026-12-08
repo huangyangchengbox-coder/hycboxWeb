@@ -67,6 +67,25 @@
         </div>
       </header>
 
+      <!-- 蜻蜓点水：3D 观察区 -->
+      <section v-if="currentModule === 'dragonfly'" class="df3d">
+        <div class="df3d-head">
+          <div>
+            <h3>🪰 蜻蜓 3D 观察</h3>
+            <p>池塘点水 · 枝头停歇 · 空中巡猎 · 点击蜻蜓查看实物照片与介绍</p>
+          </div>
+          <div class="df3d-actions">
+            <button class="df3d-btn" @click="dragonfly3dOpen = !dragonfly3dOpen">
+              {{ dragonfly3dOpen ? '收起 3D' : '展开 3D' }}
+            </button>
+            <a class="df3d-btn" :href="dragonfly3dUrl" target="_blank" rel="noopener">全屏观察 ↗</a>
+          </div>
+        </div>
+        <div v-if="dragonfly3dOpen" class="df3d-frame-wrap">
+          <iframe :src="dragonfly3dUrl" class="df3d-frame" title="蜻蜓 3D 观察" allow="fullscreen" />
+        </div>
+      </section>
+
       <div class="gallery-toolbar">
         <input
           v-model="searchText"
@@ -187,6 +206,10 @@ const MODULE_DEFS = {
 
 const currentModule = ref(null)
 const allImages = ref({}) // key -> [{src, cn, en, sizeKB, category}]
+
+// 蜻蜓 3D 观察场景（独立静态页，图片走 /media/ 目录）
+const dragonfly3dUrl = `${import.meta.env.BASE_URL}dragonflyworld/index.html`
+const dragonfly3dOpen = ref(true)
 const searchText = ref('')
 const sortKey = ref('default')
 const detail = ref(null)
@@ -407,6 +430,47 @@ onMounted(async () => {
 .gh-info h2 { margin: 0; font-size: 26px; color: var(--accent); }
 .gh-sub { margin: 2px 0 0; font-size: 14px; color: #888; font-style: italic; }
 .gh-stats { margin-left: auto; font-size: 14px; color: #aaa; }
+
+/* 蜻蜓 3D 观察区 */
+.df3d {
+  margin-bottom: 20px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(12, 32, 26, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.df3d-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  flex-wrap: wrap;
+}
+.df3d-head h3 { margin: 0; font-size: 17px; color: #bff5a0; }
+.df3d-head p { margin: 3px 0 0; font-size: 12px; color: #9fb8a6; }
+.df3d-actions { display: flex; gap: 8px; }
+.df3d-btn {
+  padding: 6px 12px;
+  font-size: 13px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.1);
+  color: #eaf6ef;
+  cursor: pointer;
+  text-decoration: none;
+  transition: 0.2s;
+}
+.df3d-btn:hover { background: rgba(255, 255, 255, 0.22); }
+.df3d-frame-wrap {
+  height: 440px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  background: #173a2c;
+}
+.df3d-frame { width: 100%; height: 100%; border: 0; display: block; }
+@media (max-width: 720px) {
+  .df3d-frame-wrap { height: 320px; }
+}
 
 .gallery-toolbar {
   display: flex;
