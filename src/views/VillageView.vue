@@ -13,7 +13,7 @@ import { computed, ref } from 'vue'
 import WorldMenu from '../components/WorldMenu.vue'
 
 const rootRef = ref(null)
-const src = computed(() => `${import.meta.env.BASE_URL}village/index.html`)
+const src = computed(() => `${import.meta.env.BASE_URL}village3d/index.html`)
 
 function toggleFullscreen() {
   const el = rootRef.value
