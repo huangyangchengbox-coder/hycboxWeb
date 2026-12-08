@@ -2,6 +2,7 @@
   <div ref="rootRef" class="bug-world">
     <WorldMenu flow>
       <router-link class="wm-link" to="/wildlife">← 回到动物世界</router-link>
+      <router-link class="wm-link" to="/insect-atlas">🦋 昆虫图谱</router-link>
       <button type="button" class="wm-link" @click="toggleFullscreen">全屏</button>
     </WorldMenu>
     <iframe :key="src" class="bug-frame" :src="src" title="昆虫世界 3D" allow="fullscreen" />

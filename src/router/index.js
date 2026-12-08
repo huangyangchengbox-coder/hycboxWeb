@@ -51,6 +51,13 @@ const routes = [
         meta: { public: true, immersive: true }
       },
       {
+        // 昆虫图谱：真实昆虫照片的图鉴
+        path: 'insect-atlas',
+        name: 'insect-atlas',
+        component: () => import('../views/InsectAtlasView.vue'),
+        meta: { public: true, immersive: true }
+      },
+      {
         path: 'migration',
         name: 'migration',
         component: () => import('../views/MigrationView.vue'),
