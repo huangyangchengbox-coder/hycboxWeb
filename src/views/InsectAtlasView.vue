@@ -134,8 +134,8 @@
 import { computed, onMounted, ref } from 'vue'
 import WorldMenu from '../components/WorldMenu.vue'
 
-// 站点部署在 /web/ 子路径，必须带 BASE_URL，否则 /insects/... 会 404
-const INSECT_BASE = `${import.meta.env.BASE_URL}insects`.replace(/\/$/, '')
+// 昆虫图片与索引放在独立静态目录 /media/insects/，与站点部署解耦
+const INSECT_BASE = '/media/insects'
 
 const MODULE_DEFS = {
   dragonfly: {
@@ -198,11 +198,11 @@ async function loadModule(key) {
     const r = await fetch(url)
     if (!r.ok) return []
     const list = await r.json()
-    // index.json 里的 src 以 /insects/ 开头，部署在 /web/ 下需要补前缀
+    // index.json 里的 src 以 /insects/ 开头，映射到独立 media 目录
     return list.map(item => ({
       ...item,
       src: item.src.startsWith('/insects/')
-        ? `${import.meta.env.BASE_URL}${item.src.slice(1)}`
+        ? `/media${item.src}`
         : item.src
     }))
   } catch {

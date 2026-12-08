@@ -2,14 +2,17 @@
  * 详情面板参考图映射。
  *
  * 全部为实拍照片，来源 iNaturalist（CC 系列许可），只作形态对照，
- * 不代表站内方块模型的写实精度。文件位于 public/animal-refs/，面板打开时才请求。
+ * 不代表站内方块模型的写实精度。
+ * 图片与索引放在独立静态目录 /media/animal-refs/，由 npm run sync:media 上传；
+ * 新增/替换照片无需重新 build + deploy。下面的 TABLE 只作为首屏兜底。
  *
  * ⚠️ 许可构成：共 123 张，其中 91 张为 CC BY-NC 系列（署名-非商业性使用）。
  * 站点如需商用，必须先把这 91 张换成 CC0 / CC BY 素材。
  */
+import { reactive } from 'vue'
 
-// file: public/animal-refs 下的文件名（不含扩展名）；ext 缺省 webp；kind 缺省 render
-const TABLE = {
+// file: /media/animal-refs/ 下的文件名（不含扩展名）；ext 缺省 webp；kind 缺省 photo
+const FALLBACK_TABLE = {
   'adelie-penguin': { file: 'adelie-penguin', kind: 'photo', credit: 'Seig / iNaturalist · CC BY' },
   'african-elephant': { file: 'african-elephant', kind: 'photo', credit: 'dhfischer / iNaturalist · CC BY' },
   'african-lion': { file: 'african-lion', kind: 'photo', credit: 'seasav / iNaturalist · CC BY-NC-ND' },
@@ -135,23 +138,44 @@ const TABLE = {
   wombat: { file: 'wombat', kind: 'photo', credit: 'Nathan Ruser / iNaturalist · CC BY' },
 }
 
+const MEDIA_BASE = '/media/'
+const table = reactive({ ...FALLBACK_TABLE })
+
+const indexUrl = `${MEDIA_BASE}animal-refs/index.json`
+
+/**
+ * 运行时读取 media 上的索引，覆盖首屏兜底表。
+ * 新增照片只要同步到 media 并写进 index.json，前端无需重新构建。
+ */
+export async function loadAnimalRefs() {
+  const res = await fetch(indexUrl, { cache: 'no-cache' })
+  if (!res.ok) throw new Error(`animal refs index ${res.status}`)
+  const data = await res.json()
+  Object.keys(table).forEach((key) => { if (!(key in data)) delete table[key] })
+  Object.assign(table, data)
+  return table
+}
+
+// 尽早发起请求；Vue 的响应式会在索引到达后触发详情面板重渲染
+loadAnimalRefs().catch(() => {})
+
 export function animalRef(id) {
   if (!id) return null
-  const row = TABLE[id]
+  const row = table[id]
   if (!row) return null
-  const base = import.meta.env?.BASE_URL || '/'
+  const version = row.v ? `?v=${row.v}` : ''
   return {
-    src: `${base}animal-refs/${row.file}.${row.ext || 'webp'}`,
+    src: `${MEDIA_BASE}animal-refs/${row.file}.${row.ext || 'webp'}${version}`,
     credit: row.credit,
-    kind: row.kind || 'render'
+    kind: row.kind || 'photo'
   }
 }
 
 export function hasAnimalRef(id) {
-  return Boolean(id && TABLE[id])
+  return Boolean(id && table[id])
 }
 
-export const ANIMAL_REF_IDS = Object.keys(TABLE)
+export const ANIMAL_REF_IDS = Object.keys(FALLBACK_TABLE)
 
 // 商用前需替换的物种（CC BY-NC 系列）
 export const NON_COMMERCIAL_REF_IDS = ["african-lion","african-wild-dog","american-black-bear","andean-condor","anglerfish-ind","antarctic-fish","antarctic-krill","arctic-fox","arctic-fox-na","arctic-wolf","asian-elephant","atlantic-puffin","bald-eagle","beluga","bengal-tiger","blue-marlin","bottlenose-dolphin","brown-throated-sloth","capybara","cheetah","clownfish","common-chimp","common-octopus","coral-reef-fish","coyote","dingo","dugong","echidna","emperor-penguin","emu","eurasian-beaver","european-brown-bear","european-wolf","frilled-lizard","giant-anteater","giant-clam","giant-squid","giraffe","golden-eagle","gray-whale","gray-wolf-na","great-white-shark","greater-rhea","green-sea-turtle","grizzly-bear","harp-seal","hippopotamus","humpback-ind","humpback-whale-pac","jellyfish-pac","king-penguin","kookaburra","leopard-seal","lionfish","llama","manta-ray","manta-ray-ind","mountain-gorilla","mountain-lion","olive-ridley","ostrich","panda","plains-zebra","platypus","polar-bear","pronghorn","raccoon","red-crowned-crane","red-deer","red-fox","red-kangaroo","red-panda","reef-shark","rhino-black","right-whale","scarlet-macaw","sea-horse","southern-right-whale","spectacled-bear","squirrel-monkey","takin","tasmanian-devil","tibetan-antelope","toco-toucan","tuatara","tuna-bluefin","walrus","wandering-albatross","weddell-seal","whale-shark","wild-boar"]
