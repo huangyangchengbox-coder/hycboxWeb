@@ -160,6 +160,7 @@ function collect() {
     dirs.add(`insects/${group.name}`)
     const dir = path.join(INSECT_LOCAL, group.name)
     for (const name of fs.readdirSync(dir)) {
+      if (name === 'index.json') continue // 索引用下面重算版本后的生成版
       const p = path.join(dir, name)
       if (!fs.statSync(p).isFile()) continue
       jobs.push({ rel: `insects/${group.name}/${name}`, file: p })
@@ -219,6 +220,7 @@ async function main() {
     const changedBytes = changed.reduce((a, b) => a + (b.buf ? b.buf.length : fs.statSync(b.file).size), 0)
     console.log(`media 待同步 ${jobs.length} 个文件（${(bytes / 1048576).toFixed(1)}MB）`)
     console.log(`需上传 ${changed.length} 个（${(changedBytes / 1048576).toFixed(1)}MB），跳过 ${jobs.length - changed.length} 个，并发 ${CONC}`)
+    if (process.env.HYC_MEDIA_DEBUG) changed.forEach((j) => console.log(`  change ${j.rel}`))
 
     if (changed.length) {
       await new Promise((resolve, reject) => {
