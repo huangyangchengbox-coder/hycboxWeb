@@ -3,7 +3,8 @@
  *
  * 这里不再有「探索」菜单。每个模块都对应园区里一件看得见、点得到的实物：
  * 海沟 → 深海、化石 → 史前、蚁丘 → 昆虫、路标 → 迁徙、木牌 → 食物网、
- * 沙盘 → 生态实验室、产卵坑 → 生命周期。夜间观察挂在天空的月亮上，
+ * 沙盘 → 生态实验室、产卵坑 → 生命周期、山村小屋 → 山村家畜场景。
+ * 夜间观察挂在天空的月亮上，
  * 蛇族图鉴挂在园区里的蛇身上（见 snakes.js 的 SNAKE_ZONES）。
  *
  * target 对应 WildlifeView 里 openLandmark 的分支；focus 是该模块的预选对象。
@@ -21,6 +22,11 @@ export const LANDMARKS = [
     id: 'fossil-archaeopteryx', region: 'europe', kind: 'fossil',
     name: '始祖鸟化石', en: 'FOSSIL', target: 'prehistoric', focus: 'archaeopteryx',
     hint: '德国索伦霍芬石灰岩'
+  },
+  {
+    id: 'cottage-village', region: 'asia', kind: 'cottage',
+    name: '山村小屋', en: 'VILLAGE', target: 'village',
+    hint: '炊烟升起的地方，鸡犬相闻'
   },
   {
     id: 'sandbox-lab', region: 'europe', kind: 'sandbox',

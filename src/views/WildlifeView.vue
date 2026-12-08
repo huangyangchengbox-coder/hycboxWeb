@@ -747,6 +747,10 @@ function openLandmark(lm) {
     router.push({ path: '/migration', query: species ? { species } : {} })
     return
   }
+  if (lm.target === 'village') {
+    router.push({ path: '/village' })
+    return
+  }
   zooScene?.focusLandmark(lm.id)
   // 带上 habitatId，「回到区域」才有目标；lifecycle 同此
   if (lm.target === 'food') panel.value = { type: 'food', habitatId: lm.region }

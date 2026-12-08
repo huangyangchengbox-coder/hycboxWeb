@@ -58,6 +58,13 @@ const routes = [
         meta: { public: true, immersive: true }
       },
       {
+        // 山村场景：从园区小屋进入的家畜聚落
+        path: 'village',
+        name: 'village',
+        component: () => import('../views/VillageView.vue'),
+        meta: { public: true, immersive: true }
+      },
+      {
         path: 'migration',
         name: 'migration',
         component: () => import('../views/MigrationView.vue'),

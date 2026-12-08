@@ -347,7 +347,66 @@ function buildNest() {
   return g
 }
 
+/** 山村小屋：白墙黛瓦 + 木门木窗 + 烟囱，通往山村模块。 */
+function buildCottage() {
+  const g = new THREE.Group()
+  const wall = M('#e8ddc4')
+  const wood = M('#8b5a3c')
+  const tile = M('#4c5a63')
+  const stone = M('#9a8d78')
+
+  // 台基
+  g.add(box(1.9, 0.12, 1.5, stone, 0, 0.06, 0))
+  // 墙体
+  g.add(box(1.62, 1.02, 1.24, wall, 0, 0.63, 0))
+  // 双坡屋顶
+  const roofL = box(1.12, 0.09, 1.5, tile, -0.44, 1.34, 0)
+  roofL.rotation.z = 0.58
+  g.add(roofL)
+  const roofR = box(1.12, 0.09, 1.5, tile, 0.44, 1.34, 0)
+  roofR.rotation.z = -0.58
+  g.add(roofR)
+  // 烟囱
+  g.add(box(0.2, 0.42, 0.2, stone, 0.52, 1.62, -0.3))
+  // 门
+  g.add(box(0.38, 0.62, 0.06, wood, 0, 0.43, 0.65))
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), M('#e8c34a'))
+  knob.position.set(0.12, 0.44, 0.69)
+  g.add(knob)
+  // 窗
+  for (const x of [-0.52, 0.52]) {
+    g.add(box(0.32, 0.3, 0.05, wood, x, 0.78, 0.64))
+    g.add(box(0.26, 0.24, 0.06, M('#bfe3f0', { emissive: '#5f8ea0', emissiveIntensity: 0.25 }), x, 0.78, 0.675))
+  }
+  // 篱笆
+  for (const x of [-0.9, 0.9]) {
+    g.add(box(0.06, 0.42, 0.06, wood, x, 0.21, 0.88))
+  }
+  g.add(box(1.86, 0.05, 0.05, wood, 0, 0.28, 0.88))
+
+  // 炊烟
+  const smokeMat = M('#e8e6df', { transparent: true, opacity: 0.55, depthWrite: false })
+  const puffs = []
+  for (let i = 0; i < 3; i += 1) {
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.09 + i * 0.035, 8, 6), smokeMat.clone())
+    p.position.set(0.52, 1.86 + i * 0.22, -0.3)
+    g.add(p)
+    puffs.push(p)
+  }
+  g.userData.animate = (t) => {
+    puffs.forEach((p, i) => {
+      const k = ((t * 0.35 + i * 0.33) % 1)
+      p.position.y = 1.86 + k * 0.7
+      p.position.x = 0.52 + k * 0.22
+      p.scale.setScalar(0.6 + k * 0.9)
+      p.material.opacity = 0.5 * (1 - k)
+    })
+  }
+  return g
+}
+
 const BUILDERS = {
+  cottage: buildCottage,
   fossil: buildFossil,
   board: buildBoard,
   signpost: buildSignpost,
