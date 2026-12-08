@@ -1148,6 +1148,16 @@ function makeWhale(o = {}) {
   const bellyMat = mat(o.belly || '#d9e6ee')
   const finMat = mat(o.fin || o.color || '#5a7d96')
   const shark = !!o.shark
+  // 露脊鲸：无背鳍 + 头部白色胼胝体 + 弓形下颌
+  const noDorsal = !!o.noDorsal
+  const callosities = !!o.callosities
+  const bowJaw = !!o.bowJaw
+  // 独角鲸：螺旋长牙 + 圆钝额隆 + 斑驳体色
+  const tusk = !!o.tusk
+  const melon = !!o.melon
+  const mottled = !!o.mottled
+  const calloMat = mat('#e6e2d8')
+  const tuskMat = mat('#efe8d6')
   const root = new THREE.Group()
   const g = new THREE.Group()
   root.add(g)
@@ -1163,14 +1173,71 @@ function makeWhale(o = {}) {
     }
   }
 
+  if (melon) {
+    // 圆钝额隆：独角鲸 / 白鲸头部没有喙，前端是圆球状
+    g.add(createBox(1.5, 1.35, 0.9, bodyMat, 0, 0.1, 3.6))
+    g.add(createBox(1.15, 1.0, 0.55, bodyMat, 0, 0.05, 4.2))
+  }
+  if (bowJaw) {
+    // 露脊鲸：下颌呈弓形向上翘，口裂在头的背面
+    g.add(createBox(1.5, 0.55, 1.5, bellyMat, 0, 0.05, 3.9))
+    g.add(createBox(1.2, 0.4, 0.8, bellyMat, 0, 0.35, 4.7))
+    g.add(createBox(1.3, 0.5, 1.3, bodyMat, 0, -0.55, 3.7))
+  }
+  if (callosities) {
+    // 露脊鲸头部白色胼胝体：参考图里最醒目的识别特征
+    ;[[0, 0.72, 3.4], [0.55, 0.6, 3.1], [-0.55, 0.6, 3.1], [0, 0.6, 2.6], [0.7, 0.3, 3.6], [-0.7, 0.3, 3.6]]
+      .forEach(([x, y, z]) => {
+        g.add(createBox(0.42, 0.2, 0.42, calloMat, x, y, z))
+      })
+  }
+  if (tusk) {
+    // 独角鲸：左上颌伸出的螺旋长牙，长度可达体长一半
+    const tuskG = new THREE.Group()
+    tuskG.position.set(0.28, 0.1, 4.45)
+    const tuskLen = 3.4
+    for (let i = 0; i < 9; i += 1) {
+      const w = 0.2 - i * 0.016
+      tuskG.add(createBox(w, w, tuskLen / 9, tuskMat, 0, 0, (i + 0.5) * (tuskLen / 9)))
+    }
+    // 螺旋纹：沿牙体加几道浅色环
+    for (let i = 1; i < 8; i += 1) {
+      tuskG.add(createBox(0.24 - i * 0.016, 0.24 - i * 0.016, 0.07, mat('#c8bfa8'), 0, 0, i * (tuskLen / 9)))
+    }
+    tuskG.rotation.x = -0.08
+    g.add(tuskG)
+  }
+  if (mottled) {
+    // 独角鲸：成体背部灰黑带白色斑驳（稀疏点缀，避免像贴片）
+    ;[[-0.55, 1.5], [0.4, 0.9], [-0.2, 0.2], [0.6, -0.6], [-0.5, -1.3], [0.25, -1.9], [0.0, 1.9]]
+      .forEach(([x, z]) => {
+        g.add(createBox(0.3, 0.05, 0.3, mat('#d8e0e6'), x, 0.91, z))
+      })
+  }
+
   const tail = new THREE.Group()
   tail.position.set(0, 0, -2.6)
   tail.add(createBox(0.7, 0.7, 1.2, bodyMat, 0, 0, -0.5))
-  tail.add(createBox(2.2, 0.22, 0.9, finMat, 0, 0.5, -1.15))
-  tail.add(createBox(1.6, 0.22, 0.8, finMat, 0, -0.45, -1.15))
+  if (melon) {
+    // 独角鲸 / 白鲸：尾柄粗壮，尾叶宽而圆
+    tail.add(createBox(0.9, 0.8, 1.0, bodyMat, 0, 0, -1.2))
+    tail.add(createBox(2.6, 0.24, 0.9, finMat, 0, 0.5, -1.9))
+    tail.add(createBox(1.7, 0.2, 0.7, finMat, 0, -0.42, -1.9))
+  } else {
+    tail.add(createBox(2.2, 0.22, 0.9, finMat, 0, 0.5, -1.15))
+    tail.add(createBox(1.6, 0.22, 0.8, finMat, 0, -0.45, -1.15))
+  }
   g.add(tail)
 
-  g.add(createBox(0.22, shark ? 1.1 : 0.8, 0.9, finMat, 0, shark ? 1.4 : 1.1, -0.2))
+  // 背鳍：露脊鲸没有背鳍（参考图里背部光滑）
+  if (!noDorsal) g.add(createBox(0.22, shark ? 1.1 : 0.8, 0.9, finMat, 0, shark ? 1.4 : 1.1, -0.2))
+  // 露脊鲸尾叶宽大、边缘呈锯齿状
+  if (noDorsal) {
+    tail.add(createBox(2.8, 0.2, 0.8, finMat, 0, 0.5, -1.15))
+    ;[-1.4, -0.9, -0.4, 0.4, 0.9, 1.4].forEach((x) => {
+      tail.add(createBox(0.22, 0.22, 0.3, finMat, x, 0.5, -1.6))
+    })
+  }
   ;[1, -1].forEach((s) => {
     const flip = new THREE.Group()
     flip.position.set(s * 1.1, -0.3, 0.5)
@@ -1203,19 +1270,569 @@ function makeWhale(o = {}) {
   }
 }
 
+/**
+ * 海牛科（海牛 / 儒艮）：圆胖纺锤体 + 无背鳍 + 桨状扁平圆尾 + 短吻厚唇。
+ * 之前套用鲸鱼骨架会多出背鳍和水平尾叶，与实拍参考图完全不同。
+ * dugong=true 时吻部更短、尾缘呈新月形凹口（儒艮），海牛尾缘为圆弧。
+ */
+function makeSirenian(o = {}) {
+  const skin = mat(o.color || '#7d8480')
+  const belly = mat(o.belly || '#9aa09a')
+  const dark = mat(o.dark || '#4a504c')
+  const algae = mat(o.algae || '#6f7f5e')
+  const dugong = !!o.dugong
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+  root.position.y = 1.25
+
+  // 躯干：中段最粗，前后收窄成纺锤
+  g.add(createBox(2.5, 2.1, 2.6, skin, 0, 0, 0))
+  g.add(createBox(2.9, 2.5, 2.0, skin, 0, 0.05, 0.1))
+  g.add(createBox(2.2, 1.9, 1.6, skin, 0, 0, -1.7))
+  g.add(createBox(1.7, 1.45, 1.5, skin, 0, -0.05, -2.9))
+  g.add(createBox(2.2, 0.5, 4.4, belly, 0, -1.0, -0.4))
+
+  // 背部藻斑：海牛常被藻类附着，参考图里非常明显
+  ;[[-0.6, 0.9, 0.7], [0.5, 1.0, -0.3], [-0.3, 0.95, -1.4], [0.7, 0.85, 0.9], [0.1, 0.9, 1.5]]
+    .forEach(([x, y, z]) => {
+      g.add(createBox(0.7, 0.08, 0.8, algae, x, y + 0.36, z))
+    })
+  // 体侧皮肤褶皱
+  ;[-0.9, -0.2, 0.5].forEach((z) => {
+    g.add(createBox(2.94, 0.1, 0.12, dark, 0, 0.3, z))
+  })
+
+  // 头：短而圆钝，吻部宽厚，无喙
+  const head = new THREE.Group()
+  head.position.set(0, 0.15, 2.5)
+  g.add(head)
+  head.add(createBox(1.75, 1.6, 1.3, skin, 0, 0, 0.3))
+  head.add(createBox(1.45, 1.15, 0.8, skin, 0, -0.18, 1.15))
+  // 厚唇：上唇前突覆盖下颌
+  head.add(createBox(1.3, 0.42, 0.3, belly, 0, -0.28, 1.6))
+  head.add(createBox(0.95, 0.3, 0.3, dark, 0, -0.62, 1.5))
+  // 鼻孔在吻端上方
+  ;[0.2, -0.2].forEach((x) => {
+    head.add(createBox(0.14, 0.1, 0.1, dark, x, 0.22, 1.56))
+  })
+  // 小眼睛：海牛视觉退化，眼睛很小
+  ;[0.86, -0.86].forEach((x) => {
+    head.add(createBox(0.1, 0.14, 0.2, M.black, x, 0.2, 0.7))
+  })
+  // 吻部触毛
+  ;[-0.4, -0.15, 0.15, 0.4].forEach((x) => {
+    head.add(createBox(0.04, 0.2, 0.04, M.white, x, -0.45, 1.72))
+  })
+
+  // 胸前一对桨状鳍肢：位置靠前，短而宽
+  const flippers = []
+  ;[1, -1].forEach((s) => {
+    const fl = new THREE.Group()
+    fl.position.set(s * 1.25, -0.5, 1.35)
+    fl.add(createBox(0.75, 0.22, 0.6, skin, s * 0.4, 0, 0))
+    fl.add(createBox(0.6, 0.16, 0.8, skin, s * 0.95, -0.05, -0.3))
+    fl.rotation.z = s * -0.35
+    g.add(fl)
+    flippers.push(fl)
+  })
+
+  // 尾：扁平桨状，竖直方向展开（区别于鲸类的水平尾叶）
+  const tail = new THREE.Group()
+  tail.position.set(0, 0, -3.7)
+  tail.add(createBox(1.2, 0.5, 0.9, skin, 0, 0, -0.3))
+  if (dugong) {
+    // 儒艮：尾缘中央凹入呈新月形
+    tail.add(createBox(0.55, 0.2, 1.1, skin, 0.85, 0, -1.1))
+    tail.add(createBox(0.55, 0.2, 1.1, skin, -0.85, 0, -1.1))
+    tail.add(createBox(0.4, 0.2, 0.5, skin, 0.95, 0, -1.85))
+    tail.add(createBox(0.4, 0.2, 0.5, skin, -0.95, 0, -1.85))
+  } else {
+    // 海牛：尾缘圆弧
+    tail.add(createBox(1.5, 0.22, 0.9, skin, 0, 0, -0.95))
+    tail.add(createBox(2.1, 0.2, 0.9, skin, 0, 0, -1.6))
+    tail.add(createBox(1.5, 0.18, 0.5, skin, 0, 0, -2.15))
+  }
+  g.add(tail)
+
+  return {
+    root,
+    update(t) {
+      // 海牛游动缓慢：尾上下摆（竖直平面），身体轻微起伏
+      tail.rotation.x = Math.sin(t * 1.5) * 0.32
+      tail.rotation.y = Math.sin(t * 0.9) * 0.1
+      flippers.forEach((fl, i) => { fl.rotation.x = Math.sin(t * 1.5 + i * 1.3) * 0.22 })
+      root.position.y = 1.25 + Math.sin(t * 1.0) * 0.14
+      root.rotation.z = Math.sin(t * 0.8) * 0.04
+    },
+    trigger() {}
+  }
+}
+
+/**
+ * 蝠鲼：菱形宽翼展胸鳍 + 头部一对头鳍 + 细长鞭状尾 + 背黑腹白。
+ * 之前套用鲨鱼骨架（背鳍 + 鱼尾），与实拍参考图差异最大。
+ */
+function makeManta(o = {}) {
+  const back = mat(o.color || '#2a2e38')
+  const belly = mat(o.belly || '#f2f4f6')
+  const dark = mat(o.dark || '#14161c')
+  const mark = mat(o.mark || '#dfe6ee')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+  root.position.y = 1.3
+
+  // 中央体盘：宽而扁
+  g.add(createBox(1.9, 0.62, 2.5, back, 0, 0, 0))
+  g.add(createBox(1.5, 0.5, 0.8, back, 0, 0, -1.55))
+  g.add(createBox(1.7, 0.2, 2.3, belly, 0, -0.36, 0.05))
+
+  // 左右胸鳍：三角翼，翼尖上翘；分两段便于拍动
+  const wings = []
+  ;[1, -1].forEach((s) => {
+    const wing = new THREE.Group()
+    wing.position.set(s * 0.95, 0, 0.1)
+    wing.add(createBox(1.5, 0.3, 2.2, back, s * 0.75, 0, 0))
+    wing.add(createBox(1.3, 0.22, 1.7, back, s * 2.0, 0.03, -0.15))
+    wing.add(createBox(1.1, 0.16, 1.1, back, s * 3.05, 0.1, -0.5))
+    wing.add(createBox(0.8, 0.12, 0.55, back, s * 3.85, 0.22, -0.9))
+    // 翼下白色
+    wing.add(createBox(1.4, 0.1, 2.0, belly, s * 0.75, -0.18, 0))
+    wing.add(createBox(1.2, 0.08, 1.5, belly, s * 2.0, -0.12, -0.15))
+    wing.add(createBox(0.9, 0.06, 0.9, belly, s * 3.05, -0.04, -0.5))
+    // 背部白色肩斑：参考图里非常醒目
+    wing.add(createBox(0.9, 0.06, 0.5, mark, s * 0.8, 0.18, 0.75))
+    wing.add(createBox(0.5, 0.06, 0.35, mark, s * 1.9, 0.14, 0.55))
+    g.add(wing)
+    wings.push(wing)
+  })
+
+  // 头部：前端宽口，口前一对向内卷的头鳍
+  const head = new THREE.Group()
+  head.position.set(0, 0, 1.35)
+  g.add(head)
+  head.add(createBox(1.7, 0.5, 0.55, back, 0, 0, 0.2))
+  head.add(createBox(1.5, 0.16, 0.5, belly, 0, -0.28, 0.2))
+  // 眼睛在头侧
+  ;[0.88, -0.88].forEach((x) => {
+    head.add(createBox(0.1, 0.18, 0.2, M.black, x, 0.05, 0.15))
+  })
+  // 头鳍：左右各一，向前伸出并略内卷
+  const lobes = []
+  ;[1, -1].forEach((s) => {
+    const lobe = new THREE.Group()
+    lobe.position.set(s * 0.68, -0.05, 0.45)
+    lobe.add(createBox(0.3, 0.14, 0.75, back, 0, 0, 0.35))
+    lobe.add(createBox(0.22, 0.12, 0.5, back, -s * 0.12, 0, 0.9))
+    lobe.add(createBox(0.16, 0.1, 0.3, back, -s * 0.28, 0, 1.2))
+    head.add(lobe)
+    lobes.push(lobe)
+  })
+  // 鳃裂：腹面五对
+  for (let i = 0; i < 5; i += 1) {
+    ;[0.45, -0.45].forEach((x) => {
+      g.add(createBox(0.35, 0.05, 0.07, dark, x, -0.47, 0.9 - i * 0.22))
+    })
+  }
+  // 背部小隆起
+  g.add(createBox(0.3, 0.12, 0.6, back, 0, 0.34, -0.4))
+
+  // 尾：细长鞭状，无尾鳍
+  const tail = new THREE.Group()
+  tail.position.set(0, 0, -1.95)
+  tail.add(createBox(0.22, 0.18, 1.4, back, 0, 0, -0.7))
+  tail.add(createBox(0.14, 0.12, 1.5, back, 0, 0, -2.1))
+  tail.add(createBox(0.08, 0.08, 1.5, back, 0, 0, -3.5))
+  g.add(tail)
+
+  return {
+    root,
+    update(t) {
+      // 蝠鲼靠胸鳍上下拍动前进，像鸟拍翅
+      wings.forEach((w, i) => {
+        const s = i === 0 ? 1 : -1
+        w.rotation.z = s * Math.sin(t * 1.9) * 0.34
+      })
+      // 头鳍缓慢开合
+      lobes.forEach((l, i) => { l.rotation.y = (i === 0 ? 1 : -1) * Math.sin(t * 0.8) * 0.18 })
+      tail.rotation.x = Math.sin(t * 1.9 + 0.9) * 0.12
+      root.position.y = 1.3 + Math.sin(t * 1.2) * 0.2
+      root.rotation.z = Math.sin(t * 0.7) * 0.05
+    },
+    trigger() {}
+  }
+}
+
+/**
+ * 鲨鱼：纺锤体 + 尖吻 + 5 道鳃裂 + 大胸鳍 + 异歪尾（上叶长、下叶短）。
+ * 之前套用鲸鱼骨架加 shark 开关，没有鳃裂和异歪尾。
+ * kind 区分体型：white 粗壮凶猛 / whale 宽扁大头 / reef 修长。
+ */
+function makeShark(o = {}) {
+  const kind = o.kind || 'reef'
+  const bodyMat = mat(o.color || '#6f8496')
+  const bellyMat = mat(o.belly || '#eef2f5')
+  const finMat = mat(o.fin || o.color || '#5a6f80')
+  const dark = mat(o.dark || '#3a4854')
+  const spot = mat(o.spot || '#f4f6f8')
+  // 体型参数
+  const P = {
+    white: { w: 2.3, h: 2.1, len: 5.2, headW: 1.9, headH: 1.5, snout: 1.5, tailLen: 1.7 },
+    whale: { w: 2.9, h: 1.9, len: 5.6, headW: 2.9, headH: 1.4, snout: 0.7, tailLen: 1.9 },
+    reef: { w: 1.7, h: 1.5, len: 5.6, headW: 1.4, headH: 1.1, snout: 1.3, tailLen: 1.6 }
+  }[kind] || {}
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+  root.position.y = 1.4
+
+  // 躯干：中段最粗
+  g.add(createBox(P.w, P.h, P.len * 0.55, bodyMat, 0, 0, 0))
+  g.add(createBox(P.w * 0.9, P.h * 0.86, P.len * 0.22, bodyMat, 0, 0.02, -P.len * 0.38))
+  g.add(createBox(P.w * 0.7, P.h * 0.68, P.len * 0.2, bodyMat, 0, 0.05, -P.len * 0.57))
+  // 腹部浅色
+  g.add(createBox(P.w * 0.86, P.h * 0.26, P.len * 0.6, bellyMat, 0, -P.h * 0.38, 0.1))
+
+  // 头：前端收窄成尖吻（鲸鲨例外：头宽而扁、吻端钝）
+  const head = new THREE.Group()
+  head.position.set(0, 0, P.len * 0.27)
+  g.add(head)
+  head.add(createBox(P.headW, P.headH, P.len * 0.2, bodyMat, 0, 0, 0.2))
+  head.add(createBox(P.headW * 0.82, P.headH * 0.8, P.snout * 0.55, bodyMat, 0, -0.05, 0.6 + P.snout * 0.25))
+  if (kind === 'whale') {
+    // 鲸鲨：吻端宽扁，口裂宽大位于吻端腹面
+    head.add(createBox(P.headW * 0.92, P.headH * 0.6, P.snout * 0.4, bodyMat, 0, -0.1, 0.6 + P.snout * 0.65))
+    head.add(createBox(P.headW * 0.72, 0.22, 0.3, dark, 0, -P.headH * 0.42, 0.72 + P.snout * 0.5))
+    // 背部白色斑点阵列：鲸鲨最具辨识度的特征
+    for (let i = 0; i < 6; i += 1) {
+      for (let j = 0; j < 3; j += 1) {
+        const x = (j - 1) * P.w * 0.3 + ((i + j) % 2 ? 0.18 : -0.18)
+        g.add(createBox(0.26, 0.07, 0.26, spot, x, P.h * 0.5 + 0.02, 1.6 - i * 0.75))
+      }
+    }
+    for (let i = 0; i < 4; i += 1) {
+      head.add(createBox(0.2, 0.07, 0.2, spot, (i % 2 ? 0.6 : -0.6), P.headH * 0.5 + 0.02, 0.1 + i * 0.3))
+    }
+  } else {
+    // 尖吻
+    head.add(createBox(P.headW * 0.6, P.headH * 0.55, P.snout * 0.45, bodyMat, 0, -0.1, 0.62 + P.snout * 0.68))
+    head.add(createBox(P.headW * 0.36, P.headH * 0.36, P.snout * 0.36, bodyMat, 0, -0.16, 0.62 + P.snout * 1.0))
+    // 弧形口裂 + 牙齿
+    head.add(createBox(P.headW * 0.62, 0.16, 0.16, dark, 0, -P.headH * 0.38, 0.58 + P.snout * 0.55))
+    for (let i = 0; i < 5; i += 1) {
+      head.add(createBox(0.1, 0.16, 0.1, M.white, -P.headW * 0.24 + i * P.headW * 0.12, -P.headH * 0.44, 0.62 + P.snout * 0.58))
+    }
+  }
+  // 眼睛：鲨鱼眼小而黑
+  ;[P.headW * 0.51, -P.headW * 0.51].forEach((x) => {
+    head.add(createBox(0.1, 0.2, 0.22, M.black, x, 0.12, 0.35))
+  })
+
+  // 鳃裂：5 道，位于头后体侧
+  for (let i = 0; i < 5; i += 1) {
+    ;[1, -1].forEach((s) => {
+      g.add(createBox(0.06, P.h * 0.42, 0.09, dark, s * (P.w / 2 + 0.01), 0.05, P.len * 0.24 - i * 0.22))
+    })
+  }
+
+  // 背鳍：三角形高耸；鲸鲨背鳍较小且靠后
+  const dorsalZ = kind === 'whale' ? -P.len * 0.18 : -P.len * 0.05
+  const dorsalH = kind === 'whale' ? 0.75 : 1.25
+  const dorsal = new THREE.Group()
+  dorsal.position.set(0, P.h * 0.5, dorsalZ)
+  dorsal.add(createBox(0.22, dorsalH * 0.55, 0.95, finMat, 0, dorsalH * 0.27, 0))
+  dorsal.add(createBox(0.18, dorsalH * 0.42, 0.6, finMat, 0, dorsalH * 0.68, -0.14))
+  dorsal.add(createBox(0.14, dorsalH * 0.25, 0.32, finMat, 0, dorsalH * 0.95, -0.26))
+  g.add(dorsal)
+
+  // 胸鳍：大型镰刀状，向两侧后下方伸展
+  const fins = []
+  ;[1, -1].forEach((s) => {
+    const fin = new THREE.Group()
+    fin.position.set(s * P.w * 0.48, -P.h * 0.2, P.len * 0.16)
+    fin.add(createBox(0.95, 0.18, 0.8, finMat, s * 0.45, -0.08, -0.1))
+    fin.add(createBox(0.85, 0.14, 0.6, finMat, s * 1.2, -0.28, -0.35))
+    fin.add(createBox(0.7, 0.1, 0.38, finMat, s * 1.85, -0.52, -0.62))
+    fin.rotation.z = s * -0.2
+    g.add(fin)
+    fins.push(fin)
+  })
+  // 腹鳍 + 臀鳍
+  ;[0.5, -0.5].forEach((x) => {
+    g.add(createBox(0.4, 0.1, 0.5, finMat, x * P.w * 0.5, -P.h * 0.52, -P.len * 0.28))
+  })
+  g.add(createBox(0.14, 0.4, 0.5, finMat, 0, -P.h * 0.58, -P.len * 0.46))
+
+  // 尾：异歪尾，上叶显著长于下叶
+  const tail = new THREE.Group()
+  tail.position.set(0, 0.05, -P.len * 0.66)
+  tail.add(createBox(P.w * 0.42, P.h * 0.4, P.tailLen * 0.6, bodyMat, 0, 0, -P.tailLen * 0.3))
+  tail.add(createBox(P.w * 0.26, P.h * 0.26, P.tailLen * 0.5, bodyMat, 0, 0.04, -P.tailLen * 0.8))
+  // 上叶：长而斜向后上
+  const up = new THREE.Group()
+  up.position.set(0, 0.1, -P.tailLen * 0.95)
+  up.add(createBox(0.2, 0.55, 0.85, finMat, 0, 0.35, -0.3))
+  up.add(createBox(0.16, 0.5, 0.7, finMat, 0, 0.85, -0.65))
+  up.add(createBox(0.12, 0.4, 0.5, finMat, 0, 1.3, -0.95))
+  up.rotation.x = -0.35
+  tail.add(up)
+  // 下叶：短小
+  tail.add(createBox(0.18, 0.45, 0.55, finMat, 0, -0.38, -P.tailLen * 0.9))
+  g.add(tail)
+
+  return {
+    root,
+    update(t) {
+      // 鲨鱼靠身体后半段左右摆动推进
+      tail.rotation.y = Math.sin(t * 2.6) * 0.36
+      tail.rotation.x = Math.sin(t * 2.6 + 0.6) * 0.08
+      fins.forEach((f, i) => { f.rotation.x = Math.sin(t * 1.4 + i * 1.2) * 0.12 })
+      g.rotation.y = Math.sin(t * 2.6 + 1.2) * 0.07
+      root.position.y = 1.4 + Math.sin(t * 1.2) * 0.12
+    },
+    trigger() {}
+  }
+}
+
+/**
+ * 鳄类 / 蜥蜴类：四足爬行骨架 + 侧扁长尾。
+ * 之前 nile-croc / frilled-lizard / tuatara 都套用蛇形骨架（9 节蛇身 + 蛇头），形态完全错误。
+ * kind: croc 鳄（扁平长吻 + 鳞甲背棱 + 短肢）/ frilled 褶伞蜥（颈部褶伞）/ tuatara 楔齿蜥（背棘）。
+ */
+function makeReptile(o = {}) {
+  const kind = o.kind || 'croc'
+  const skin = mat(o.color || '#5c6a52')
+  const belly = mat(o.belly || '#c8c49a')
+  const dark = mat(o.dark || '#2e3628')
+  const accent = mat(o.accent || '#c8602a')
+  const root = new THREE.Group()
+  const g = new THREE.Group()
+  root.add(g)
+
+  const P = {
+    croc: { w: 1.9, h: 0.75, len: 4.2, headW: 1.5, headH: 0.6, snout: 2.2, legH: 0.55, legW: 0.4 },
+    frilled: { w: 1.0, h: 0.7, len: 2.4, headW: 0.8, headH: 0.6, snout: 0.7, legH: 0.7, legW: 0.2 },
+    tuatara: { w: 1.05, h: 0.7, len: 2.6, headW: 0.85, headH: 0.62, snout: 0.75, legH: 0.6, legW: 0.22 }
+  }[kind] || {}
+  const bodyY = P.h * 0.5 + P.legH
+
+  // 躯干：鳄类扁平宽，蜥蜴类较圆
+  const body = new THREE.Group()
+  body.position.y = bodyY
+  g.add(body)
+  body.add(createBox(P.w, P.h, P.len * 0.6, skin, 0, 0, 0))
+  body.add(createBox(P.w * 0.9, P.h * 0.9, P.len * 0.25, skin, 0, 0, P.len * 0.36))
+  body.add(createBox(P.w * 0.92, P.h * 0.3, P.len * 0.62, belly, 0, -P.h * 0.4, 0.05))
+
+  if (kind === 'croc') {
+    // 背部鳞甲：成排的棱状凸起，是鳄鱼最具辨识度的特征
+    for (let i = 0; i < 6; i += 1) {
+      const z = P.len * 0.3 - i * P.len * 0.11
+      ;[-0.55, 0, 0.55].forEach((x) => {
+        body.add(createBox(0.32, 0.2, 0.32, dark, x * P.w * 0.5, P.h * 0.5 + 0.06, z))
+      })
+    }
+    // 体侧鳞片纹理
+    ;[-1.2, -0.4, 0.4, 1.2].forEach((z) => {
+      body.add(createBox(P.w + 0.04, 0.1, 0.14, dark, 0, 0.05, z))
+    })
+  } else if (kind === 'tuatara') {
+    // 楔齿蜥：背脊一列三角形棘刺
+    for (let i = 0; i < 9; i += 1) {
+      const z = P.len * 0.38 - i * P.len * 0.095
+      const h = i < 2 || i > 6 ? 0.2 : 0.32
+      body.add(createBox(0.12, h, 0.2, dark, 0, P.h * 0.5 + h * 0.5, z))
+    }
+    // 体侧皱褶
+    ;[-0.8, -0.2, 0.4, 1.0].forEach((z) => {
+      body.add(createBox(P.w + 0.03, 0.08, 0.1, dark, 0, 0.02, z))
+    })
+  } else {
+    // 褶伞蜥：背部浅色斑纹
+    ;[-0.6, 0, 0.6].forEach((z) => {
+      body.add(createBox(P.w * 0.5, 0.06, 0.28, belly, 0, P.h * 0.5 + 0.01, z))
+    })
+  }
+
+  // 头
+  const head = new THREE.Group()
+  head.position.set(0, kind === 'croc' ? 0.02 : 0.12, P.len * 0.47)
+  body.add(head)
+  head.add(createBox(P.headW, P.headH, P.len * 0.14, skin, 0, 0, 0.2))
+  if (kind === 'croc') {
+    // 鳄：长而扁的吻部 + 吻端隆起的鼻孔 + 上下颌利齿
+    head.add(createBox(P.headW * 0.8, P.headH * 0.62, P.snout * 0.45, skin, 0, -0.06, 0.6 + P.snout * 0.22))
+    head.add(createBox(P.headW * 0.68, P.headH * 0.5, P.snout * 0.42, skin, 0, -0.1, 0.6 + P.snout * 0.6))
+    head.add(createBox(P.headW * 0.74, 0.16, P.snout * 0.8, belly, 0, -P.headH * 0.42, 0.6 + P.snout * 0.4))
+    // 鼻孔隆起
+    ;[0.26, -0.26].forEach((x) => {
+      head.add(createBox(0.2, 0.16, 0.22, dark, x, P.headH * 0.2, 0.6 + P.snout * 0.74))
+    })
+    // 眼窝：鳄眼位于头顶，眼后有骨质隆起
+    ;[P.headW * 0.34, -P.headW * 0.34].forEach((x) => {
+      head.add(createBox(0.3, 0.26, 0.42, dark, x, P.headH * 0.5, 0.28))
+      head.add(createBox(0.2, 0.2, 0.12, M.eyeGold, x, P.headH * 0.5 + 0.02, 0.5))
+      head.add(createBox(0.08, 0.18, 0.13, M.black, x, P.headH * 0.5 + 0.02, 0.54))
+    })
+    // 牙齿：沿上颌缘排列
+    for (let i = 0; i < 8; i += 1) {
+      const z = 0.65 + i * (P.snout * 0.09)
+      ;[P.headW * 0.36, -P.headW * 0.36].forEach((x) => {
+        head.add(createBox(0.09, 0.16, 0.09, M.white, x, -P.headH * 0.3, z))
+      })
+    }
+  } else {
+    // 蜥蜴：短吻 + 大眼
+    head.add(createBox(P.headW * 0.78, P.headH * 0.8, P.snout * 0.55, skin, 0, -0.04, 0.5 + P.snout * 0.2))
+    head.add(createBox(P.headW * 0.56, P.headH * 0.55, P.snout * 0.4, skin, 0, -0.1, 0.5 + P.snout * 0.6))
+    head.add(createBox(P.headW * 0.6, 0.12, P.snout * 0.7, belly, 0, -P.headH * 0.42, 0.5 + P.snout * 0.35))
+    ;[P.headW * 0.5, -P.headW * 0.5].forEach((x) => {
+      head.add(createBox(0.2, 0.24, 0.26, M.black, x, 0.12, 0.3))
+      head.add(createBox(0.1, 0.16, 0.14, M.eyeGold, x + (x > 0 ? 0.06 : -0.06), 0.12, 0.32))
+    })
+    if (kind === 'frilled') {
+      // 褶伞蜥：颈后一圈扇形褶伞，向上和两侧展开，头与身体仍清晰可见。
+      // 参考图里褶伞为橙红底 + 黑色斑纹，伞面有放射状伞骨。
+      const frill = new THREE.Group()
+      frill.position.set(0, 0.15, -0.25)
+      // 伞面：立在颈后的一片扇形，宽度约等于头宽的 2.4 倍
+      const fw = P.headW * 2.4
+      frill.add(createBox(fw, 0.5, 0.1, accent, 0, 0.2, 0))
+      frill.add(createBox(fw * 0.92, 0.5, 0.1, accent, 0, 0.65, 0))
+      frill.add(createBox(fw * 0.72, 0.42, 0.1, accent, 0, 1.05, 0))
+      frill.add(createBox(fw * 0.44, 0.3, 0.1, accent, 0, 1.36, 0))
+      // 伞面下缘向两侧下垂的窄边
+      ;[1, -1].forEach((s) => {
+        frill.add(createBox(0.1, 0.75, 0.5, accent, s * fw * 0.5, -0.1, -0.2))
+      })
+      // 黑色斑纹
+      ;[[0.42, 0.45], [-0.42, 0.45], [0.36, 0.9], [-0.36, 0.9], [0, 0.62], [0, 1.12]]
+        .forEach(([x, y]) => {
+          frill.add(createBox(fw * 0.18, 0.2, 0.12, dark, x * fw * 0.5, y, 0.01))
+        })
+      // 伞骨：放射状支撑条
+      for (let i = 0; i < 5; i += 1) {
+        const a = -0.72 + i * 0.36
+        const rib = createBox(0.06, fw * 0.62, 0.06, dark, Math.sin(a) * fw * 0.3, 0.68, 0.03)
+        rib.rotation.z = -a
+        frill.add(rib)
+      }
+      head.add(frill)
+      frill.userData.isFrill = true
+      // 张开的嘴：参考图里常张嘴威慑，露出白色口腔
+      head.add(createBox(P.headW * 0.5, 0.08, P.snout * 0.6, M.white, 0, -P.headH * 0.34, 0.5 + P.snout * 0.4))
+    }
+    if (kind === 'tuatara') {
+      // 楔齿蜥：头顶后部一簇棘刺
+      ;[-0.2, 0, 0.2].forEach((x) => {
+        head.add(createBox(0.1, 0.24, 0.14, dark, x, P.headH * 0.5 + 0.08, -0.1))
+      })
+    }
+  }
+
+  // 四肢：鳄类短而粗壮并横向伸展，蜥蜴类较细长
+  const legs = []
+  const legPos = [
+    [P.w * 0.52, P.len * 0.3], [-P.w * 0.52, P.len * 0.3],
+    [P.w * 0.52, -P.len * 0.3], [-P.w * 0.52, -P.len * 0.3]
+  ]
+  legPos.forEach(([x, z], i) => {
+    const leg = new THREE.Group()
+    leg.position.set(x, -P.h * 0.2, z)
+    const s = x > 0 ? 1 : -1
+    // 大腿横向伸出，再向下到脚掌
+    leg.add(createBox(P.legW * 1.6, P.legW, P.legW * 1.2, skin, s * P.legW * 0.7, -0.02, 0))
+    leg.add(createBox(P.legW, P.legH, P.legW, skin, s * P.legW * 1.3, -P.legH * 0.5, 0))
+    leg.add(createBox(P.legW * 1.5, P.legW * 0.5, P.legW * 1.8, dark, s * P.legW * 1.45, -P.legH, P.legW * 0.3))
+    body.add(leg)
+    legs.push(leg)
+    leg.userData.phase = i < 2 ? 0 : Math.PI
+  })
+
+  // 尾：侧扁长尾，分段摆动
+  const tail = new THREE.Group()
+  tail.position.set(0, 0, -P.len * 0.3)
+  body.add(tail)
+  const segs = []
+  let parent = tail
+  const segCount = kind === 'croc' ? 5 : 4
+  for (let i = 0; i < segCount; i += 1) {
+    const seg = new THREE.Group()
+    seg.position.set(0, 0, i === 0 ? -0.1 : -P.len * 0.16)
+    const k = 1 - i * 0.16
+    const h = kind === 'croc' ? P.h * 0.85 * k : P.h * 0.6 * k
+    seg.add(createBox(P.w * 0.75 * k, h, P.len * 0.17, skin, 0, 0, -P.len * 0.08))
+    if (kind === 'croc') {
+      // 尾部背棱
+      seg.add(createBox(0.22, 0.2, P.len * 0.1, dark, 0, h * 0.5 + 0.05, -P.len * 0.08))
+    }
+    if (kind === 'tuatara' && i < 3) {
+      seg.add(createBox(0.1, 0.22, 0.16, dark, 0, h * 0.5 + 0.08, -P.len * 0.08))
+    }
+    parent.add(seg)
+    segs.push(seg)
+    parent = seg
+  }
+
+  let frillOpen = 1
+  return {
+    root,
+    update(t) {
+      // 爬行步态：对角腿交替
+      legs.forEach((leg, i) => {
+        const ph = (i === 0 || i === 3) ? 0 : Math.PI
+        leg.rotation.y = Math.sin(t * 2.6 + ph) * 0.32
+        leg.rotation.z = Math.max(0, Math.sin(t * 2.6 + ph + 1.2)) * 0.18 * (leg.position.x > 0 ? 1 : -1)
+      })
+      // 尾部左右摆
+      segs.forEach((seg, i) => {
+        seg.rotation.y = Math.sin(t * 2.6 - i * 0.6) * (kind === 'croc' ? 0.2 : 0.16)
+      })
+      // 身体轻微起伏
+      body.rotation.y = Math.sin(t * 2.6) * 0.05
+      body.position.y = bodyY + Math.sin(t * 5.2) * 0.015
+      // 褶伞轻微开合呼吸
+      const frill = head.children.find(c => c.userData.isFrill)
+      if (frill) {
+        frillOpen = 1 + Math.sin(t * 1.4) * 0.05
+        frill.scale.set(frillOpen, frillOpen, 1)
+      }
+      if (kind === 'croc') {
+        // 鳄：下颌缓慢开合
+        head.rotation.x = Math.max(0, Math.sin(t * 0.7)) * 0.06
+      }
+    },
+    trigger() {}
+  }
+}
+
 /** 海龟：扁壳 + 头 + 四鳍 */
 function makeTurtle(o = {}) {
   const shell = mat(o.color || '#6f8f62')
   const shellDark = mat(o.shellDark || '#4d6b42')
   const skin = mat(o.skin || '#9db98c')
+  const scute = mat(o.scute || '#3a4f34')
   const root = new THREE.Group()
   root.position.y = 0.9
   const g = new THREE.Group()
   root.add(g)
 
-  g.add(createBox(2.6, 0.9, 3.0, shell, 0, 0, 0))
-  g.add(createBox(2.2, 0.2, 2.6, shellDark, 0, 0.5, 0))
+  // 榄蠵龟：背甲呈心形，前宽后尖；绿海龟背甲较圆
+  const heart = !!o.heart
+  g.add(createBox(heart ? 2.9 : 2.6, 0.9, heart ? 2.6 : 3.0, shell, 0, 0, heart ? 0.1 : 0))
+  g.add(createBox(heart ? 2.0 : 2.2, 0.9, heart ? 1.2 : 2.6, shell, 0, 0, heart ? -1.5 : 0))
+  if (heart) g.add(createBox(1.1, 0.75, 0.8, shell, 0, -0.05, -2.3))
+  g.add(createBox(heart ? 2.3 : 2.2, 0.2, heart ? 2.1 : 2.6, shellDark, 0, 0.5, heart ? 0.1 : 0))
   g.add(createBox(1.5, 0.15, 1.5, shell, 0, 0.62, 0))
+  // 盾片：中央一列椎盾 + 两侧各一列肋盾，块与块之间留缝（不做交叉线，避免像格子）
+  ;[-0.75, 0, 0.75].forEach((z) => {
+    g.add(createBox(0.6, 0.07, 0.58, scute, 0, 0.72, z))
+  })
+  ;[-0.75, 0, 0.75].forEach((z) => {
+    g.add(createBox(0.48, 0.06, 0.56, scute, 0.72, 0.62, z))
+    g.add(createBox(0.48, 0.06, 0.56, scute, -0.72, 0.62, z))
+  })
   const head = createBox(0.95, 0.8, 0.95, skin, 0, -0.05, 1.9)
   ;[0.28, -0.28].forEach((x) => {
     head.add(createBox(0.12, 0.12, 0.1, M.black, x, 0.12, 0.5))
@@ -1435,6 +2052,112 @@ function makeHopper(o = {}) {
 }
 
 /** 鱼类：纺锤体 + 背鳍 + 摆动的尾鳍，小丑鱼等带条纹。 */
+/**
+ * 鮟鱇鱼：球形身体 + 巨大上翘口部 + 细密利齿 + 背鳍第一棘演化的发光钓竿。
+ * 之前 anglerfish-ind 套用通用鱼骨架（纺锤体 + 小嘴），与实拍参考图差异极大。
+ */
+function makeAnglerfish(o = {}) {
+  const body = mat(o.color || '#3a3040')
+  const dark = mat(o.dark || '#1e1824')
+  const bellyMat = mat(o.belly || '#5a4e60')
+  const lure = mat(o.lure || '#8ae8ff')
+  const finMat = mat(o.fin || '#4a4054')
+  const root = new THREE.Group()
+  root.position.y = 1.3
+  const g = new THREE.Group()
+  root.add(g)
+
+  // 球形躯干：前大后小，头部占身体大半
+  g.add(createBox(2.4, 2.3, 2.2, body, 0, 0, 0))
+  g.add(createBox(2.8, 2.7, 1.5, body, 0, 0.05, 0.3))
+  g.add(createBox(1.7, 1.6, 1.6, body, 0, 0.05, -1.6))
+  g.add(createBox(0.95, 0.9, 1.3, body, 0, 0.1, -2.8))
+  g.add(createBox(2.3, 0.6, 2.0, bellyMat, 0, -1.2, 0.1))
+  // 体表疣突
+  ;[[0.9, 1.0, 0.4], [-0.8, 1.1, 0.9], [0.3, 1.3, -0.5], [-0.5, 1.2, -1.2], [1.2, 0.4, -0.6], [-1.25, 0.3, 0.2]]
+    .forEach(([x, y, z]) => {
+      g.add(createBox(0.2, 0.18, 0.2, dark, x, y, z))
+    })
+
+  // 巨口：上翘，下颌突出，口裂几乎占满头宽
+  const jaw = new THREE.Group()
+  jaw.position.set(0, -0.35, 1.05)
+  g.add(jaw)
+  // 上颌
+  g.add(createBox(2.5, 0.7, 0.9, body, 0, 0.75, 1.2))
+  // 下颌（可开合）
+  jaw.add(createBox(2.3, 0.55, 1.1, body, 0, -0.35, 0.45))
+  jaw.add(createBox(1.9, 0.4, 0.6, body, 0, -0.3, 1.15))
+  jaw.add(createBox(1.7, 0.2, 1.0, dark, 0, -0.02, 0.45))
+  // 口腔内部
+  g.add(createBox(1.9, 0.5, 0.2, mat('#5a1a22'), 0, 0.25, 1.05))
+  // 利齿：上下颌各一排细长齿
+  for (let i = 0; i < 9; i += 1) {
+    const x = -0.96 + i * 0.24
+    const h = 0.34 + ((i * 3) % 4) * 0.06
+    // 上齿向下
+    g.add(createBox(0.09, h, 0.09, M.white, x, 0.42 - h * 0.5, 1.62))
+    // 下齿向上
+    jaw.add(createBox(0.09, h, 0.09, M.white, x * 0.92, -0.02 + h * 0.5, 1.42))
+  }
+
+  // 小眼：深海种类眼睛退化
+  ;[0.82, -0.82].forEach((x) => {
+    g.add(createBox(0.26, 0.26, 0.14, M.eyeWhite, x, 0.85, 1.62))
+    g.add(createBox(0.13, 0.15, 0.15, M.black, x, 0.85, 1.66))
+  })
+
+  // 发光钓竿：背鳍第一棘前移至吻上，末端有发光拟饵
+  const rod = new THREE.Group()
+  rod.position.set(0, 1.35, 0.9)
+  rod.add(createBox(0.12, 0.9, 0.12, dark, 0, 0.4, 0.15))
+  rod.add(createBox(0.11, 0.8, 0.11, dark, 0, 1.05, 0.5))
+  rod.add(createBox(0.1, 0.5, 0.1, dark, 0, 1.5, 0.95))
+  // 拟饵
+  rod.add(createBox(0.34, 0.34, 0.34, lure, 0, 1.72, 1.25))
+  rod.add(createBox(0.5, 0.12, 0.5, mat('#d8f8ff'), 0, 1.72, 1.25))
+  rod.rotation.x = 0.25
+  g.add(rod)
+
+  // 胸鳍：短小，位置靠后
+  const fins = []
+  ;[1, -1].forEach((s) => {
+    const fin = new THREE.Group()
+    fin.position.set(s * 1.35, -0.2, -0.5)
+    fin.add(createBox(0.75, 0.5, 0.14, finMat, s * 0.4, 0, -0.2))
+    fin.add(createBox(0.4, 0.7, 0.12, finMat, s * 0.75, 0.05, -0.4))
+    g.add(fin)
+    fins.push(fin)
+  })
+
+  // 背鳍与臀鳍：后部上下各一
+  g.add(createBox(0.14, 0.75, 1.2, finMat, 0, 0.95, -1.7))
+  g.add(createBox(0.12, 0.5, 0.8, finMat, 0, 1.35, -1.95))
+  g.add(createBox(0.12, 0.55, 1.0, finMat, 0, -0.85, -1.8))
+
+  // 尾：扇形尾鳍
+  const tail = new THREE.Group()
+  tail.position.set(0, 0.1, -3.4)
+  tail.add(createBox(0.16, 1.1, 0.9, finMat, 0, 0, -0.45))
+  tail.add(createBox(0.12, 1.7, 0.5, finMat, 0, 0, -1.0))
+  g.add(tail)
+
+  return {
+    root,
+    update(t) {
+      // 下颌缓慢开合，露出利齿
+      jaw.rotation.x = Math.max(0, Math.sin(t * 1.1)) * 0.3
+      // 钓竿前后摆动
+      rod.rotation.x = 0.25 + Math.sin(t * 1.7) * 0.2
+      rod.rotation.z = Math.sin(t * 1.1) * 0.12
+      fins.forEach((f, i) => { f.rotation.y = Math.sin(t * 2.4 + i * 1.4) * 0.35 })
+      tail.rotation.y = Math.sin(t * 2.2) * 0.3
+      root.position.y = 1.3 + Math.sin(t * 0.9) * 0.14
+    },
+    trigger() {}
+  }
+}
+
 function makeFish(o = {}) {
   const body = mat(o.color || '#6a8fa8')
   const light = mat(o.light || '#f2e6d2')
@@ -3889,6 +4612,60 @@ const WHALE_NO_BLOWHOLE = new Set([
   'harp-seal', 'dugong'
 ])
 
+/** 鲨鱼体型分档：大白鲨粗壮 / 鲸鲨宽扁大头 / 礁鲨修长。 */
+const SHARK_KIND = {
+  'great-white-shark': 'white',
+  'whale-shark': 'whale',
+  'reef-shark': 'reef'
+}
+
+/** 鲨鱼按物种的配色（背 / 腹 / 鳍 / 斑点）。 */
+const SHARK_OPTS = {
+  'great-white-shark': { color: '#6a7a88', belly: '#f2f5f7', fin: '#566674', dark: '#2a343c' },
+  'whale-shark': { color: '#5a6a7c', belly: '#eef2f5', fin: '#4c5a6a', dark: '#2a3440', spot: '#f6f8fa' },
+  'reef-shark': { color: '#7a8c9a', belly: '#f0f3f5', fin: '#64767e', dark: '#34404a' }
+}
+
+/** 海牛科：海牛与儒艮分走专用骨架，不再套鲸鱼。 */
+const SIRENIAN_OPTS = {
+  manatee: { color: '#7d8480', belly: '#9aa09a', dark: '#4a504c', algae: '#6f7f5e', dugong: false },
+  dugong: { color: '#8a8f8a', belly: '#a8aca6', dark: '#565a56', algae: '#7a8670', dugong: true }
+}
+
+/** 蝠鲼配色：背黑腹白，背部带白色肩斑。 */
+const MANTA_OPTS = {
+  'manta-ray': { color: '#2a2e38', belly: '#f2f4f6', dark: '#14161c', mark: '#dfe6ee' },
+  'manta-ray-ind': { color: '#343a46', belly: '#eef1f4', dark: '#1a1e26', mark: '#e8eef4' }
+}
+
+/** 爬行类：鳄鱼 / 褶伞蜥 / 楔齿蜥走四足爬行骨架，不再套蛇形。 */
+const REPTILE_OPTS = {
+  'nile-croc': { kind: 'croc', color: '#5c6a52', belly: '#c8c49a', dark: '#2e3628' },
+  crocodile: { kind: 'croc', color: '#5c6a52', belly: '#c8c49a', dark: '#2e3628' },
+  'frilled-lizard': { kind: 'frilled', color: '#8a6a48', belly: '#d8b888', dark: '#2e2018', accent: '#c8602a' },
+  tuatara: { kind: 'tuatara', color: '#7a7a52', belly: '#c8c498', dark: '#3a3a26' }
+}
+
+/** 海龟按物种区分壳形与色斑。 */
+const TURTLE_OPTS = {
+  'green-sea-turtle': { color: '#5f7a52', shellDark: '#3f5638', skin: '#8aa678', scute: '#2f4230' },
+  'olive-ridley': { color: '#6f7a4e', shellDark: '#4e5a34', skin: '#8f9a6a', scute: '#3a4426', heart: true }
+}
+
+/**
+ * 鲸类专属特征：
+ *   noDorsal  无背鳍（露脊鲸）
+ *   callosities 头部白色胼胝体（露脊鲸）
+ *   bowJaw   弓形下颌（露脊鲸）
+ *   tusk     独角鲸螺旋长牙
+ *   melon    圆钝额隆（独角鲸 / 白鲸）
+ */
+const WHALE_OPTS = {
+  'southern-right-whale': { color: '#2c3238', belly: '#3a4046', noDorsal: true, callosities: true, bowJaw: true },
+  'right-whale': { color: '#2a3036', belly: '#383e44', noDorsal: true, callosities: true, bowJaw: true },
+  narwhal: { color: '#8a9aa8', belly: '#e8eef2', noDorsal: true, tusk: true, melon: true, mottled: true }
+}
+
 function resolve(shape, color, id, opts) {
   const c = color || '#b98a58'
   if (opts.force) {
@@ -3908,16 +4685,32 @@ function resolve(shape, color, id, opts) {
     return { kind: 'bird', make: () => makeBird(o), motion: 'swim' }
   }
   if (shape === 'snake') {
-    const croc = id === 'nile-croc' || id === 'crocodile'
-    return { kind: 'snake', make: () => makeSnake({ color: c, croc }), motion: 'swim' }
+    // 鳄鱼 / 蜥蜴 / 楔齿蜥不再套蛇形骨架
+    if (REPTILE_OPTS[id]) return { kind: 'reptile', make: () => makeReptile(REPTILE_OPTS[id]), motion: 'walk' }
+    return { kind: 'snake', make: () => makeSnake({ color: c }), motion: 'swim' }
   }
-  if (shape === 'turtle') return { kind: 'turtle', make: () => makeTurtle({ color: c }), motion: 'swim' }
+  if (shape === 'turtle') return { kind: 'turtle', make: () => makeTurtle({ ...(TURTLE_OPTS[id] || {}), color: (TURTLE_OPTS[id] || {}).color || c }), motion: 'swim' }
   if (shape === 'whale' || shape === 'dolphin') {
+    // 海牛 / 儒艮走海牛科专用骨架
+    if (SIRENIAN_OPTS[id]) return { kind: 'sirenian', make: () => makeSirenian(SIRENIAN_OPTS[id]), motion: 'swim' }
     const blowhole = shape === 'whale' && !WHALE_NO_BLOWHOLE.has(id)
-    return { kind: 'whale', make: () => makeWhale({ color: c, blowhole }), motion: 'swim' }
+    const wo = { ...(WHALE_OPTS[id] || {}), color: (WHALE_OPTS[id] || {}).color || c, blowhole }
+    return { kind: 'whale', make: () => makeWhale(wo), motion: 'swim' }
   }
-  if (shape === 'shark') return { kind: 'shark', make: () => makeWhale({ color: c, shark: true }), motion: 'swim' }
+  if (shape === 'shark') {
+    // 蝠鲼另走专用骨架（菱形宽翼 + 鞭尾）
+    if (id.startsWith('manta-ray')) {
+      const mo = { ...(MANTA_OPTS[id] || {}), color: (MANTA_OPTS[id] || {}).color || c }
+      return { kind: 'manta', make: () => makeManta(mo), motion: 'swim' }
+    }
+    // 鲨鱼按物种分体型
+    const sharkKind = SHARK_KIND[id] || 'reef'
+    const so = { ...(SHARK_OPTS[id] || {}), color: (SHARK_OPTS[id] || {}).color || c, kind: sharkKind }
+    return { kind: 'shark', make: () => makeShark(so), motion: 'swim' }
+  }
   if (shape === 'fish') {
+    // 鮟鱇鱼走专用骨架（球形 + 巨口 + 发光钓竿）
+    if (id === 'anglerfish-ind') return { kind: 'angler', make: () => makeAnglerfish({ color: c }), motion: 'swim' }
     const o = { ...(FISH_OPTS[id] || {}), color: (FISH_OPTS[id] || {}).color || c }
     return { kind: 'fish', make: () => makeFish(o), motion: 'swim' }
   }
