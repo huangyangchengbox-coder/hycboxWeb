@@ -5079,7 +5079,9 @@ function resolve(shape, color, id, opts) {
     // 蝠鲼另走专用骨架（菱形宽翼 + 鞭尾）
     if (id.startsWith('manta-ray')) {
       const mo = { ...(MANTA_OPTS[id] || {}), color: (MANTA_OPTS[id] || {}).color || c }
-      return { kind: 'manta', make: () => makeManta(mo), motion: 'swim' }
+      // fit:'span' —— 蝠鲼极扁（翼展/厚度约 11.6），若按 y 高度归一化，
+      // 同样「高度」下翼展会被放大成蓝鲸体长的两倍，改为按最大跨度归一化。
+      return { kind: 'manta', make: () => makeManta(mo), motion: 'swim', fit: 'span' }
     }
     // 鲨鱼按物种分体型
     const sharkKind = SHARK_KIND[id] || 'reef'
@@ -5126,7 +5128,11 @@ export function boxCritter(shape, color, id = '', opts = {}) {
   inner.updateMatrixWorld(true)
   const bounds = new THREE.Box3().setFromObject(inner)
   const h = Math.max(0.001, bounds.max.y - bounds.min.y)
-  const scale = (opts.height || 2.0) / h
+  // 默认按 y 高度归一化；扁平翼展型（fit:'span'）改按最大水平跨度归一化，
+  // 否则「目标高度」对蝠鲼这类模型毫无约束力。
+  const span = Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z)
+  const measure = spec.fit === 'span' ? Math.max(0.001, span) : h
+  const scale = (opts.height || 2.0) / measure
 
   const outer = new THREE.Group()
   const fit = new THREE.Group()
@@ -5140,6 +5146,8 @@ export function boxCritter(shape, color, id = '', opts = {}) {
   outer.userData.motion = spec.motion
   outer.userData.boxKind = spec.kind
   outer.userData.loopFly = !!inst.loopFly
+  // 模型「最大水平跨度 / 高度」，供场景按跨度归一化的物种换算真实高度
+  outer.userData.aspect = h > 0 ? span / h : 1
   // 共享几何/材质不随单个场景释放
   outer.traverse((o) => { o.userData.fromCreatureCache = true })
   return outer

@@ -174,6 +174,16 @@ const SIZE_OVERRIDES = {
 }
 
 /**
+ * 翼展型动物（极扁模型）：曲线输出的是「站立高度」，但蝠鲼厚度只有半米，
+ * 用高度描述它没有意义，模型也改成按最大跨度归一化（boxCreatures 的 fit:'span'）。
+ * 这里直接给目标跨度（世界单位），按同展区物种标定：大白鲨体长约 12.5、鲸鲨 19.8、蓝鲸 27.3。
+ */
+const SPAN_TARGETS = {
+  'manta-ray': 13, // 真实翼展 9m，取略大于大白鲨，保留「巨大扁平剪影」的观感
+  'manta-ray-ind': 7.2 // 真实翼展 5m，与巨蝠鲼保持 9:5 的真实比例
+}
+
+/**
  * 把 habitats.js 的 size 字段解析成「米 + 测量维度」。
  * 维度决定怎么折算成模型高度：身高/肩高直接可用，翼展要打折，体长是长度不是高度。
  */
@@ -229,8 +239,11 @@ function sizeToSceneHeight(meters, isOcean = false) {
  */
 const LAND_SHAPES = new Set(['quad', 'bird', 'tall', 'snake'])
 
-/** 物种 id → 场景目标高度。覆盖表优先，其次按文字描述换算。 */
+/** 物种 id → 场景目标高度。翼展型走跨度表，其余覆盖表优先，其次按文字描述换算。 */
 function animalSceneHeight(animal, isOcean = false) {
+  // 翼展型的目标值是「跨度」，先折算成 critter 需要的归一化基准
+  const span = SPAN_TARGETS[animal.id]
+  if (span) return span / ANIMAL_BASE_SCALE
   const aquatic = isOcean && !LAND_SHAPES.has(animal.shape)
   const override = SIZE_OVERRIDES[animal.id]
   if (override) return sizeToSceneHeight(override, aquatic)
@@ -517,7 +530,13 @@ export class ZooScene {
         const targetHeight = animalSceneHeight(animal, isOcean)
         const variation = instanceVariation(animal.id, index)
         const mesh = critter(animal.shape, animal.color, animal.id, targetHeight)
-        mesh.scale.setScalar(ANIMAL_BASE_SCALE * variation.scale)
+        const baseScale = ANIMAL_BASE_SCALE * variation.scale
+        mesh.scale.setScalar(baseScale)
+        // 翼展型模型极扁：标签、阴影、点击热区都要按真实厚度算，
+        // 否则标签会飘到半空、热区球心高到点不中。aspect 由 boxCritter 实测写入。
+        const isSpan = !!SPAN_TARGETS[animal.id]
+        const worldSpan = targetHeight * baseScale
+        const worldHeight = isSpan ? worldSpan / (mesh.userData.aspect || 2) : worldSpan
         const spot = animalSpots[index] || fallbackSpot(index, animals.length)
         // 海洋动物略微下沉，更像在水里游动
         mesh.position.set(spot.x, isOcean ? 0.45 : 0.16, spot.z)
@@ -525,12 +544,15 @@ export class ZooScene {
         mesh.traverse((o) => { o.userData.fromCreatureCache = true })
         // 脚下的软阴影：半径跟着体型走，大动物影子大。
         // 必须挂在 occupants（未缩放）而不是 zone（scale=1.8），否则位置和大小都会被二次放大。
-        const shadowRadius = Math.max(0.5, targetHeight * 0.72) * ANIMAL_BASE_SCALE * variation.scale * 0.85
+        const shadowRadius = isSpan
+          ? worldSpan * 0.55 * 0.85
+          : Math.max(0.5, targetHeight * 0.72) * baseScale * 0.85
         const shadow = contactShadow(shadowRadius)
         shadow.position.set(spot.x, (isOcean ? 0.45 : 0.16) + 0.03, spot.z)
         mesh.userData.contactShadow = shadow
-        const hitRadius = Math.max(0.45, targetHeight * 0.55) * ANIMAL_BASE_SCALE * variation.scale
-        const hitY = Math.max(0.55, targetHeight * 0.55) * ANIMAL_BASE_SCALE * variation.scale
+        // 翼展型的热区按跨度撑开（否则只有中间一小块可点），球心则贴着身体
+        const hitRadius = isSpan ? worldSpan * 0.55 : Math.max(0.45, targetHeight * 0.55) * baseScale
+        const hitY = isSpan ? Math.max(0.55, worldHeight * 0.6) : Math.max(0.55, targetHeight * 0.55) * baseScale
         const hit = new THREE.Mesh(
           new THREE.SphereGeometry(hitRadius, 8, 8),
           new THREE.MeshBasicMaterial({ visible: false })
@@ -548,9 +570,9 @@ export class ZooScene {
           habitatId: habitat.id,
           local: new THREE.Vector3(spot.x, hitY, spot.z),
           phase: variation.phase,
-          labelOffset: targetHeight * ANIMAL_BASE_SCALE * variation.scale + 0.35,
+          labelOffset: (isSpan ? worldHeight : worldSpan) + 0.35,
           // 世界坐标下的实际高度，聚焦时据此决定机位远近
-          height: targetHeight * ANIMAL_BASE_SCALE * variation.scale
+          height: worldSpan
         })
       })
 
