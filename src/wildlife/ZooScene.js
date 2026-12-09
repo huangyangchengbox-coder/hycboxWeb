@@ -155,39 +155,87 @@ function buildInsectProp(kind, item, scale = 1.3) {
 }
 
 /**
- * 把 habitats.js 的 size 字段解析成「米」为单位的体长/身高。
- * 支持：体长、身高、肩高、甲长、翼展、壳长、足展、体长可达等。
- * 体重会被忽略（返回 0）。
+ * 少数物种的 size 字段只有体重或无法换算的描述（如「多样」「触手可伸展 30 m」），
+ * 解析不出可用尺寸，这里直接给成年个体的肩高/体长（米）。
+ * 不填会落到兜底 1.1m，导致狮子、棕熊比大象还大。
  */
-function parseSizeMeters(sizeText) {
-  const text = String(sizeText || '')
-  if (/体重|kg|千克/.test(text)) return 0
-  // 单位换算：mm < cm < m。昆虫数据是毫米（如「5–8 mm」），
-  // 早期只判断 cm，导致 5–8mm 被当成 6.5 米，比例系统失真。
-  const unit = /\bmm\b/.test(text) ? 0.001 : /\bcm\b/.test(text) ? 0.01 : 1
-  const m = text.match(/([0-9]+(?:\.[0-9]+)?)\s*[–~〜-]\s*([0-9]+(?:\.[0-9]+)?)/)
-  if (m) {
-    const a = parseFloat(m[1])
-    const b = parseFloat(m[2])
-    return ((a + b) / 2) * unit
-  }
-  const single = text.match(/([0-9]+(?:\.[0-9]+)?)/)
-  if (single) return parseFloat(single[1]) * unit
-  return 0
+const SIZE_OVERRIDES = {
+  'african-lion': 1.2, // 雄狮肩高约 1.2m
+  'european-brown-bear': 1.05, // 棕熊肩高约 1.0–1.3m
+  'grizzly-bear': 1.05,
+  'american-bison': 1.6, // 美洲野牛肩高约 1.5–2.0m
+  'polar-bear': 1.35, // 北极熊肩高约 1.2–1.6m
+  'amur-tiger': 1.05, // 原文是「体长 3.7m 含尾」，含尾长度不能当肩高
+  'bengal-tiger': 1.05,
+  'coral-reef-fish': 0.3, // 鱼群按单尾体长算
+  'portuguese-man-o-war': 0.35 // 僧帽水母伞体很小，30m 是触手
 }
 
 /**
- * 真实体长（米）→ 场景目标高度（米）。
- * 用平方根压缩，避免蓝鲸 30m 与磷虾 5cm 差异过大；同时给最小可读尺寸。
+ * 把 habitats.js 的 size 字段解析成「米 + 测量维度」。
+ * 维度决定怎么折算成模型高度：身高/肩高直接可用，翼展要打折，体长是长度不是高度。
  */
+function parseSize(sizeText) {
+  const text = String(sizeText || '')
+  if (!text || /体重|kg|千克|多样/.test(text)) return null
+  // 单位换算：mm < cm < m。昆虫数据是毫米（如「5–8 mm」），
+  // 早期只判断 cm，导致 5–8mm 被当成 6.5 米，比例系统失真。
+  const unit = /\bmm\b/.test(text) ? 0.001 : /\bcm\b/.test(text) ? 0.01 : 1
+  let axis = 'length'
+  if (/翼展/.test(text)) axis = 'wingspan'
+  else if (/身高|肩高|站高/.test(text)) axis = 'height'
+  const range = text.match(/([0-9]+(?:\.[0-9]+)?)\s*[–~〜-]\s*([0-9]+(?:\.[0-9]+)?)/)
+  let meters = 0
+  if (range) {
+    meters = ((parseFloat(range[1]) + parseFloat(range[2])) / 2) * unit
+  } else {
+    const single = text.match(/([0-9]+(?:\.[0-9]+)?)/)
+    if (single) meters = parseFloat(single[1]) * unit
+  }
+  if (!meters || meters <= 0) return null
+  return { meters, axis }
+}
+
+/**
+ * 各维度折算成「站立高度」的系数。
+ * 模型会被归一化到目标高度，所以「体长」直接当高度会把虎、鳄鱼拉得过高；
+ * 四足动物体长通常含尾，取 0.5 更接近肩高。翼展约为站高的 2.2 倍，取 0.45。
+ */
+const AXIS_TO_HEIGHT = { height: 1, length: 0.5, wingspan: 0.45 }
+
+/**
+ * 真实尺寸（米）→ 场景目标高度（米）。
+ * 用对数压缩而不是平方根：平方根在中段压得太狠，导致狮子和大象几乎一样大；
+ * 对数既能保住小动物的区分度（蛙 < 兔 < 狐），又不会让 30m 的鲸鱼撑爆场景。
+ */
+const SIZE_CURVE = {
+  land: { base: 0.42, k: 0.09, min: 0.26, max: 2.4 },
+  // 海洋展区是独立区域，鲸类可以更夸张一点，但不宜整体放大，否则海獭会比熊猫大
+  ocean: { base: 0.5, k: 0.09, min: 0.28, max: 3.6 }
+}
+
 function sizeToSceneHeight(meters, isOcean = false) {
-  if (!meters || meters <= 0) return 1.6
-  // 海洋动物在水里可以稍微显大一点，否则鲸类也会显得过小
-  const base = isOcean ? 0.42 : 0.36
-  const h = base * Math.sqrt(meters)
-  const min = isOcean ? 0.35 : 0.32
-  const max = isOcean ? 3.6 : 2.8
-  return Math.max(min, Math.min(max, h))
+  const cfg = isOcean ? SIZE_CURVE.ocean : SIZE_CURVE.land
+  if (!meters || meters <= 0) return 1.1
+  const h = cfg.base * Math.log(1 + meters / cfg.k)
+  return Math.max(cfg.min, Math.min(cfg.max, h))
+}
+
+/**
+ * 海洋展区里混着北极熊、驯鹿、北极狼这类陆生兽类，不能整区按水生曲线放大，
+ * 否则驯鹿会比大象还高。四足和鸟类一律走陆地曲线。
+ */
+const LAND_SHAPES = new Set(['quad', 'bird', 'tall', 'snake'])
+
+/** 物种 id → 场景目标高度。覆盖表优先，其次按文字描述换算。 */
+function animalSceneHeight(animal, isOcean = false) {
+  const aquatic = isOcean && !LAND_SHAPES.has(animal.shape)
+  const override = SIZE_OVERRIDES[animal.id]
+  if (override) return sizeToSceneHeight(override, aquatic)
+  const parsed = parseSize(animal.size)
+  if (!parsed) return sizeToSceneHeight(0, aquatic)
+  const meters = parsed.meters * (AXIS_TO_HEIGHT[parsed.axis] ?? 1)
+  return sizeToSceneHeight(meters, aquatic)
 }
 
 function hashSeed(text) {
@@ -464,8 +512,7 @@ export class ZooScene {
         })
         : []
       animals.forEach((animal, index) => {
-        const realMeters = parseSizeMeters(animal.size)
-        const targetHeight = sizeToSceneHeight(realMeters, isOcean)
+        const targetHeight = animalSceneHeight(animal, isOcean)
         const variation = instanceVariation(animal.id, index)
         const mesh = critter(animal.shape, animal.color, animal.id, targetHeight)
         mesh.scale.setScalar(ANIMAL_BASE_SCALE * variation.scale)
