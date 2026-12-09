@@ -167,6 +167,8 @@ const SIZE_OVERRIDES = {
   'polar-bear': 1.35, // 北极熊肩高约 1.2–1.6m
   'amur-tiger': 1.05, // 原文是「体长 3.7m 含尾」，含尾长度不能当肩高
   'bengal-tiger': 1.05,
+  'mountain-lion': 0.7, // 「体长 2.75m」含尾，肩高实际约 0.7m
+  'giant-anteater': 0.6, // 「体长 2.4m」含尾，肩高实际约 0.6m
   'coral-reef-fish': 0.3, // 鱼群按单尾体长算
   'portuguese-man-o-war': 0.35 // 僧帽水母伞体很小，30m 是触手
 }
