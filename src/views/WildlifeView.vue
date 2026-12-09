@@ -873,6 +873,7 @@ function enterInsectWorld(item) {
 
 function onLabel(lab) {
   if (lab.kind === 'zoozone') openHabitat(lab.id)
+  else if (lab.kind === 'zooanthill') router.push('/antking')
   else if (lab.kind === 'zooanimal') {
     const item = animals.find((animal) => animal.id === lab.id)
     if (item) openAnimal(item)
@@ -1051,7 +1052,11 @@ onMounted(() => {
   zooScene = new ZooScene(zooCanvasRef.value, {
     onSelect: (meta) => {
       if (!meta) return
-      // 蛇、地标、月亮是模块入口，不是展品，先分流再谈面板
+      // 蚁洞、蛇、地标、月亮是模块入口，不是展品，先分流再谈面板
+      if (meta.type === 'anthill') {
+        router.push('/antking')
+        return
+      }
       if (meta.type === 'snake') {
         returnTo.value = meta.habitatId || zoneId.value
         pickSnake(meta.id)

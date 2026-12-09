@@ -65,6 +65,13 @@ const routes = [
         meta: { public: true, immersive: true }
       },
       {
+        // 蚂蚁巢穴切面：从非洲区的蚁洞进入
+        path: 'antking',
+        name: 'antking',
+        component: () => import('../views/AntKingView.vue'),
+        meta: { public: true, immersive: true }
+      },
+      {
         path: 'migration',
         name: 'migration',
         component: () => import('../views/MigrationView.vue'),

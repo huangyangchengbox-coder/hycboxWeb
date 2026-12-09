@@ -198,6 +198,15 @@ function buildAntMarch(scene, { mainMesh, spot, scale, item, index, hit, shadow,
   nest.traverse((o) => { o.userData.fromCreatureCache = true })
   scene.occupants.add(nest)
 
+  // 蚁洞是独立入口：点它进入剖面巢穴场景，不是打开蚂蚁详情
+  const nestHit = new THREE.Mesh(
+    new THREE.SphereGeometry(0.75, 8, 8),
+    new THREE.MeshBasicMaterial({ visible: false })
+  )
+  nestHit.position.set(nestX, GROUND_Y + 0.32, nestZ)
+  nestHit.userData = { kind: 'zooanthill', id: 'ant-nest' }
+  scene.occupants.add(nestHit)
+
   // 路径中间带一点横向摆动，避免蚂蚁走成一条笔直的线
   const dirX = Math.cos(ang)
   const dirZ = Math.sin(ang)
@@ -262,7 +271,7 @@ function buildAntMarch(scene, { mainMesh, spot, scale, item, index, hit, shadow,
     })
   }
 
-  return { marchers, curve, curveLen, nest, hit, shadow }
+  return { marchers, curve, curveLen, nest, nestHit, hit, shadow }
 }
 
 /**
@@ -486,7 +495,8 @@ const LABEL_KIND = {
   animal: 'zooanimal',
   plant: 'zooplant',
   snake: 'zoosnake',
-  landmark: 'zoolandmark'
+  landmark: 'zoolandmark',
+  anthill: 'zooanthill'
 }
 
 /** 夜行动物：夜里不睡，其余物种在夜间观察时停止动作。 */
@@ -1023,6 +1033,7 @@ export class ZooScene {
       // 蚁群和蚁洞属于同一个展品：聚焦时只留一只蚂蚁在走会很怪，整群一起显隐
       if (entry.march) {
         entry.march.nest.visible = on
+        entry.march.nestHit.visible = on
         entry.march.marchers.forEach((a) => {
           a.mesh.visible = on
           if (a.hit) a.hit.visible = on
@@ -1183,11 +1194,19 @@ export class ZooScene {
         e.march.marchers.forEach((a) => {
           if (a.hit && a.hit !== e.hit && a.hit.visible) hits.push(a.hit)
         })
+        // 蚁洞命中体也纳入拾取：点在洞上要进巢穴场景，而不是选中蚂蚁
+        if (e.march.nestHit?.visible) hits.push(e.march.nestHit)
       }
     }
     const found = this.raycaster.intersectObjects(hits, false)
     if (!found.length) return
     const picked = found[0].object
+    // 蚁洞是专门的入口，不走展品聚焦
+    const anthill = this.entries.find((e) => e.march?.nestHit === picked)
+    if (anthill) {
+      this.onSelect?.({ type: 'anthill', habitatId: anthill.habitatId })
+      return
+    }
     let entry = this.entries.find((e) => e.hit === picked)
     if (!entry) entry = this.entries.find((e) => e.march?.marchers.some((a) => a.hit === picked))
     if (!entry) return
@@ -1283,7 +1302,7 @@ export class ZooScene {
     const snakeCount = this.entries.filter((e) => e.mesh.visible && e.kind === 'snake').length
     const showSnakeLabels = snakeCount <= 4
     // 标签优先级：动物 > 地标 > 植物 > 蛇；小动物在全景视角下隐藏标签
-    const priority = { zooanimal: 0, zoolandmark: 1, zooplant: 2, zoosnake: 3 }
+    const priority = { zooanimal: 0, zoolandmark: 1, zooplant: 2, zoosnake: 3, zooanthill: 1 }
     const candidates = []
     for (const entry of this.entries) {
       if (!entry.mesh.visible) continue
@@ -1309,6 +1328,22 @@ export class ZooScene {
         selected: entry.id === this.focusedId,
         _prio: priority[LABEL_KIND[entry.kind]] || 9
       })
+      // 蚁洞单独标一个「进入蚁穴」，让人知道这里不是普通展品而是场景入口
+      if (entry.march?.nestHit?.visible) {
+        const np = entry.march.nestHit.position
+        world.set(np.x, np.y + 0.55, np.z).project(this.camera)
+        if (world.z <= 1) {
+          candidates.push({
+            id: entry.id,
+            name: '进入蚁穴',
+            kind: 'zooanthill',
+            x: (world.x * 0.5 + 0.5) * width,
+            y: (-world.y * 0.5 + 0.5) * height,
+            selected: false,
+            _prio: priority.zooanthill
+          })
+        }
+      }
     }
     // 标签防重叠：按优先级排序，近距离冲突时只保留高优先级
     candidates.sort((a, b) => (a._prio - b._prio) || (a.y - b.y))
