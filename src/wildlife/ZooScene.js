@@ -174,13 +174,15 @@ const SIZE_OVERRIDES = {
 }
 
 /**
- * 翼展型动物（极扁模型）：曲线输出的是「站立高度」，但蝠鲼厚度只有半米，
- * 用高度描述它没有意义，模型也改成按最大跨度归一化（boxCreatures 的 fit:'span'）。
- * 这里直接给目标跨度（世界单位），按同展区物种标定：大白鲨体长约 12.5、鲸鲨 19.8、蓝鲸 27.3。
+ * 翼展型 / 扁长型动物（极扁模型）：曲线输出的是「站立高度」，但蝠鲼厚度只有半米、
+ * 尼罗鳄贴地爬行，用高度描述它们没有意义，模型也改成按最大跨度归一化（boxCreatures 的 fit:'span'）。
+ * 这里直接给目标跨度（世界单位），按同展区物种标定：大白鲨体长约 12.5、鲸鲨 19.8、蓝鲸 27.3、
+ * 非洲象体长约 6.1、孟加拉虎约 1.9。
  */
 const SPAN_TARGETS = {
   'manta-ray': 13, // 真实翼展 9m，取略大于大白鲨，保留「巨大扁平剪影」的观感
-  'manta-ray-ind': 7.2 // 真实翼展 5m，与巨蝠鲼保持 9:5 的真实比例
+  'manta-ray-ind': 7.2, // 真实翼展 5m，与巨蝠鲼保持 9:5 的真实比例
+  'nile-croc': 3.4 // 真实体长 4.5m，按园区体长类标定取 3.4，短于非洲象、长于虎
 }
 
 /**
@@ -533,8 +535,10 @@ export class ZooScene {
         const baseScale = ANIMAL_BASE_SCALE * variation.scale
         mesh.scale.setScalar(baseScale)
         // 翼展型模型极扁：标签、阴影、点击热区都要按真实厚度算，
-        // 否则标签会飘到半空、热区球心高到点不中。aspect 由 boxCritter 实测写入。
-        const isSpan = !!SPAN_TARGETS[animal.id]
+        // 否则标签会飘到半空、热区球心高到点不中。
+        // 以模型自身的归一化方式为准（userData.fitSpan），不单靠 SPAN_TARGETS 表，
+        // 避免表里配了但模型没走 span 分支时把尺寸算飞。
+        const isSpan = mesh.userData.fitSpan === true
         const worldSpan = targetHeight * baseScale
         const worldHeight = isSpan ? worldSpan / (mesh.userData.aspect || 2) : worldSpan
         const spot = animalSpots[index] || fallbackSpot(index, animals.length)

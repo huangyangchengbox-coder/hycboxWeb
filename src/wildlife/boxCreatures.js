@@ -5064,7 +5064,13 @@ function resolve(shape, color, id, opts) {
   }
   if (shape === 'snake') {
     // 鳄鱼 / 蜥蜴 / 楔齿蜥不再套蛇形骨架
-    if (REPTILE_OPTS[id]) return { kind: 'reptile', make: () => makeReptile(REPTILE_OPTS[id]), motion: 'walk' }
+    if (REPTILE_OPTS[id]) {
+      const ro = REPTILE_OPTS[id]
+      // 鳄鱼扁长（体长/身高约 6.8），按 y 高度归一化会把体长拉到 9 世界单位，
+      // 比大象还长一半；改按最大跨度归一化，与蝠鲼同一套机制。
+      const fit = ro.kind === 'croc' ? 'span' : undefined
+      return { kind: 'reptile', make: () => makeReptile(ro), motion: 'walk', fit }
+    }
     return { kind: 'snake', make: () => makeSnake({ color: c }), motion: 'swim' }
   }
   if (shape === 'turtle') return { kind: 'turtle', make: () => makeTurtle({ ...(TURTLE_OPTS[id] || {}), color: (TURTLE_OPTS[id] || {}).color || c }), motion: 'swim' }
@@ -5148,6 +5154,8 @@ export function boxCritter(shape, color, id = '', opts = {}) {
   outer.userData.loopFly = !!inst.loopFly
   // 模型「最大水平跨度 / 高度」，供场景按跨度归一化的物种换算真实高度
   outer.userData.aspect = h > 0 ? span / h : 1
+  // 是否按最大跨度归一化（此时「目标高度」的语义是目标跨度）
+  outer.userData.fitSpan = spec.fit === 'span'
   // 共享几何/材质不随单个场景释放
   outer.traverse((o) => { o.userData.fromCreatureCache = true })
   return outer
