@@ -16,7 +16,8 @@ import { snakesForZone } from './snakes.js'
 import { buildAtlasSnake } from './snakeBuilder.js'
 import { insectsForZone } from './insects.js'
 import {
-  flowerClusterProp, foodCrumbProp, leafProp, webProp, grassTuftProp, logProp
+  flowerClusterProp, foodCrumbProp, leafProp, webProp, grassTuftProp, logProp,
+  antNestProp, antCarryProp
 } from './insectProps.js'
 
 const CAM = {
@@ -108,7 +109,8 @@ function insectBehaviorOf(item) {
     return { kind: 'nectar', prop: 'flower', propScale: 1.35, baseY: 1.95, dipY: 0.45 }
   }
   if (id === 'ant') {
-    return { kind: 'carry', prop: 'food', propScale: 1.55, baseY: GROUND_Y + 0.02 }
+    // 蚂蚁搬家：从洞口沿路径把食物搬回巢，参照 ant_move 场景的做法
+    return { kind: 'march', prop: 'food', propScale: 1.55, baseY: GROUND_Y + 0.02 }
   }
   if (id === 'caterpillar' || id === 'ladybug') {
     // 叶子往侧面挪一点，让叶子从虫子身下露出来，不然绿虫趴绿叶子看不出在叶子上
@@ -152,6 +154,115 @@ function buildInsectProp(kind, item, scale = 1.3) {
   }
   if (prop) prop.scale.setScalar(scale)
   return prop
+}
+
+/**
+ * 蚂蚁搬家：参照 ant_move_sonnet.html 的做法——
+ * 在洞口和食物堆之间拉一条曲线，一群蚂蚁沿曲线往返；往巢里走时背着蚁卵 / 种子 / 叶片 / 面包屑，
+ * 空手返回食物堆再取一件。
+ *
+ * 和参考实现的差异：园区是静态场景、没有「旧巢 / 新巢」两处剧情，
+ * 所以固定成「洞口 ↔ 食物堆」的循环，并且蚂蚁数量压到 8 只，避免几十只小方块糊成一片。
+ */
+function buildAntMarch(scene, { mainMesh, spot, scale, item, index, hit, shadow, poly }) {
+  // 队列长度要和蚂蚁体长匹配：间距小于体长就会首尾叠在一起，看不出是「排队」
+  const COUNT = 6
+  // 洞口方向按物种 id 定，保证每次进场位置一致（不会每帧抖）
+  const baseAng = ((hashSeed(`${item.id}-${index}`) % 360) * Math.PI) / 180
+  // 洞口朝展区质心方向摆：食物堆常常已经贴边，朝外放会掉进水塘或围栏外
+  let ang = baseAng
+  if (poly && poly.length) {
+    let cx = 0
+    let cz = 0
+    for (const [x, z] of poly) { cx += x; cz += z }
+    cx /= poly.length
+    cz /= poly.length
+    if (Math.hypot(cx - spot.x, cz - spot.z) > 0.5) ang = Math.atan2(cz - spot.z, cx - spot.x)
+  }
+  // 距离从远到近试，保证洞口落在围栏内且离边线有余量
+  let dist = 4.2
+  let nestX = spot.x + Math.cos(ang) * dist
+  let nestZ = spot.z + Math.sin(ang) * dist
+  if (poly) {
+    for (let k = 0; k < 5; k += 1) {
+      nestX = spot.x + Math.cos(ang) * dist
+      nestZ = spot.z + Math.sin(ang) * dist
+      if (pointInPolygon(nestX, nestZ, poly) && distanceToEdge(nestX, nestZ, poly) > 1.4) break
+      dist -= 0.7
+    }
+  }
+
+  const nest = antNestProp()
+  nest.position.set(nestX, GROUND_Y - 0.02, nestZ)
+  nest.rotation.y = ang
+  nest.traverse((o) => { o.userData.fromCreatureCache = true })
+  scene.occupants.add(nest)
+
+  // 路径中间带一点横向摆动，避免蚂蚁走成一条笔直的线
+  const dirX = Math.cos(ang)
+  const dirZ = Math.sin(ang)
+  // 两端各留出半个道具的距离：起点停在洞口外沿，终点停在食物堆边缘，
+  // 否则蚂蚁会走进洞里或插进食物块中间
+  const startX = nestX - dirX * 0.5
+  const startZ = nestZ - dirZ * 0.5
+  const endX = spot.x + dirX * 0.45
+  const endZ = spot.z + dirZ * 0.45
+  const mid = new THREE.Vector3(
+    (startX + endX) / 2 + Math.cos(ang + 1.5) * 0.85,
+    GROUND_Y,
+    (startZ + endZ) / 2 + Math.sin(ang + 1.5) * 0.85
+  )
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(startX, GROUND_Y, startZ),
+    mid,
+    new THREE.Vector3(endX, GROUND_Y, endZ)
+  ], false, 'centripetal')
+  const curveLen = Math.max(0.001, curve.getLength())
+
+  const marchers = []
+  for (let i = 0; i < COUNT; i += 1) {
+    let mesh = mainMesh
+    if (i > 0) {
+      mesh = critter('ant', item.color, 'ant', 1.0)
+      mesh.scale.setScalar(scale * instanceVariation("ant-crew", index * 6 + i).scale)
+      mesh.traverse((o) => { o.userData.fromCreatureCache = true })
+      scene.occupants.add(mesh)
+    }
+    // 四件搬运物挂在模型前方（+z 是蚂蚁朝向），同一时刻只显示一件
+    const items = []
+    for (let k = 0; k < 4; k += 1) {
+      const cargo = antCarryProp(k)
+      // 局部坐标：+z 朝前、y 在背上，蚂蚁模型归一化后高 1、长约 3.5
+      cargo.position.set(0, 0.9, 1.5)
+      cargo.visible = false
+      mesh.add(cargo)
+      items.push(cargo)
+    }
+    // 每只蚂蚁都给命中体：蚁群在移动，只靠一只主蚂蚁的命中球根本点不中。
+    // 命中体统一指向同一个昆虫 id，点哪只都打开同一份详情。
+    let antHit = hit
+    if (i > 0) {
+      antHit = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 8, 8),
+        new THREE.MeshBasicMaterial({ visible: false })
+      )
+      antHit.userData = { kind: 'zooinsect', id: item.id }
+      scene.occupants.add(antHit)
+    }
+    marchers.push({
+      mesh,
+      hit: antHit,
+      // 沿路径的进度错开，整队蚂蚁才会拉开间距而不是叠在一起
+      s: i / COUNT,
+      dir: i % 2 === 0 ? 1 : -1,
+      speed: 0.42 + (i % 3) * 0.07,
+      seed: i * 1.7,
+      carry: -1,
+      items
+    })
+  }
+
+  return { marchers, curve, curveLen, nest, hit, shadow }
 }
 
 /**
@@ -593,16 +704,15 @@ export class ZooScene {
         const mesh = critter(item.shape, item.color, item.id, 1.0)
         const flying = item.insect === 'fly'
         const variation = instanceVariation(item.id, index)
-        // 体型等比：园区里所有展品共用一套「视觉高度」标准——
-        // 小型动物（赤狐/浣熊/雪兔）≈0.75，中型≈1.5，大型 3~5。
-        // 昆虫取小型动物档：飞行类翅膀展开视觉上更大，给 1.0；爬行类 0.82。
-        // 这样昆虫不再比动物还大，仍是「放大示意」但比例与整园一致。
-        const scale = (flying ? 1.0 : 0.82) * variation.scale
+        // 体型：昆虫要明显小于小型动物（赤狐 0.75、雪兔 0.6）。
+        // 早先给到 1.0 / 0.82，结果蚂蚁比黑背胡狼还长一倍，整群蚂蚁像一堆大虫子。
+        // 蚂蚁模型扁长（体长约为高度的 3.5 倍），同样高度下比别的虫显大，单独再压一档。
+        const scale = (flying ? 0.45 : item.id === 'ant' ? 0.18 : 0.35) * variation.scale
         mesh.scale.setScalar(scale)
         const spot = insectSpots[index] || fallbackSpot(index + 2, insects.length + 2)
 
         // 行为道具：让昆虫「在做对应的事」——蜜蜂/蝴蝶有花丛可采，
-        // 蚂蚁围着食物碎屑，毛毛虫/瓢虫趴在叶子上，蚱蜢在草丛，甲虫在倒木，蜘蛛在网心。
+        // 蚂蚁把食物碎屑搬回巢，毛毛虫/瓢虫趴在叶子上，蚱蜢在草丛，甲虫在倒木，蜘蛛在网心。
         const behavior = insectBehaviorOf(item)
         let prop = null
         if (behavior.prop) {
@@ -622,29 +732,13 @@ export class ZooScene {
         mesh.rotation.y = index * 1.3 + variation.phase * 0.2
         mesh.traverse((o) => { o.userData.fromCreatureCache = true })
 
-        // 蚂蚁成群：主蚂蚁 + 3 只同伴围着食物碎屑，一起合力搬运。
-        // 同伴只作装饰，不加命中体，点击仍落在主蚂蚁上。
-        const crew = []
-        if (behavior.kind === 'carry') {
-          for (let i = 0; i < 3; i += 1) {
-            const mate = critter('ant', item.color, 'ant', 1.0)
-            mate.scale.setScalar(scale * instanceVariation('ant-crew', index * 3 + i).scale)
-            mate.traverse((o) => { o.userData.fromCreatureCache = true })
-            const a = (i / 3) * Math.PI * 2 + 0.6
-            mate.position.set(spot.x + Math.cos(a) * 1.0, baseY, spot.z + Math.sin(a) * 1.0)
-            mate.rotation.y = -a + Math.PI / 2 + Math.PI
-            this.occupants.add(mate)
-            crew.push(mate)
-          }
-        }
-
         // 飞行的昆虫不落地，不给投影；爬行的统一贴在地面上
-        const shadow = flying ? null : contactShadow(0.4)
+        const shadow = flying ? null : contactShadow(behavior.kind === 'march' ? 0.28 : 0.4)
         if (shadow) {
           shadow.position.set(spot.x, GROUND_Y + 0.03, spot.z)
           mesh.userData.contactShadow = shadow
         }
-        const hitRadius = 0.62
+        const hitRadius = behavior.kind === 'march' ? 0.42 : 0.62
         const hitY = baseY + scale * 0.5
         const hit = new THREE.Mesh(
           new THREE.SphereGeometry(hitRadius, 8, 8),
@@ -652,6 +746,13 @@ export class ZooScene {
         )
         hit.position.set(spot.x, hitY, spot.z)
         hit.userData = { kind: 'zooinsect', id: item.id }
+
+        // 蚂蚁搬家：洞口 ↔ 食物堆之间往返，参照 ant_move_sonnet.html。
+        // 放在 hit 之后建，蚁群才能把命中球一起接管（蚂蚁在动，固定命中点会点不中）。
+        const march = behavior.kind === 'march'
+          ? buildAntMarch(this, { mainMesh: mesh, spot, scale, item, index, hit, shadow, poly })
+          : null
+
         push({
           id: item.id,
           kind: 'animal',
@@ -664,11 +765,11 @@ export class ZooScene {
           local: new THREE.Vector3(spot.x, hitY, spot.z),
           phase: variation.phase,
           // 蚂蚁的标签要抬得更高：它站的位置是圆环边，标签压下来正好盖住中间的食物堆
-          labelOffset: baseY + scale * (behavior.kind === 'carry' ? 2.4 : 1.25),
+          labelOffset: baseY + scale * (behavior.kind === 'march' ? 1.9 : 1.25),
           height: scale * 1.6,
           prop,
-          crew,
-          // 行为：nectar 采蜜 / carry 搬食物 / perch 停歇 / web 守网 / grass 草丛 / hover 盘旋
+          march,
+          // 行为：nectar 采蜜 / march 蚂蚁搬家 / perch 停歇 / web 守网 / grass 草丛 / hover 盘旋
           insect: {
             flying,
             cx: spot.x,
@@ -775,12 +876,12 @@ export class ZooScene {
   /**
    * 昆虫「在做对应的事」：按行为类型驱动位置与朝向。
    *   nectar：绕花丛小幅盘旋，俯冲时下降吸蜜（蜜蜂 / 蝴蝶）
-   *   carry ：围着食物碎屑缓慢绕行，模拟合力搬运（蚂蚁）
+   *   march ：沿洞口到食物堆的路径往返搬运（蚂蚁）
    *   perch ：贴伏在道具上，只做轻微起伏（毛毛虫 / 瓢虫 / 甲虫 / 蜘蛛）
    *   grass ：草丛里小幅跳跃（蚱蜢）
    *   hover ：普通空中盘旋（蜻蜓）
    */
-  #animateInsect(entry, bug, t) {
+  #animateInsect(entry, bug, t, dt) {
     const mesh = entry.mesh
     const p = bug.phase
     if (bug.kind === 'nectar') {
@@ -794,24 +895,40 @@ export class ZooScene {
       mesh.rotation.y = -a + Math.PI / 2
       // 俯冲时头略向下，像把口器探进花心
       mesh.rotation.x = dip * 0.28
-    } else if (bug.kind === 'carry') {
-      // 主蚂蚁 + 同伴围着食物绕行，速度很慢。
-      // 朝向 = 圆心方向（π 翻转），看着像一群蚂蚁一起把食物推着走，而不是背对食物逃开。
-      const a = t * 0.28 + p
-      const r = 1.0
-      const place = (obj, ang, radius, seed) => {
-        obj.position.x = bug.cx + Math.cos(ang) * radius
-        obj.position.z = bug.cz + Math.sin(ang) * radius
-        obj.position.y = bug.baseY + Math.abs(Math.sin(t * 6 + seed)) * 0.03
-        obj.rotation.y = -ang + Math.PI / 2 + Math.PI
+    } else if (bug.kind === 'march') {
+      // 蚂蚁搬家：沿「洞口 ↔ 食物堆」的曲线往返。
+      // 往食物堆走时空手，折返时背上货物——这样队列里始终有负重和空手的交替，像真的在搬。
+      const m = entry.march
+      if (m) {
+        for (let i = 0; i < m.marchers.length; i += 1) {
+          const a = m.marchers[i]
+          a.s += (a.dir * a.speed * dt) / m.curveLen
+          if (a.s >= 1) {
+            // 到食物堆：装货，掉头
+            a.s = 1
+            a.dir = -1
+            a.carry = (i + Math.floor(t * 0.5)) % 4
+            a.items.forEach((it, k) => { it.visible = k === a.carry })
+          } else if (a.s <= 0) {
+            // 到洞口：卸货，空手返回
+            a.s = 0
+            a.dir = 1
+            a.carry = -1
+            a.items.forEach((it) => { it.visible = false })
+          }
+          const p2 = m.curve.getPointAt(a.s)
+          const tan = m.curve.getTangentAt(a.s)
+          a.mesh.position.set(p2.x, GROUND_Y + 0.02, p2.z)
+          // +z 是蚂蚁朝向，转身时整体翻转 180°
+          a.mesh.rotation.y = Math.atan2(tan.x * a.dir, tan.z * a.dir)
+          a.hit?.position.set(p2.x, GROUND_Y + 0.18, p2.z)
+          // 主蚂蚁的模型动画外层已经调过，这里只补同伴
+          if (i > 0) a.mesh.userData.animate?.(t, a.seed)
+        }
+        // 接地阴影跟着主蚂蚁走
+        const lead = m.marchers[0].mesh.position
+        if (m.shadow) m.shadow.position.set(lead.x, GROUND_Y + 0.03, lead.z)
       }
-      place(mesh, a, r, p)
-      // 三只同伴均匀分布，与主蚂蚁一起把食物围在中间
-      entry.crew?.forEach((mate, i) => {
-        const ang = a + ((i + 1) / 4) * Math.PI * 2
-        place(mate, ang, r * 0.94, p + i * 1.3)
-        mate.userData.animate?.(t, i * 1.7)
-      })
     } else if (bug.kind === 'web') {
       // 守在网心：极缓慢地左右转体巡视，几乎不动
       mesh.position.y = bug.baseY + Math.sin(t * 1.1 + p) * 0.015
@@ -901,9 +1018,16 @@ export class ZooScene {
       entry.mesh.visible = on
       entry.hit.visible = on
       if (entry.shadow) entry.shadow.visible = on
-      // 行为道具（花丛 / 食物 / 叶子…）与同伴蚂蚁跟着昆虫一起显隐
+      // 行为道具（花丛 / 食物 / 叶子…）跟着昆虫一起显隐
       if (entry.prop) entry.prop.visible = on
-      if (entry.crew) entry.crew.forEach((mate) => { mate.visible = on })
+      // 蚁群和蚁洞属于同一个展品：聚焦时只留一只蚂蚁在走会很怪，整群一起显隐
+      if (entry.march) {
+        entry.march.nest.visible = on
+        entry.march.marchers.forEach((a) => {
+          a.mesh.visible = on
+          if (a.hit) a.hit.visible = on
+        })
+      }
     }
   }
 
@@ -1050,10 +1174,22 @@ export class ZooScene {
         return
       }
     }
-    const hits = this.entries.filter((e) => e.hit.visible).map((e) => e.hit)
+    // 蚁群的每只蚂蚁都有自己的命中体（移动中只有一只可点太难了），
+    // 这些额外命中体不在 entries 里，要一并纳入拾取，再反查回所属展品。
+    const hits = []
+    for (const e of this.entries) {
+      if (e.hit?.visible) hits.push(e.hit)
+      if (e.march) {
+        e.march.marchers.forEach((a) => {
+          if (a.hit && a.hit !== e.hit && a.hit.visible) hits.push(a.hit)
+        })
+      }
+    }
     const found = this.raycaster.intersectObjects(hits, false)
     if (!found.length) return
-    const entry = this.entries.find((e) => e.hit === found[0].object)
+    const picked = found[0].object
+    let entry = this.entries.find((e) => e.hit === picked)
+    if (!entry) entry = this.entries.find((e) => e.march?.marchers.some((a) => a.hit === picked))
     if (!entry) return
     // 动物和植物走聚焦；蛇和地标只上报，由页面决定打开哪个模块
     if (entry.kind === 'animal' || entry.kind === 'plant') {
@@ -1232,7 +1368,7 @@ export class ZooScene {
           // 昆虫行为动画：聚焦单只时停住，避免模型飘出镜头
           const bug = entry.insect
           if (bug && !this.nightFocus && this.focusedId !== entry.id) {
-            this.#animateInsect(entry, bug, t)
+            this.#animateInsect(entry, bug, t, dt)
           }
         }
       }

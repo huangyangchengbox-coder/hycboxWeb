@@ -250,6 +250,109 @@ export function logProp() {
   return g
 }
 
+/**
+ * 蚂蚁洞：中央凹陷的暗色洞口 + 挖出来的一圈土粒 + 外围散落的土屑。
+ * 洞口不做成纯黑圆盘（俯视看像贴了个贴纸），而是「深坑 + 环状土埂」，
+ * 配合园区斜俯视机位才读得出「洞」的层次。底部对齐 y=0。
+ */
+export function antNestProp() {
+  const g = new THREE.Group()
+  const soil = mat('#8a6a44')
+  const soilDark = mat('#6b4f30')
+  const soilLight = mat('#a88458')
+  const hole = mat('#120a05')
+
+  // 洞口：下沉的暗色圆面，比土埂低一点
+  const pit = new THREE.Mesh(
+    (() => {
+      const key = 'nestpit|0.32'
+      let geo = geoCache.get(key)
+      if (!geo) {
+        // 用扁圆柱代替平铺圆片：顶面略高于地面，斜俯视时不会被地面 z-fighting 吃掉
+        geo = new THREE.CylinderGeometry(0.32, 0.34, 0.05, 22)
+        geo.userData.shared = true
+        geoCache.set(key, geo)
+      }
+      return geo
+    })(),
+    hole
+  )
+  // 抬到土埂内沿之上，避免和地面 / 环体 z-fighting 导致「洞心是地面色」
+  pit.position.y = 0.1
+  g.add(pit)
+
+  // 环形土埂：用压扁的圆环勾出「一圈挖出来的土」，
+  // 比一堆小方块更容易在斜俯视机位下读出「洞」的形状。
+  const mound = new THREE.Mesh(
+    (() => {
+      const key = 'nestmound'
+      let geo = geoCache.get(key)
+      if (!geo) {
+        geo = new THREE.TorusGeometry(0.44, 0.15, 6, 22)
+        geo.userData.shared = true
+        geoCache.set(key, geo)
+      }
+      return geo
+    })(),
+    soil
+  )
+  mound.rotation.x = Math.PI / 2
+  mound.position.y = 0.05
+  // Torus 在 xy 平面、厚度沿局部 z；旋转后局部 z 就是世界 y，压 z 才是压厚度
+  mound.scale.set(1, 1, 0.62)
+  mound.castShadow = true
+  g.add(mound)
+
+  // 土埂上零星几块高出来的土，打破圆环过于规整的轮廓
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2 + 0.3
+    const r = 0.44 + (i % 2) * 0.06
+    const h = 0.09 + (i % 3) * 0.025
+    const b = box(0.17, h, 0.14, i % 2 ? soilDark : soilLight,
+      Math.cos(a) * r, h / 2 + 0.02, Math.sin(a) * r)
+    b.rotation.y = -a
+    g.add(b)
+  }
+
+  // 洞外散落的土屑，让边界不那么规整
+  const scatter = [
+    [0.72, 0.35, 0.1], [-0.66, -0.44, 0.09], [0.2, -0.78, 0.11],
+    [-0.34, 0.8, 0.08], [0.86, -0.22, 0.07]
+  ]
+  scatter.forEach(([x, z, s], i) => {
+    const b = box(s * 1.5, s * 0.6, s * 1.3, i % 2 ? soilDark : soil, x, s * 0.3, z)
+    b.rotation.y = i * 0.9
+    g.add(b)
+  })
+  return g
+}
+
+/**
+ * 蚂蚁搬的东西：蚁卵 / 种子 / 叶片 / 面包屑。
+ * 尺寸按「略小于蚂蚁身体」给，挂在蚂蚁模型前方（+z 是蚂蚁朝向）。
+ */
+export function antCarryProp(index) {
+  const kind = ((index % 4) + 4) % 4
+  if (kind === 0) {
+    // 蚁卵：乳白色椭圆
+    return sphere(0.13, mat('#f2ead6', { roughness: 0.5 }), 0, 0, 0, 0.85, 0.8, 1.15)
+  }
+  if (kind === 1) {
+    // 种子：深棕小椭圆
+    return sphere(0.11, mat('#8a6a2a', { roughness: 0.75 }), 0, 0, 0, 0.8, 0.65, 1.2)
+  }
+  if (kind === 2) {
+    // 叶片：扁平方块，斜着扛在头上
+    const leaf = box(0.26, 0.02, 0.19, mat('#4f9a35'))
+    leaf.rotation.x = -0.22
+    return leaf
+  }
+  // 面包屑：不规则碎块
+  const crumb = box(0.17, 0.12, 0.15, mat('#e0b868', { roughness: 0.9 }))
+  crumb.rotation.set(0.2, 0.6, 0.1)
+  return crumb
+}
+
 export function clearInsectPropCaches() {
   // 几何与材质为共享单例，不释放
 }
