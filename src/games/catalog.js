@@ -14,6 +14,7 @@ export const CATEGORIES = [
   { id: 'all', name: '全部' },
   { id: 'terrain', name: '地形与场景' },
   { id: 'science', name: '科学模拟' },
+  { id: 'vfx', name: '技能特效' },
   { id: 'racing', name: '竞速驾驶' },
   { id: 'action', name: '动作射击' }
 ]
@@ -83,6 +84,23 @@ export const GAMES = [
     desc: '克尔度规下的黑洞：吸积盘发光、光线被引力弯曲，可以看到黑洞阴影与多普勒增亮。',
     keys: ['拖动 旋转', '滚轮 缩放'],
     points: ['按克尔度规的光线追踪', '吸积盘一侧因多普勒效应更亮']
+  },
+  {
+    id: 'elemental-casting',
+    type: 'iframe',
+    file: 'minigames/elemental-casting/index.html',
+    name: '元素沙盒',
+    en: 'ELEMENTAL SANDBOX',
+    icon: '❄️',
+    cat: 'vfx',
+    tag: '程序化特效',
+    desc: '六个技能的程序化特效沙盒：冰锥喷发、雷电链、陨石、光束、藤蔓缠绕与冰川王冠，都带 MOBA 式的地面瞄准指示器——直线施法甩出箭头，远程施法给出圆形范围。',
+    keys: ['Q / E / R / F / V / X 选技能', '左键 施法', '右键拖动 环绕', '滚轮 缩放', 'G 特效编辑器'],
+    points: [
+      '除角色模型外全部程序化生成：水晶几何体、闪电丝带、陨石裂面、粒子与 SDF 灼痕',
+      '938 个参数实时可调，按 P 暂停后还能继续改，逐帧调整轮廓与配色',
+      '角色骨骼动画来自 Mixamo FBX，施法动作按技能切换'
+    ]
   },
   {
     id: 'pelican-bike',

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>元素沙盒 · 程序化冰霜与雷电特效</title>
+    <!-- 相对路径：页面位于 minigames/elemental-casting/index.html，静态资源由构建脚本平铺到同目录 -->
+    <link rel="preload" as="fetch" href="./models/Idle.fbx" crossorigin />
+    <!-- `crossorigin` 与 TextureLoader 的匿名请求保持一致 -->
+    <link rel="preload" as="image" href="./models/diffuse.png" crossorigin />
+    <style>/*__CSS__*/</style>
+  </head>
+  <body>
+    <canvas id="viewport"></canvas>
+
+    <!-- 启动遮罩 -->
+    <div id="loader" class="loader">
+      <div class="loader__inner">
+        <div class="loader__sigil">
+          <span class="sigil sigil--a"></span>
+          <span class="sigil sigil--b"></span>
+          <span class="sigil sigil--c"></span>
+          <span class="sigil sigil--d"></span>
+        </div>
+        <h1 class="loader__title">元素沙盒</h1>
+        <div class="loader__bar"><i id="loader-fill"></i></div>
+        <p class="loader__status" id="loader-status">正在凝聚水晶…</p>
+      </div>
+    </div>
+
+    <!-- HUD，由 src/ui/HUD.js 填充 -->
+    <div id="hud" class="hud" aria-live="polite"></div>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>
