@@ -858,14 +858,20 @@ export class ZooScene {
       marks.forEach((lm, index) => {
         const mesh = landmarkModel(lm.kind, {})
         mesh.scale.setScalar(LANDMARK_SCALE)
-        const spot = markSpots[index] || fallbackSpot(index, marks.length)
+        const edgeSpot = markSpots[index] || fallbackSpot(index, marks.length)
+        // 个别地标需要离开围栏边缘：spot 是世界坐标，且必须仍落在自己的区内
+        const custom = lm.spot && (!poly || pointInPolygon(lm.spot[0], lm.spot[1], poly))
+        const spot = custom ? { x: lm.spot[0], z: lm.spot[1] } : edgeSpot
         mesh.position.set(spot.x, 0.02, spot.z)
         mesh.rotation.y = (hashSeed(lm.id) % 63) / 10
+        // 蜂巢地标是一整棵树，比普通地标高得多：热区抬高放大，标签放到树冠上方
+        const isHive = lm.kind === 'beehive'
+        const hitY = (isHive ? 1.9 : 1.05) * LANDMARK_SCALE
         const hit = new THREE.Mesh(
-          new THREE.SphereGeometry(1.0 * LANDMARK_SCALE, 8, 8),
+          new THREE.SphereGeometry((isHive ? 1.65 : 1.0) * LANDMARK_SCALE, 8, 8),
           new THREE.MeshBasicMaterial({ visible: false })
         )
-        hit.position.set(spot.x, 1.05 * LANDMARK_SCALE, spot.z)
+        hit.position.set(spot.x, hitY, spot.z)
         hit.userData = { kind: 'zoolandmark', id: lm.id }
         push({
           id: lm.id,
@@ -875,7 +881,8 @@ export class ZooScene {
           hit,
           zone,
           habitatId: habitat.id,
-          local: new THREE.Vector3(spot.x, 1.05 * LANDMARK_SCALE, spot.z)
+          labelOffset: isHive ? 2.8 * LANDMARK_SCALE : undefined,
+          local: new THREE.Vector3(spot.x, hitY, spot.z)
         })
       })
 

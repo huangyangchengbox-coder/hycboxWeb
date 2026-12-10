@@ -31,7 +31,9 @@ export const LANDMARKS = [
   {
     id: 'hive-wild', region: 'europe', kind: 'beehive',
     name: '野外蜂巢', en: 'BEEHIVE', target: 'beehive',
-    hint: '树枝下悬挂的蜂巢，进去看内部切面'
+    hint: '树上挂着蜂巢，蜜蜂绕着飞；点进去看内部切面',
+    // 树比一般地标高，放在东缘会被右侧信息面板挡住，固定落在欧洲区中部空地（世界坐标）
+    spot: [0, -6]
   },
   {
     id: 'sandbox-lab', region: 'europe', kind: 'sandbox',

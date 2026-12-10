@@ -405,55 +405,103 @@ function buildCottage() {
   return g
 }
 
-/** 野外蜂巢：短树枝下悬挂的竖椭圆巢，配几只绕飞的小蜂。 */
+/** 野外蜂巢：一棵完整的树，横枝下挂竖椭圆蜂巢，一群蜜蜂绕巢飞。 */
 function buildBeehive() {
   const g = new THREE.Group()
-  const bark = M('#5b4126')
+  const bark = M('#6b4b2f')
+  const barkLight = M('#876342')
+  const leafDark = M('#356b32')
+  const leaf = M('#4c8f43')
+  const leafLight = M('#63a94e')
   const wax = M('#c7943f')
   const waxDark = M('#a87a2d')
+  const beeMat = M('#2c1c08')
+  const stripeMat = M('#f0b91e')
 
-  // 斜出的短枝
-  const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 1.9, 6), bark)
-  branch.position.set(-0.5, 1.95, 0)
-  branch.rotation.z = Math.PI / 2 - 0.18
-  branch.castShadow = true
-  g.add(branch)
+  // 根部土堆
+  const dirt = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.78, 0.14, 9), M('#7a6342'))
+  dirt.position.y = 0.07
+  dirt.receiveShadow = true
+  g.add(dirt)
 
-  // 巢柄
-  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.34, 6), bark)
-  stalk.position.y = 1.5
+  // 树干：略斜，给横枝留出伸展方向
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.28, 2.5, 7), bark)
+  trunk.position.set(0, 1.32, 0)
+  trunk.rotation.z = 0.06
+  trunk.castShadow = true
+  g.add(trunk)
+
+  // 两根上举的分叉
+  const forkL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.14, 1.25, 6), bark)
+  forkL.position.set(-0.44, 2.46, 0)
+  forkL.rotation.z = 0.72
+  forkL.castShadow = true
+  g.add(forkL)
+  const forkR = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.14, 1.15, 6), barkLight)
+  forkR.position.set(0.45, 2.42, 0.08)
+  forkR.rotation.z = -0.68
+  forkR.castShadow = true
+  g.add(forkR)
+
+  // 挂蜂巢的横枝，从树干左上伸出树冠外，让蜂巢露出来
+  const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.12, 3.4, 6), barkLight)
+  limb.position.set(-1.6, 2.62, 0.3)
+  limb.rotation.z = Math.PI / 2 - 0.12
+  limb.castShadow = true
+  g.add(limb)
+
+  // 低多边形树冠：几团交错的球，蜂巢一侧刻意留空
+  const crowns = [
+    [0.5, 3.08, -0.18, 0.62, leafDark],
+    [0.42, 3.18, 0.12, 0.72, leaf],
+    [0.05, 3.52, -0.05, 0.66, leafLight],
+    [0.66, 2.78, -0.22, 0.58, leafDark],
+    [-0.02, 2.86, 0.42, 0.62, leaf]
+  ]
+  crowns.forEach(([x, y, z, r, mat]) => {
+    const tuft = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), mat)
+    tuft.position.set(x, y, z)
+    tuft.scale.set(1.1, 0.82, 0.95)
+    tuft.castShadow = true
+    g.add(tuft)
+  })
+
+  // 挂在横枝外端并朝相机偏一点：园区是俯视角，巢若缩在树冠正下方会被叶子挡住
+  const HX = -3.3
+  const HY = 1.72
+  const HZ = 1.4
+  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.055, 0.42, 6), bark)
+  stalk.position.set(HX, HY + 0.89, HZ)
   g.add(stalk)
 
-  // 竖椭圆蜂巢：用球压扁成高大于宽的形状
-  const hive = new THREE.Mesh(new THREE.SphereGeometry(0.66, 12, 10), wax)
-  hive.scale.set(0.78, 1.05, 0.72)
-  hive.position.y = 0.78
+  const hive = new THREE.Mesh(new THREE.SphereGeometry(0.58, 12, 10), wax)
+  hive.position.set(HX, HY, HZ)
+  hive.scale.set(0.78, 1.12, 0.7)
   hive.castShadow = true
   g.add(hive)
 
-  // 几道环带，暗示层叠的蜡脾
-  for (let i = 0; i < 3; i += 1) {
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.5 - i * 0.04, 0.028, 5, 14), waxDark)
+  // 层叠的蜡带
+  for (let i = 0; i < 4; i += 1) {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.46 - i * 0.03, 0.024, 5, 14), waxDark)
     band.rotation.x = Math.PI / 2
-    band.position.y = 0.55 + i * 0.24
-    band.scale.set(0.78, 0.72, 1)
+    band.position.set(HX, HY - 0.38 + i * 0.22, HZ)
+    band.scale.set(0.78, 0.7, 1)
     g.add(band)
   }
 
   // 巢门
   const door = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), M('#3a2409'))
-  door.position.set(0, 0.55, 0.49)
+  door.position.set(HX, HY - 0.3, HZ + 0.4)
   door.scale.z = 0.4
   g.add(door)
 
-  // 绕飞的蜜蜂
+  // 绕巢飞行的蜜蜂：两条不同半径的轨道，高度错开
   const bees = []
-  const beeMat = M('#2c1c08')
-  for (let i = 0; i < 3; i += 1) {
+  for (let i = 0; i < 8; i += 1) {
     const bee = new THREE.Group()
-    bee.add(box(0.1, 0.06, 0.16, beeMat))
-    const stripe = box(0.105, 0.065, 0.05, M('#f0b91e'))
-    stripe.position.z = -0.03
+    bee.add(box(0.16, 0.09, 0.22, beeMat))
+    const stripe = box(0.17, 0.1, 0.075, stripeMat)
+    stripe.position.z = -0.05
     bee.add(stripe)
     g.add(bee)
     bees.push(bee)
@@ -461,9 +509,11 @@ function buildBeehive() {
 
   g.userData.animate = (t) => {
     bees.forEach((bee, i) => {
-      const a = t * 1.1 + i * 2.1
-      bee.position.set(Math.cos(a) * (1.05 + i * 0.12), 0.85 + Math.sin(a * 1.6 + i) * 0.28, Math.sin(a) * 0.6)
-      bee.rotation.y = -a
+      const a = t * 1.25 + i * (Math.PI * 2 / bees.length)
+      const rx = 1.0 + (i % 3) * 0.15
+      const rz = 0.6 + (i % 2) * 0.2
+      bee.position.set(HX + Math.cos(a) * rx, HY + Math.sin(a * 1.7 + i) * 0.36 + (i % 2) * 0.12, HZ + Math.sin(a) * rz)
+      bee.rotation.y = -a + Math.PI / 2
     })
   }
   return g
