@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>昆虫世界 3D</title>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{width:100%;height:100%;overflow:hidden;background:#0b1a10;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#fff;user-select:none}
@@ -125,7 +126,14 @@ const skyU={top:{value:new THREE.Color()},bot:{value:new THREE.Color()}};
 const sky=new THREE.Mesh(new THREE.SphereGeometry(600,32,16),new THREE.ShaderMaterial({
   uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:false,toneMapped:false,
   vertexShader:`varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`uniform vec3 top;uniform vec3 bot;varying vec3 vP;void main(){float h=clamp(vP.y*1.6+0.1,0.,1.);gl_FragColor=vec4(mix(bot,top,pow(h,0.7)),1.);#include <colorspace_fragment>\n}`
+  // `#include` 必须独占一行：three 的 resolveIncludes 用 /^[ \t]*#include +<...>/gm 匹配，
+  // 写在 `}` 同一行不会被替换，GLSL 编译器会直接报 "'#' : invalid character" 并且天空球不渲染。
+  fragmentShader:`uniform vec3 top;uniform vec3 bot;varying vec3 vP;
+void main(){
+  float h=clamp(vP.y*1.6+0.1,0.,1.);
+  gl_FragColor=vec4(mix(bot,top,pow(h,0.7)),1.);
+  #include <colorspace_fragment>
+}`
 }));
 sky.renderOrder=-10;
 scene.add(sky);

@@ -52,6 +52,25 @@ export function mountGlobeApp({
   if (!canvas) {
     throw new Error('Globe canvas element is required.')
   }
+  // 标签避让所需的尺寸与状态。
+  // 标签内容（城市名 + 经纬度 + 时间）宽度基本固定，所以尺寸只测一次缓存起来，
+  // 每帧只做十几个盒子的两两比较，不触发强制重排。
+  const LABEL_OFFSET = 16; // 与下方 transform 里的水平偏移保持一致
+  const LABEL_GAP = 6; // 两个标签之间至少留出的空隙（px）
+  const labelSizes = new Map();
+  const placedLastFrame = new Set();
+
+  function measureLabelSizes() {
+    for (const loc of CINEMATIC_LOCATIONS) {
+      const el = document.getElementById(`label-${loc.id}`);
+      if (!el) continue;
+      const prevDisplay = el.style.display;
+      el.style.display = "block";
+      labelSizes.set(loc.id, { w: el.offsetWidth || 0, h: el.offsetHeight || 0 });
+      el.style.display = prevDisplay;
+    }
+  }
+
   if (hudContainer) {
     hudContainer.innerHTML = "";
     for (const loc of CINEMATIC_LOCATIONS) {
@@ -80,6 +99,15 @@ export function mountGlobeApp({
       hudContainer.appendChild(labelEl);
     }
   }
+
+  // 标签落地后量一次尺寸；字体晚于首屏加载时宽度会变，等 fonts.ready 再量一次；
+  // 窗口尺寸变化会让标签左右翻转，也重新量。
+  measureLabelSizes();
+  if (document.fonts?.ready) {
+    document.fonts.ready.then(measureLabelSizes).catch(() => {});
+  }
+  window.addEventListener("resize", measureLabelSizes);
+
   let currentProgress = 0;
   let targetProgress = 10;
   const updateTimes = () => {
@@ -139,9 +167,58 @@ export function mountGlobeApp({
       }
     }, 200);
   };
+
+  /**
+   * 贪心避让：按权重从高到低依次落位，与已落位的标签相交就整条隐藏。
+   *
+   * 权重取 opacity，并给「上一帧已显示」的标签 +0.15 的加成——没有这个加成，
+   * 两个相邻城市（比如芝加哥和纽约）在 opacity 接近时会每帧互换胜负，标签闪烁。
+   * 圆点 beacon 不受影响，仍然全部显示，所以隐藏标签不会让人丢失位置信息。
+   */
+  function layoutLabels(locations, width) {
+    const candidates = [];
+    for (const loc of locations) {
+      if (loc.kind === "moon") continue;
+      if (!loc.visible || loc.opacity < 0.05) continue;
+      const size = labelSizes.get(loc.id);
+      if (!size || !size.w) continue;
+      const isLeft = loc.x < width / 2;
+      candidates.push({
+        id: loc.id,
+        x: isLeft ? loc.x - LABEL_OFFSET - size.w : loc.x + LABEL_OFFSET,
+        y: loc.y - size.h / 2,
+        w: size.w,
+        h: size.h,
+        score: loc.opacity + (placedLastFrame.has(loc.id) ? 0.15 : 0)
+      });
+    }
+
+    candidates.sort((a, b) => b.score - a.score);
+
+    const placed = [];
+    const shown = new Set();
+    for (const c of candidates) {
+      const collides = placed.some(
+        (p) =>
+          c.x < p.x + p.w + LABEL_GAP &&
+          p.x < c.x + c.w + LABEL_GAP &&
+          c.y < p.y + p.h + LABEL_GAP &&
+          p.y < c.y + c.h + LABEL_GAP
+      );
+      if (collides) continue;
+      placed.push(c);
+      shown.add(c.id);
+    }
+
+    placedLastFrame.clear();
+    for (const id of shown) placedLastFrame.add(id);
+    return shown;
+  }
+
   const handleLocationsUpdate = (locations) => {
     onEarthLabels?.(locations)
     const width = window.innerWidth;
+    const shownLabels = layoutLabels(locations, width);
     for (const loc of locations) {
       if (loc.kind === 'moon') continue
       const beaconEl = document.getElementById(`beacon-${loc.id}`);
@@ -156,7 +233,7 @@ export function mountGlobeApp({
         }
       }
       if (labelEl) {
-        if (loc.visible && loc.opacity >= 0.05) {
+        if (shownLabels.has(loc.id)) {
           const isLeft = loc.x < width / 2;
           labelEl.style.transform = `translate3d(${loc.x}px, ${loc.y}px, 0) ${isLeft ? "translate(calc(-100% - 16px), -50%)" : "translate(16px, -50%)"}`;
           labelEl.style.opacity = String(loc.opacity);
