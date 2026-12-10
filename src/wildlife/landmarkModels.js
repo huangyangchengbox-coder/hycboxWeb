@@ -495,17 +495,30 @@ function buildBeehive() {
   door.scale.z = 0.4
   g.add(door)
 
+  // 拾取用的隐形命中体：材质 visible=false 不影响 raycast，但不会画出来
+  const hitMat = new THREE.MeshBasicMaterial({ visible: false })
+  const hiveHit = new THREE.Mesh(new THREE.SphereGeometry(0.72, 8, 8), hitMat)
+  hiveHit.position.set(HX, HY, HZ)
+  g.add(hiveHit)
+  g.userData.hiveHit = hiveHit
+
   // 绕巢飞行的蜜蜂：两条不同半径的轨道，高度错开
   const bees = []
+  const beeHits = []
   for (let i = 0; i < 8; i += 1) {
     const bee = new THREE.Group()
     bee.add(box(0.16, 0.09, 0.22, beeMat))
     const stripe = box(0.17, 0.1, 0.075, stripeMat)
     stripe.position.z = -0.05
     bee.add(stripe)
+    // 命中体挂在蜜蜂身上，跟着动画一起飞；点蜜蜂单独进昆虫世界
+    const beeHit = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), hitMat)
+    bee.add(beeHit)
+    beeHits.push(beeHit)
     g.add(bee)
     bees.push(bee)
   }
+  g.userData.beeHits = beeHits
 
   g.userData.animate = (t) => {
     bees.forEach((bee, i) => {

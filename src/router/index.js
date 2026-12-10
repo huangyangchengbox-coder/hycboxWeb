@@ -79,6 +79,13 @@ const routes = [
         meta: { public: true, immersive: true }
       },
       {
+        // 蜂巢世界：暗色蜂巢内部切面，从园区蜂巢树的巢体进入
+        path: 'hiveworld',
+        name: 'hiveworld',
+        component: () => import('../views/HiveWorldView.vue'),
+        meta: { public: true, immersive: true }
+      },
+      {
         path: 'migration',
         name: 'migration',
         component: () => import('../views/MigrationView.vue'),

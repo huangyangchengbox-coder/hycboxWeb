@@ -879,6 +879,8 @@ export class ZooScene {
           meta: { type: 'landmark', ...lm, habitatId: habitat.id, habitatName: habitat.name },
           mesh,
           hit,
+          hiveHit: isHive ? mesh.userData.hiveHit : undefined,
+          beeHits: isHive ? mesh.userData.beeHits : undefined,
           zone,
           habitatId: habitat.id,
           labelOffset: isHive ? 2.8 * LANDMARK_SCALE : undefined,
@@ -1195,7 +1197,14 @@ export class ZooScene {
     // 蚁群的每只蚂蚁都有自己的命中体（移动中只有一只可点太难了），
     // 这些额外命中体不在 entries 里，要一并纳入拾取，再反查回所属展品。
     const hits = []
+    const specialHits = [] // 蜂巢树上的巢体 / 蜜蜂，命中后直接上报专用入口
     for (const e of this.entries) {
+      if (e.hiveHit?.visible) { hits.push(e.hiveHit); specialHits.push([e.hiveHit, 'hivebody']) }
+      if (e.beeHits?.length) {
+        e.beeHits.forEach((h) => {
+          if (h.visible) { hits.push(h); specialHits.push([h, 'bee']) }
+        })
+      }
       if (e.hit?.visible) hits.push(e.hit)
       if (e.march) {
         e.march.marchers.forEach((a) => {
@@ -1207,6 +1216,22 @@ export class ZooScene {
     }
     const found = this.raycaster.intersectObjects(hits, false)
     if (!found.length) return
+    // 蜂巢树的巢体 / 蜜蜂是独立入口：两者投影常重叠，按离点击点最近的投影中心判定
+    const special = specialHits.filter(([mesh]) => found.some((h) => h.object === mesh))
+    if (special.length) {
+      const proj = new THREE.Vector3()
+      let best = null
+      let bestDist = Infinity
+      for (const [mesh, type] of special) {
+        mesh.getWorldPosition(proj).project(this.camera)
+        const sx = rect.left + (proj.x * 0.5 + 0.5) * rect.width
+        const sy = rect.top + (-proj.y * 0.5 + 0.5) * rect.height
+        const dist = Math.hypot(event.clientX - sx, event.clientY - sy)
+        if (dist < bestDist) { bestDist = dist; best = type }
+      }
+      this.onSelect?.({ type: best === 'bee' ? 'bee' : 'hivebody' })
+      return
+    }
     const picked = found[0].object
     // 蚁洞是专门的入口，不走展品聚焦
     const anthill = this.entries.find((e) => e.march?.nestHit === picked)

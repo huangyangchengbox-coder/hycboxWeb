@@ -54,6 +54,7 @@ export const SITE_MODULES = [
       { group: '生命形态', name: '山村小院', route: '/village', desc: '猪圈、鸡舍、池塘与屋前：与人类一起生活的家畜 3D 场景' },
       { group: '生命形态', name: '蚂蚁王国', route: '/antking', desc: '切开的蚁穴剖面：储粮室、育婴室、蚁后室与觅食搬运模拟' },
       { group: '生命形态', name: '野外蜂巢', route: '/beehive', desc: '树枝下悬挂的天然蜂巢：剖开外壳看六角巢房、蜜蜂和王台' },
+      { group: '生命形态', name: '蜂巢世界', route: '/hiveworld', desc: '暗色蜂巢内部切面：三向剖切、分层展开、六角巢房与结构图例标注' },
       { group: '生命形态', name: '动物大迁徙', route: '/migration', desc: '3D 马拉河渡口现场 + 2D 全球十条迁徙路线时间轴' }
     ]
   },

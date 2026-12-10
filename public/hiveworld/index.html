@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>野外蜂巢内部切面</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"PingFang SC","Microsoft YaHei",sans-serif;
+    background:radial-gradient(ellipse at 50% 32%,#242a1e 0%,#121710 52%,#060806 100%)}
+  canvas{display:block;position:fixed;inset:0;z-index:1}
+  .glass{position:fixed;z-index:10;background:rgba(32,20,8,.68);backdrop-filter:blur(8px);color:#ffe9bd;
+    border:1px solid rgba(255,200,100,.25);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.35);user-select:none}
+  #panel{top:14px;left:14px;padding:14px 16px;width:236px;font-size:13px}
+  #panel h1{margin:0 0 10px;font-size:18px}
+  #panel label{display:flex;justify-content:space-between;margin:10px 0 2px}
+  #panel input[type=range]{width:100%;accent-color:#f2b632}
+  #cutinfo{font-size:12px;color:#ffd27a;min-height:32px;margin-top:4px;line-height:1.5}
+  .seg{display:flex;gap:4px}
+  button{border:none;border-radius:8px;padding:6px 10px;cursor:pointer;background:#4a3518;color:#ffe9bd;font-weight:bold;font-size:12px}
+  button.on{background:#f2b632;color:#3a2506}
+  .seg button{flex:1}
+  .row{display:flex;gap:6px;margin-top:10px}
+  .row button{flex:1}
+  #legend{top:14px;right:14px;width:200px;max-height:calc(100% - 40px);overflow:auto;padding:12px 10px;font-size:13px}
+  #legend h2{margin:0 0 8px 4px;font-size:15px}
+  #legend ul{list-style:none;margin:0;padding:0}
+  #legend li{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:8px;cursor:pointer}
+  #legend li:hover{background:rgba(255,200,100,.15)}
+  #legend li.sel{background:rgba(255,160,60,.3)}
+  #legend li i{flex:none;width:20px;height:20px;border-radius:50%;background:#ffbf2f;color:#2b1a05;
+    font-style:normal;font-weight:bold;font-size:11px;display:flex;align-items:center;justify-content:center}
+  #info{left:50%;bottom:44px;transform:translateX(-50%);width:min(560px,86vw);padding:12px 18px;display:none}
+  #info.show{display:block}
+  #info h3{margin:0 0 6px;font-size:16px;color:#ffc94d}
+  #info p{margin:0;font-size:13px;line-height:1.65}
+  #tip{position:fixed;z-index:10;bottom:12px;left:50%;transform:translateX(-50%);color:#f3dcae;font-size:12px;
+    text-shadow:0 1px 4px #000;pointer-events:none;white-space:nowrap}
+  #labels{position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+  .mk{position:absolute;width:22px;height:22px;border-radius:50%;background:#ffbf2f;color:#2b1a05;border:2px solid #fff;
+    font-weight:bold;font-size:12px;display:flex;align-items:center;justify-content:center;transform:translate(-50%,-50%);
+    cursor:pointer;pointer-events:auto;box-shadow:0 2px 8px rgba(0,0,0,.5);transition:background .15s}
+  .mk:hover,.mk.sel{background:#ff5a3c;color:#fff;z-index:3}
+  .mk::after{content:attr(data-n);position:absolute;left:28px;top:50%;transform:translateY(-50%);white-space:nowrap;
+    background:rgba(30,18,6,.88);color:#ffe9bd;padding:3px 8px;border-radius:6px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .15s}
+  .mk:hover::after,.mk.sel::after{opacity:1}
+  @media(max-width:760px){#legend{display:none}}
+</style>
+</head>
+<body>
+<div id="panel" class="glass">
+  <h1>🐝 野外蜂巢 · 内部切面</h1>
+  <div class="seg" id="modes">
+    <button data-m="z" class="on">前后切</button><button data-m="x">左右切</button><button data-m="y">水平切</button>
+  </div>
+  <label><span>切面位置</span><b id="cutv"></b></label>
+  <input id="cut" type="range" step="0.01">
+  <div id="cutinfo"></div>
+  <label><span>分层展开</span><b id="exv"></b></label>
+  <input id="explode" type="range" min="0" max="1.6" step="0.05" value="0.3">
+  <div class="row"><button id="scan">自动扫描</button><button id="lbl" class="on">标注</button><button id="rot">旋转</button></div>
+</div>
+<div id="legend" class="glass"><h2>结构图例</h2><ul id="list"></ul></div>
+<div id="info" class="glass"><h3 id="it"></h3><p id="id"></p></div>
+<div id="labels"></div>
+<div id="tip">左键旋转 · 右键平移 · 滚轮缩放 · 拖动"切面位置"滑块剖开蜂巢 · 点击编号查看说明</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "./three.module.js",
+  "three/addons/": "./"
+} }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ================= 基础 ================= */
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.localClippingEnabled=true;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+document.body.appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(40,innerWidth/innerHeight,.1,200);
+camera.position.set(7.5,7.5,19);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(0,5.4,0);
+controls.enableDamping=true;
+controls.minDistance=1.5; controls.maxDistance=60;
+controls.autoRotateSpeed=1.2;
+
+scene.add(new THREE.HemisphereLight(0xfff2d8,0x5a3d1a,1.15));
+const key=new THREE.DirectionalLight(0xfff0d0,2.0); key.position.set(8,14,12); scene.add(key);
+const headLight=new THREE.DirectionalLight(0xffe4b8,1.2); scene.add(headLight,headLight.target);
+
+/* ================= 工具 ================= */
+const R=Math.random;
+const hash=(x,y,z)=>{const s=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return s-Math.floor(s);};
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
+const lerp=(a,b,t)=>a+(b-a)*t;
+const AZ=new THREE.Vector3(0,0,1);
+
+/* ================= 切面 ================= */
+const clip=new THREE.Plane(new THREE.Vector3(0,0,-1),.54);
+const CP=[clip];
+const std=o=>new THREE.MeshStandardMaterial({clippingPlanes:CP,...o});
+
+function woodTex(base,dark){
+  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  g.fillStyle=base;g.fillRect(0,0,256,256);
+  for(let i=0;i<100;i++){
+    g.strokeStyle=`rgba(${dark},${.05+Math.random()*.13})`;g.lineWidth=Math.random()*2+.4;
+    const y=Math.random()*256;g.beginPath();g.moveTo(0,y);
+    for(let x=0;x<=256;x+=32)g.lineTo(x,y+Math.sin(x*.03+i)*3+(Math.random()-.5)*1.6);
+    g.stroke();
+  }
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;
+}
+const woodMat =std({map:woodTex('#d9b57e','80,50,20'),roughness:.85});
+const woodMat2=std({map:woodTex('#e6c791','90,60,25'),roughness:.85});
+const darkWood=std({map:woodTex('#b8905a','60,35,10'),roughness:.9});
+const frameMat=std({map:woodTex('#c9a169','70,45,15'),roughness:.9});
+const paintMat=std({color:0xf3f0e6,roughness:.6});
+const metalMat=std({color:0xaab2b8,roughness:.35,metalness:.7});
+const cutMat  =std({color:0xeed2a0,roughness:.9,side:THREE.BackSide});
+const waxMat  =std({color:0xd9a940,roughness:.7,side:THREE.DoubleSide});
+
+function box(parent,w,h,d,x,y,z,mat,cm=cutMat){
+  const g=new THREE.BoxGeometry(w,h,d);
+  const m=new THREE.Mesh(g,mat);m.position.set(x,y,z);parent.add(m);
+  const b=new THREE.Mesh(g,cm);b.position.copy(m.position);parent.add(b);
+  return m;
+}
+
+/* ================= 野外蜂巢结构 ================= */
+const hive=new THREE.Group();scene.add(hive);
+const shellG=new THREE.Group(),branchG=new THREE.Group();
+const baseG=new THREE.Group(),excG=new THREE.Group(),supG=new THREE.Group(),covG=new THREE.Group(),roofG=new THREE.Group();
+hive.add(shellG,branchG,baseG,excG,supG,covG,roofG);
+
+const P=.2,RO=P/Math.sqrt(3),RI=RO*.9,RH=P*Math.sqrt(3)/2,D=.28,WC=7.8,FS=.85;
+const RX=3.30,RY=5.10,RZ=2.20,CY=5.35;          // 竖椭圆蜂巢：高 > 宽
+const ZF=[-2,-1,0,1,2].map(i=>i*(RZ*.62));       // 五片巢脾
+const YB=1.15,YM=5.05,YT=9.40;                   // 育子区 / 贮蜜区分界
+
+// 蜡质外壳：旋转椭球，上下收口
+function shellGeometry(){
+  const prof=[];
+  const N=28;
+  for(let i=0;i<=N;i++){
+    const t=i/N, a=Math.sin(Math.PI*t);
+    const w=Math.pow(Math.max(a,0),.62);
+    prof.push(new THREE.Vector2(Math.max(.06,RX*w),CY-RY+2*RY*t));
+  }
+  const g=new THREE.LatheGeometry(prof,48);
+  const pa=g.attributes.position;
+  for(let i=0;i<pa.count;i++)pa.setZ(i,pa.getZ(i)*(RZ/RX));
+  g.computeVertexNormals();
+  return g;
+}
+const shellGeo=shellGeometry();
+const shellMat=std({color:0x5a4023,roughness:.96,side:THREE.DoubleSide,transparent:true,opacity:1});
+const shell=new THREE.Mesh(shellGeo,shellMat);shellG.add(shell);
+const shellInner=new THREE.Mesh(shellGeo,std({color:0x3a2817,roughness:1,side:THREE.BackSide,transparent:true,opacity:1}));
+shellG.add(shellInner);
+
+// 外壳表面的粗糙颗粒（蜡瘤 / 附着物）
+{
+  const g=new THREE.IcosahedronGeometry(1,0);
+  const mat=std({color:0x6d512e,roughness:1,flatShading:true});
+  const im=new THREE.InstancedMesh(g,mat,120);
+  const d=new THREE.Object3D();
+  for(let i=0;i<120;i++){
+    const a=Math.random()*Math.PI*2,t=Math.acos(2*Math.random()-1);
+    const sp=Math.sin(t),x=RX*sp*Math.cos(a),y=CY+RY*Math.cos(t),z=RZ*sp*Math.sin(a);
+    d.position.set(x*.99,y*.99,z*.99);
+    d.scale.setScalar(.06+Math.random()*.13);d.rotation.set(R()*6,R()*6,R()*6);d.updateMatrix();im.setMatrixAt(i,d.matrix);
+  }
+  im.frustumCulled=false;shellG.add(im);
+}
+
+// 悬挂树枝与巢柄
+{
+  const curve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-7.5,CY+RY+2.6,-1.2),
+    new THREE.Vector3(-2.0,CY+RY+2.25,-.3),
+    new THREE.Vector3(3.0,CY+RY+2.4,.5),
+    new THREE.Vector3(8.0,CY+RY+2.05,1.2)
+  ]);
+  branchG.add(new THREE.Mesh(new THREE.TubeGeometry(curve,48,.24,8,false),std({color:0x2b2114,roughness:1})));
+  for(const x of[-1.7,1.7]){
+    const c=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x,CY+RY+2.3,0),
+      new THREE.Vector3(x*.85,CY+RY+1.2,-.1),
+      new THREE.Vector3(x*.45,CY+RY-.35,0)
+    ]);
+    branchG.add(new THREE.Mesh(new THREE.TubeGeometry(c,18,.055,6,false),std({color:0x725a38,roughness:1})));
+  }
+}
+
+// 巢脾蜡片（无木框）：随椭圆截面收缩
+function frame(g,z,yb,yt){
+  // 只保留巢脾外缘一圈薄蜡边，宽度按该 z 处椭圆截面收缩，避免鼓出外壳
+  const kz=Math.sqrt(Math.max(.02,1-(z/RZ)**2));
+  const rw=RX*kz, rh=(yt-yb)/2;
+  const pos=[];
+  for(let i=0;i<=48;i++){
+    const t=i/48*Math.PI*2;
+    pos.push(Math.cos(t)*rw,rh*Math.sin(t),0);
+    pos.push(Math.cos(t)*rw*.94,rh*.94*Math.sin(t),0);
+  }
+  const ge=new THREE.BufferGeometry();
+  ge.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  const ii=[];
+  for(let i=0;i<48;i++){
+    const o=i*2;ii.push(o,o+1,o+3,o,o+3,o+2);
+  }
+  ge.setIndex(ii);ge.computeVertexNormals();
+  const m=new THREE.Mesh(ge,waxMat);
+  m.position.set(0,(yt+yb)/2,z);m.userData.lane=z;g.add(m);
+}
+for(const z of ZF){frame(baseG,z,YB,YM);frame(supG,z,YM,YT);}
+
+// 地面阴影
+{
+  const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+  const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(0,0,0,.42)');gr.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=gr;g.fillRect(0,0,128,128);
+  const sh=new THREE.Mesh(new THREE.CircleGeometry(13,48),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
+  sh.rotation.x=-Math.PI/2;sh.position.y=CY-RY-.8;scene.add(sh);
+}
+
+/* ================= 巢房(实例化) ================= */
+function wallGeo(){
+  const pos=[],nor=[],idx=[];
+  const ang=k=>Math.PI/2+k*Math.PI/3;
+  for(let k=0;k<6;k++){
+    const a0=ang(k),a1=ang(k+1),am=(a0+a1)/2;
+    const o0=[RO*Math.cos(a0),RO*Math.sin(a0)],o1=[RO*Math.cos(a1),RO*Math.sin(a1)];
+    const i0=[RI*Math.cos(a0),RI*Math.sin(a0)],i1=[RI*Math.cos(a1),RI*Math.sin(a1)];
+    let b=pos.length/3;
+    pos.push(i0[0],i0[1],0,i1[0],i1[1],0,i1[0],i1[1],D,i0[0],i0[1],D);
+    for(let n=0;n<4;n++)nor.push(-Math.cos(am),-Math.sin(am),0);
+    idx.push(b,b+3,b+2,b,b+2,b+1);
+    b=pos.length/3;
+    pos.push(o0[0],o0[1],D,o1[0],o1[1],D,i1[0],i1[1],D,i0[0],i0[1],D);
+    for(let n=0;n<4;n++)nor.push(0,0,1);
+    idx.push(b,b+1,b+2,b,b+2,b+3);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+  g.setIndex(idx);return g;
+}
+const prism=(rt,rb)=>{const g=new THREE.CylinderGeometry(rt,rb,1,6,1);g.rotateX(Math.PI/2);g.translate(0,0,.5);return g;};
+const GEO={
+  wall:wallGeo(),honey:prism(RI*.97,RI*.97),cap:prism(RO*.93,RO*.93),bcap:prism(RO*.5,RO*.93),pollen:prism(RI*.96,RI*.96),
+  egg:(()=>{const g=new THREE.CylinderGeometry(.014,.016,1,6);g.rotateX(Math.PI/2);g.translate(0,0,.5);return g;})(),
+  larva:new THREE.TorusGeometry(.05,.028,8,18,5.3),
+  pupa:(()=>{const g=new THREE.CapsuleGeometry(.04,.1,4,8);g.rotateX(Math.PI/2);return g;})()
+};
+const MAT={
+  wall:std({color:0xffffff,roughness:.75,side:THREE.DoubleSide}),
+  honey:std({color:0xffffff,roughness:.1,emissive:0x2e1800}),
+  pollen:std({color:0xffffff,roughness:.95}),
+  cap:std({color:0xf6e7b8,roughness:.75}),
+  bcap:std({color:0xffffff,roughness:.85}),
+  larva:std({color:0xfff7e6,roughness:.45,emissive:0x2a2418}),
+  pupa:std({color:0xffffff,roughness:.6}),
+  egg:std({color:0xffffff,roughness:.4,emissive:0x555555})
+};
+const QF=new THREE.Quaternion(),QB=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI);
+const _d=new THREE.Object3D(),_q=new THREE.Quaternion(),_q2=new THREE.Quaternion();
+function makeInst(g,geo,mat,list){
+  if(!list.length)return;
+  const im=new THREE.InstancedMesh(geo,mat,list.length);
+  for(let i=0;i<list.length;i++){
+    const o=list[i];
+    _d.position.set(o.x,o.y,o.z);
+    _q.copy(o.s>0?QF:QB);
+    if(o.rz){_q2.setFromAxisAngle(AZ,o.rz);_q.multiply(_q2);}
+    _d.quaternion.copy(_q);_d.scale.set(o.sx,o.sy,o.sz);_d.updateMatrix();
+    im.setMatrixAt(i,_d.matrix);
+    if(o.col)im.setColorAt(i,o.col);
+  }
+  im.frustumCulled=false;g.add(im);
+}
+const jc=(hex,a=.18)=>new THREE.Color(hex).multiplyScalar(1+(R()-.5)*a);
+const HONEYS=[0xf0a418,0xe8941a,0xf7b82a,0xdc8a14],POLLENS=[0xe8a21a,0xd9531e,0xf2d34a,0x8a5a2b,0x9bbf3c,0xb86ad9,0xf0b030];
+
+function classBrood(fi,s,x,y){
+  const kf=[0,.68,1,.76,0][fi],v=(y-YB)/(YM-YB);
+  if(kf>0){
+    const xs=Math.sin(fi*2.1+s*1.3)*.35,yc=YB+(YM-YB)*.48+Math.sin(fi*1.7+s)*.12;
+    const r=Math.hypot((x-xs)/(2.7*kf),(y-yc)/(1.15*kf))+(R()-.5)*.14;
+    if(r<.55)return{k:R()<.05?'empty':'bcap'};
+    if(r<.78)return R()<.05?{k:'empty'}:{k:'larva',a:Math.min(1,(.78-r)/.23+R()*.2)};
+    if(r<.92)return{k:R()<.88?'egg':'empty'};
+    if(r<1.4){
+      if(y>yc-.5*kf)return{k:R()<.88?'pollen':'empty'};
+      return R()<.5?{k:'empty'}:{k:R()<.5?'nectar':'pollen'};
+    }
+    if(v>.8)return{k:R()<.96?'honeycap':'nectar'};
+    return R()<.72?{k:'honeycap'}:R()<.7?{k:'nectar'}:{k:'empty'};
+  }
+  if(v<.3)return{k:R()<.6?'pollen':'empty'};
+  if(v<.42)return{k:R()<.5?'nectar':'honeycap'};
+  return{k:R()<.96?'honeycap':'nectar'};
+}
+function classSuper(fi,s,x,y){
+  const ff=[1,.88,.58,.88,1][fi],v=(y-YM)/(YT-YM)+(R()-.5)*.1;
+  if(v>1-ff)return{k:R()<.97?'honeycap':'nectar'};
+  if(v>1-ff-.35)return{k:R()<.85?'nectar':'empty'};
+  return{k:R()<.35?'nectar':'empty'};
+}
+
+function buildComb(g,yb,yt,classify){
+  const cand={};
+  const rows=Math.floor((yt-yb-2*RO)/RH)+1;
+  ZF.forEach((zc,fi)=>{
+    const L={wall:[],honey:[],cap:[],pollen:[],bcap:[],pupa:[],larva:[],egg:[]};
+    const layer=new THREE.Group();layer.userData.lane=zc;g.add(layer);
+    const add=(l,x,y,z,s,sx,sy,sz,rz,col)=>L[l].push({x,y,z,s,sx,sy,sz,rz,col});
+    // 该巢脾所在 z 处的椭圆横截面：越靠外越窄，且随高度收缩
+    const kz=Math.sqrt(Math.max(.02,1-(zc/RZ)**2));
+    for(const s of[1,-1])for(let j=0;j<rows;j++){
+      const y=yb+RO+j*RH,odd=j%2;
+      const yn=(y-CY)/RY;
+      const half=RX*kz*Math.sqrt(Math.max(0,1-yn*yn));
+      if(half<P)continue;
+      const cols=Math.floor(2*half/P);
+      for(let i=0;i<cols;i++){
+        const x=-half+P/2+odd*P/2+i*P,zb=zc+s*.015;
+        const info=classify(fi,s,x,y),k=info.k;
+        if(fi===2&&s===1)(cand[k]=cand[k]||[]).push({x,y,z:zc+s*(.015+D)});
+        const wc=(k==='egg'||k==='larva'||k==='bcap')?0xa97a33:(k==='honeycap'||k==='nectar')?0xf0cd70:k==='pollen'?0xd9a847:0xe0b350;
+        add('wall',x,y,zb,s,1,1,1,0,jc(wc,.14));
+        if(k==='egg')add('egg',x,y,zb,s,1,1,.07,0);
+        else if(k==='larva'){const sc=.6+.5*(info.a||0);add('larva',x,y,zb+.035,s,sc,sc,sc,R()*6.28);}
+        else if(k==='bcap'){
+          add('bcap',x,y,zb+D-.075,s,1,1,.085,0,jc(0xb98650,.25));
+          add('pupa',x,y,zb+.125,s,1,1,1,0,new THREE.Color(0xf6efd8).lerp(new THREE.Color(0xc9b48a),R()*.6));
+        }
+        else if(k==='pollen')add('pollen',x,y,zb,s,1,1,D*(.55+R()*.25),0,jc(POLLENS[(R()*POLLENS.length)|0],.2));
+        else if(k==='nectar')add('honey',x,y,zb,s,1,1,D*(.3+R()*.65),0,jc(HONEYS[(R()*4)|0],.12));
+        else if(k==='honeycap'){
+          add('honey',x,y,zb,s,1,1,D-.045,0,jc(HONEYS[(R()*4)|0],.12));
+          add('cap',x,y,zb+D-.045,s,1,1,.035,0);
+        }
+      }
+    }
+    for(const k of Object.keys(GEO)) makeInst(layer,GEO[k],MAT[k],L[k]);
+  });
+  return cand;
+}
+const candB=buildComb(baseG,YB,YM,classBrood);
+const candS=buildComb(supG,YM,YT,classSuper);
+const pickC=(c,k,x,y)=>{
+  const a=c[k]&&c[k].length?c[k]:[{x:0,y:3,z:.3}];
+  let best=a[0],bd=1e9;for(const p of a){const d=Math.hypot(p.x-x,p.y-y);if(d<bd){bd=d;best=p;}}return best;
+};
+
+/* ================= 王台 ================= */
+function queenCell(parent,x,z,open){
+  const pts=[[.0,.02],[.12,0],[.2,-.08],[.26,-.25],[.25,-.42],[.19,-.56],[.13,-.66],[.11,-.72]];
+  if(!open)pts.push([.07,-.76],[0,-.78]);
+  const geo=new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(p[0],p[1])),24);
+  const pa=geo.attributes.position;
+  for(let i=0;i<pa.count;i++){
+    const px=pa.getX(i),py=pa.getY(i),pz=pa.getZ(i);
+    if(Math.hypot(px,pz)>.001){
+      const k=1+(hash(Math.round(px*40),Math.round(py*40),Math.round(pz*40))-.5)*.1+Math.sin(py*30)*.03;
+      pa.setXYZ(i,px*k,py,pz*k);
+    }
+  }
+  geo.computeVertexNormals();
+  const grp=new THREE.Group();grp.position.set(x,YB-.08,z);parent.add(grp);
+  grp.add(new THREE.Mesh(geo,std({color:0xd8a94a,roughness:.8,side:THREE.DoubleSide})));
+  const jelly=std({color:0xfff0c2,roughness:.2,emissive:0x332a10});
+  if(open){
+    const j=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),jelly);j.scale.set(.17,.26,.17);j.position.y=-.32;grp.add(j);
+    const l=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.2,4,10),std({color:0xfffaf0,roughness:.4}));
+    l.position.y=-.26;l.rotation.z=.35;grp.add(l);
+  }else{
+    const l=new THREE.Mesh(new THREE.CapsuleGeometry(.1,.28,4,10),std({color:0xf1e6c4,roughness:.5}));
+    l.position.y=-.38;grp.add(l);
+  }
+  return grp;
+}
+const qcOpen=queenCell(baseG,-1.6,ZF[2],true),qcCap=queenCell(baseG,1.6,ZF[2],false);
+
+/* ================= 蜜蜂 ================= */
+function stripe(bands){
+  const c=document.createElement('canvas');c.width=8;c.height=128;const g=c.getContext('2d');
+  const h=128/bands.length;bands.forEach((col,i)=>{g.fillStyle=col;g.fillRect(0,i*h,8,h+1);});
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+const BM={
+  worker:{abd:new THREE.MeshStandardMaterial({map:stripe(['#f4b81c','#1c1408','#f4b81c','#1c1408','#f4b81c','#1c1408','#e8a810']),roughness:.8}),
+          thx:new THREE.MeshStandardMaterial({color:0x5a3d14,roughness:1})},
+  queen:{abd:new THREE.MeshStandardMaterial({map:stripe(['#e0912a','#5a2c10','#e8a23a','#6a3512','#d98a26','#4a220c','#c47a20']),roughness:.7}),
+         thx:new THREE.MeshStandardMaterial({color:0x4a2a0c,roughness:1})},
+  drone:{abd:new THREE.MeshStandardMaterial({map:stripe(['#2a1c0e','#5a3a16','#241608','#4f3012','#1c1208','#3f2810']),roughness:.8}),
+         thx:new THREE.MeshStandardMaterial({color:0x201408,roughness:1})}
+};
+const headMat=new THREE.MeshStandardMaterial({color:0x1d1408,roughness:.8});
+const eyeMat=new THREE.MeshStandardMaterial({color:0x050505,roughness:.2,metalness:.5});
+const dotMat=new THREE.MeshStandardMaterial({color:0xe0203a,roughness:.4});
+const wingMat=new THREE.MeshStandardMaterial({color:0xeaf6ff,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false,roughness:.2});
+const abdGeo=new THREE.SphereGeometry(1,16,12);abdGeo.rotateX(Math.PI/2);
+const thxGeo=new THREE.SphereGeometry(.45,12,10),headGeo=new THREE.SphereGeometry(.3,12,10),eyeGeo=new THREE.SphereGeometry(.11,8,6);
+const wingGeo=new THREE.CircleGeometry(1,16);wingGeo.rotateX(-Math.PI/2);
+const stingGeo=new THREE.ConeGeometry(.07,.28,6);stingGeo.rotateX(-Math.PI/2);
+const antGeo=new THREE.CylinderGeometry(.018,.018,.5,4),legGeo=new THREE.CylinderGeometry(.03,.02,.7,4);
+
+function createBee(type='worker'){
+  const q=type==='queen',d=type==='drone',M=BM[type];
+  const bee=new THREE.Group(),b=new THREE.Group();bee.add(b);
+  const sc=q?.2:d?.19:.17;b.scale.setScalar(sc);
+  const thx=new THREE.Mesh(thxGeo,M.thx);thx.position.set(0,0,.1);thx.scale.setScalar(d?1.2:q?.9:1);b.add(thx);
+  const abd=new THREE.Mesh(abdGeo,M.abd);
+  abd.scale.set(q?.46:d?.62:.5,q?.46:d?.62:.5,q?1.35:d?.8:.85);abd.position.set(0,-.05,q?-1.2:-.8);b.add(abd);
+  const head=new THREE.Mesh(headGeo,headMat);head.position.set(0,.02,.62);if(d)head.scale.setScalar(1.1);b.add(head);
+  for(const s of[-1,1]){
+    const e=new THREE.Mesh(eyeGeo,eyeMat);e.position.set(s*(d?.2:.17),d?.16:.08,d?.74:.78);
+    e.scale.set(d?1.9:.9,d?2.2:1.2,d?1.9:.9);b.add(e);
+    const a=new THREE.Mesh(antGeo,headMat);a.position.set(s*.1,.3,.9);a.rotation.set(1.0,0,-s*.3);b.add(a);
+  }
+  if(!d){const st=new THREE.Mesh(stingGeo,headMat);st.position.set(0,-.1,q?-2.65:-1.75);b.add(st);}
+  if(q){const dot=new THREE.Mesh(new THREE.SphereGeometry(.11,10,8),dotMat);dot.position.set(0,.4,.12);b.add(dot);}
+  const wings=[],legs=[];
+  for(const s of[-1,1]){
+    const pv=new THREE.Group();pv.position.set(s*.2,.38,.1);
+    const w=new THREE.Mesh(wingGeo,wingMat);const k=q?.8:1;
+    w.scale.set(.95*k,1,.4*k);w.position.x=s*.5*k;w.rotation.y=s*.25;pv.add(w);b.add(pv);wings.push({pivot:pv,s});
+    [.35,.1,-.15].forEach((zo,i)=>{
+      const lp=new THREE.Group();lp.position.set(s*.22,-.25,zo);
+      const lm=new THREE.Mesh(legGeo,headMat);lm.position.y=-.35;lp.add(lm);b.add(lp);
+      legs.push({pivot:lp,s,i,ph:i*2.1+(s>0?0:Math.PI)});
+    });
+  }
+  bee.userData={wings,legs,b,h:.71*sc,ph:Math.random()*6,type};
+  return bee;
+}
+function poseBee(m,mode,t,gait){
+  const U=m.userData;
+  for(const w of U.wings){
+    if(mode==='fold')w.pivot.rotation.set(0,w.s*1.25,w.s*.05);
+    else w.pivot.rotation.set(0,0,w.s*(Math.sin(t*(mode==='fan'?64:50)+U.ph)*.8+.3));
+  }
+  for(const L of U.legs){
+    if(mode==='fly')L.pivot.rotation.set(.7+L.i*.15,0,L.s*.35);
+    else L.pivot.rotation.set(mode==='walk'?Math.sin(gait+L.ph)*.5:0,0,L.s*.85);
+  }
+}
+
+/* ---- 在巢脾表面行走的蜜蜂 ---- */
+const walkers=[],cull=[],flyers=[],fans=[];
+const _up=new THREE.Vector3(),_fw=new THREE.Vector3(),_rt=new THREE.Vector3(),_m4=new THREE.Matrix4();
+function orient(m,x,y,s,th,zs,h){
+  m.position.set(x,y,zs+s*h+(m.userData.laneOffset||0));
+  _up.set(0,0,s);_fw.set(Math.cos(th),Math.sin(th),0);_rt.crossVectors(_up,_fw);
+  _m4.makeBasis(_rt,_up,_fw);m.quaternion.setFromRotationMatrix(_m4);
+}
+function spawn(parent,type,fi,s,reg){
+  const mesh=createBee(type);parent.add(mesh);
+  const w={mesh,s,lane:ZF[fi],zoff:0,zs:ZF[fi]+s*(.015+D),x:rnd(reg.x0,reg.x1),y:rnd(reg.y0,reg.y1),th:rnd(0,6.28),sp:0,state:'pause',timer:rnd(0,2),tx:0,ty:0,reg,inspect:false,gait:0};
+  walkers.push(w);cull.push(mesh);return w;
+}
+const REGB={x0:-2.2,x1:2.2,y0:YB+.3,y1:YM-.3},REGS={x0:-2.2,x1:2.2,y0:YM+.3,y1:YT-.3};
+const workerSpec=[[2,1,8],[2,-1,3],[1,1,4],[1,-1,2],[3,-1,4],[3,1,2],[0,1,2],[4,-1,2]];
+workerSpec.forEach(([fi,s,n])=>{for(let i=0;i<n;i++)spawn(baseG,'worker',fi,s,REGB);});
+[[2,1,3],[1,1,2],[3,-1,2],[2,-1,2]].forEach(([fi,s,n])=>{for(let i=0;i<n;i++)spawn(supG,'worker',fi,s,REGS);});
+const drone1=spawn(baseG,'drone',1,1,REGB),drone2=spawn(baseG,'drone',3,-1,REGB);
+const drone3=spawn(baseG,'drone',2,1,{x0:1.5,x1:3.2,y0:1.6,y1:2.4});
+// 蜂王及侍从
+const queen=spawn(baseG,'queen',2,1,REGB);queen.fixed=true;
+const retinue=[];for(let k=0;k<6;k++){const w=spawn(baseG,'worker',2,1,REGB);w.fixed=true;retinue.push(w);}
+// 舞蹈蜂
+const dancer=spawn(baseG,'worker',2,1,REGB);dancer.fixed=true;
+// 工蜂代表(用于标注)
+const sampleWorker=walkers.find(w=>!w.fixed&&w.mesh.userData.type==='worker'&&w.zs>.2&&w.mesh.parent===baseG);
+sampleWorker.fixed=true;sampleWorker.x=1.9;sampleWorker.y=YM-.5;sampleWorker.th=.5;
+
+// 扇风蜂(巢体表面)
+[[3.05,YB+.5],[3.2,YB+1.4],[2.9,YB+2.3]].forEach(([x,y],i)=>{
+  const m=createBee('worker');m.position.set(x,y,RZ*.55);m.rotation.y=-Math.PI/2;baseG.add(m);
+  fans.push({mesh:m,ph:i*1.7});cull.push(m);
+});
+// 绕蜂巢盘旋的采集蜂（x,y,z偏移,fly,scale）
+const FK=[[0,10.5,8.4,2.2,1,1],[.16,7.2,7.2,3.4,1,1],[.3,3.6,6.4,4.0,1,1],[.42,-1.2,6.0,4.2,1,1],
+  [.54,-5.2,6.8,3.2,1,1],[.66,-7.0,8.2,1.0,1,1],[.78,-3.0,9.4,-2.6,1,1],[.9,4.0,9.2,-3.4,1,1],[1,10.5,8.4,-2.0,1,1]];
+[[-.9,0],[.2,4],[.9,8],[-.3,11.5]].forEach(([z,off],i)=>{
+  const m=createBee('worker');baseG.add(m);flyers.push({mesh:m,z,off,ph:i*1.3});cull.push(m);
+});
+function evalFK(tt,z,out){
+  let i=0;while(i<FK.length-2&&tt>=FK[i+1][0])i++;
+  const a=FK[i],b=FK[i+1],u=smooth(0,1,(tt-a[0])/(b[0]-a[0]));
+  out.set(lerp(a[1],b[1],u),lerp(a[2],b[2],u),z+lerp(a[3],b[3],u));
+  return{fly:a[4]||b[4],scale:lerp(a[5],b[5],u)};
+}
+
+/* ================= 标注项目 ================= */
+const A=(p,x,y,z)=>{const o=new THREE.Object3D();o.position.set(x,y,z);p.add(o);return o;};
+const at=(p,c)=>A(p,c.x,c.y,c.z+.02);
+const pBcap=pickC(candB,'bcap',-.6,YB+2.2),pLarva=pickC(candB,'larva',1.5,YB+1.5),pEgg=pickC(candB,'egg',-1.6,YB+1.2),
+      pPoll=pickC(candB,'pollen',1.9,YM-.5),pHoney=pickC(candB,'honeycap',-2.0,YM-.4),pNect=pickC(candS,'nectar',0,YM+1.0);
+const items=[
+ {name:'蜂王',anchor:queen.mesh,dist:3.2,desc:'一个蜂群通常只有一只蜂王,体型修长,腹部明显比工蜂长,这里在背上点了红色标记。她是唯一能产受精卵的雌蜂,旺季每天可产卵 1000–2000 粒;周围一圈工蜂"侍从"不停地为她梳理、饲喂并传递她的信息素。'},
+ {name:'工蜂',anchor:sampleWorker.mesh,dist:3,desc:'不育的雌蜂,占全群 95% 以上。随日龄分工:清理巢房、哺育幼虫、造脾、酿蜜、守卫,最后出巢采集花蜜、花粉、水和树脂。寿命夏季约 6 周。'},
+ {name:'雄蜂',anchor:drone3.mesh,dist:3,desc:'体型粗壮、复眼巨大并在头顶相接,没有蜇针,也不采蜜,唯一任务是与处女王交配。秋季食物减少时会被工蜂逐出蜂巢。'},
+ {name:'舞蹈蜂(8 字舞)',anchor:dancer.mesh,dist:3,desc:'侦察蜂用"摇摆舞"告诉同伴蜜源的位置:摇摆直线段与竖直方向的夹角,等于蜜源方向与太阳方向的夹角;摇摆持续越久,蜜源越远。'},
+ {name:'卵',anchor:at(baseG,pEgg),dist:2.2,desc:'蜂王产下的卵像一根微小的白色细丝,直立粘在巢房底部,3 天后孵化为幼虫。'},
+ {name:'幼虫',anchor:at(baseG,pLarva),dist:2.2,desc:'白色 C 形幼虫漂浮在乳白色的蜂王浆/蜂粮中,哺育蜂一天要探访上千次。工蜂幼虫约 6 天长大,随后被封盖化蛹。'},
+ {name:'封盖子(蛹)',anchor:at(baseG,pBcap),dist:2.2,desc:'老熟幼虫被工蜂用蜡封上透气的褐色凸起房盖,在里面化蛹、长出翅和足。向左拖动切面滑块,切开房盖即可看到奶白色的蛹。'},
+ {name:'花粉(蜂粮)',anchor:at(baseG,pPoll),dist:2.2,desc:'工蜂把花粉压实储存在巢房里,颜色来自不同植物。它是蛋白质、脂肪与维生素的来源,主要用来喂养幼虫,多存放在育子区的上方和两侧。'},
+ {name:'封盖蜜',anchor:at(baseG,pHoney),dist:2.2,desc:'成熟蜜的含水量降到约 18%,工蜂用平整的白色蜡盖封存,是蜂群过冬与度荒的口粮。'},
+ {name:'未封盖的花蜜',anchor:at(supG,pNect),dist:2.2,desc:'刚采回的花蜜水分很高,工蜂靠扇风和反复吞吐蒸发水分、加入转化酶,酿成熟之前不会封盖。'},
+ {name:'王台',anchor:A(baseG,-1.6,YB-.5,ZF[2]),dist:3.5,desc:'专门培育新蜂王的花生状巢房,垂挂在巢脾下缘。幼虫终生以蜂王浆为食,蜂群分蜂或蜂王衰老时才会建造。左侧的王台尚未封盖,可见幼虫浸在王浆中;右侧的已封盖化蛹。'},
+ {name:'巢脾与蜂路',anchor:A(baseG,1.7,YM+.6,ZF[2]),dist:6,desc:'野生蜂群自己分泌蜂蜡筑成一片片平行巢脾,两面密布六角形巢房。相邻巢脾之间留出约 9 mm 的"蜂路",供蜜蜂通行。切片展示了五片巢脾的横截面。'},
+ {name:'贮蜜区',anchor:A(supG,-2.0,YT-.5,ZF[1]),dist:6,desc:'蜂巢上部几乎全是蜂蜜:靠上的已封盖储存,下方的还在酿造。这是蜂群过冬的口粮,天然蜂巢中蜜区与上部的育子区并没有人为隔板。'},
+ {name:'蜡质外壳',anchor:A(shellG,RX*.8,CY+.6,0),dist:8,desc:'野外蜂巢由工蜂分泌的蜂蜡层层垒砌,外壳凹凸粗糙、颜色深褐,内部却保持恒温恒湿。拖动"切面位置"滑块可逐层剖开外壳,观察内部结构。'},
+ {name:'悬挂巢柄',anchor:A(branchG,0,CY+RY+1.3,0),dist:8,desc:'分蜂时的蜂团会选择在树枝上安家:工蜂先抱团挂住枝条,再从团心开始向上筑脾、向下育子,整巢的重量全靠最上方这一小段蜡柄承受。'}
+];
+
+/* ================= UI 与标注 ================= */
+const $=id=>document.getElementById(id);
+const labelBox=$('labels'),listBox=$('list'),infoBox=$('info'),infoTitle=$('it'),infoDesc=$('id');
+const cutEl=$('cut'),cutVal=$('cutv'),cutInfo=$('cutinfo');
+const exEl=$('explode'),exVal=$('exv');
+const scanBtn=$('scan'),lblBtn=$('lbl'),rotBtn=$('rot'),modesBox=$('modes');
+
+let mode='z',showLabels=true,scanning=false,selected=-1;
+
+items.forEach((it,i)=>{
+  const el=document.createElement('div');
+  el.className='mk';el.textContent=String(i+1);el.dataset.n=it.name;
+  el.addEventListener('click',e=>{e.stopPropagation();selectItem(i);});
+  labelBox.appendChild(el);it.el=el;
+  const li=document.createElement('li');
+  li.innerHTML='<i>'+(i+1)+'</i><span>'+it.name+'</span>';
+  li.addEventListener('click',()=>selectItem(i));
+  listBox.appendChild(li);it.li=li;
+});
+
+function selectItem(i){
+  selected=i;
+  const it=items[i],p=new THREE.Vector3();
+  it.anchor.getWorldPosition(p);
+  const dir=camera.position.clone().sub(controls.target);
+  if(dir.lengthSq()<.01)dir.set(1,.5,1);
+  dir.normalize();
+  controls.target.copy(p);
+  camera.position.copy(p).addScaledVector(dir,it.dist);
+  controls.update();
+  items.forEach((o,j)=>{
+    o.el.classList.toggle('sel',j===i);
+    o.li.classList.toggle('sel',j===i);
+  });
+  infoTitle.textContent=(i+1)+' · '+it.name;
+  infoDesc.textContent=it.desc;
+  infoBox.classList.add('show');
+}
+
+/* ---- 切面控制 ---- */
+const AXES={
+  z:{n:new THREE.Vector3(0,0,-1),min:-3,max:6,init:.54,label:'Z'},
+  x:{n:new THREE.Vector3(-1,0,0),min:-6,max:6,init:0,label:'X'},
+  y:{n:new THREE.Vector3(0,-1,0),min:-1,max:10,init:5,label:'Y'}
+};
+function setMode(m){
+  mode=m;
+  Array.from(modesBox.children).forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  const a=AXES[m];
+  clip.normal.copy(a.n);
+  cutEl.min=String(a.min);cutEl.max=String(a.max);cutEl.value=String(a.init);
+  applyCut();
+}
+function applyCut(){
+  const v=Number(cutEl.value);
+  clip.constant=v;
+  cutVal.textContent=v.toFixed(2);
+  cutInfo.textContent=AXES[mode].label+' < '+v.toFixed(2)+' 保留 · 其余切开';
+}
+cutEl.addEventListener('input',applyCut);
+Array.from(modesBox.children).forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.m)));
+
+/* ---- 分层展开：外壳淡出，巢脾沿蜂路拉开 ---- */
+function applyExplode(){
+  const v=Number(exEl.value);
+  exVal.textContent=v.toFixed(2);
+  shellMat.opacity=1-v*.72;
+  shellInner.material.opacity=1-v*.72;
+  baseG.position.y=0;supG.position.y=0;
+  // 巢脾组沿 z 方向对称拉开；蜜蜂与蜡片同组，一并移动
+  baseG.children.forEach(o=>{
+    if(o.userData.lane!==undefined)o.position.z=o.userData.lane*v*.85;
+  });
+  supG.children.forEach(o=>{
+    if(o.userData.lane!==undefined)o.position.z=o.userData.lane*v*.85;
+  });
+  for(const w of walkers){w.mesh.userData.laneOffset=w.lane*v*.85;}
+  // 王台与飞行蜂不参与展开，保持原位
+}
+exEl.addEventListener('input',applyExplode);
+
+/* ---- 开关 ---- */
+scanBtn.addEventListener('click',()=>{scanning=!scanning;scanBtn.classList.toggle('on',scanning);});
+lblBtn.addEventListener('click',()=>{
+  showLabels=!showLabels;lblBtn.classList.toggle('on',showLabels);
+  labelBox.style.display=showLabels?'':'none';
+});
+rotBtn.addEventListener('click',()=>{
+  controls.autoRotate=!controls.autoRotate;rotBtn.classList.toggle('on',controls.autoRotate);
+});
+renderer.domElement.addEventListener('click',()=>{
+  infoBox.classList.remove('show');selected=-1;
+  items.forEach(o=>{o.el.classList.remove('sel');o.li.classList.remove('sel');});
+});
+
+/* ================= 蜜蜂行为 ================= */
+queen.x=-.8;queen.y=3.1;queen.th=.8;
+dancer.x=2.0;dancer.y=3.3;
+const _v=new THREE.Vector3(),_p=new THREE.Vector3();
+
+function poseWalkers(dt,t){
+  for(const w of walkers){
+    if(!w.fixed){
+      w.timer-=dt;
+      if(w.state==='pause'&&w.timer<=0){
+        w.tx=rnd(w.reg.x0,w.reg.x1);w.ty=rnd(w.reg.y0,w.reg.y1);
+        w.state='walk';w.timer=rnd(2,5);
+      }else if(w.state==='walk'){
+        const dx=w.tx-w.x,dy=w.ty-w.y,d=Math.hypot(dx,dy);
+        if(d<.08||w.timer<=0){w.state='pause';w.timer=rnd(.8,2.4);}
+        else{
+          const sp=dt*.5;
+          w.x+=dx/d*sp;w.y+=dy/d*sp;
+          w.th=Math.atan2(dy,dx);w.gait+=dt*13;
+        }
+      }
+    }
+    orient(w.mesh,w.x,w.y,w.s,w.th,w.zs,w.mesh.userData.h);
+    poseBee(w.mesh,'walk',t,w.gait);
+  }
+  // 侍从环绕蜂王
+  retinue.forEach((w,i)=>{
+    const a=t*.65+i*(Math.PI*2/retinue.length);
+    w.x=queen.x+Math.cos(a)*.34;
+    w.y=queen.y+Math.sin(a)*.22;
+    w.th=a+Math.PI/2;
+  });
+  queen.th=Math.sin(t*.35)*.6;
+  // 侦察蜂 8 字舞
+  dancer.x=2.0+Math.sin(t*1.1)*.5;
+  dancer.y=3.3+Math.sin(t*2.2)*.2;
+  dancer.th=t*2.2;
+}
+function poseFliers(t){
+  for(const f of flyers){
+    const tt=((t*.07+f.off)%1+1)%1;
+    const k=evalFK(tt,f.z,_p);
+    f.mesh.position.copy(_p);
+    f.mesh.scale.setScalar(Math.max(.001,k.scale));
+    f.mesh.rotation.y=tt*6.283;
+    f.mesh.userData.flyHidden=!(k.fly>0);
+    poseBee(f.mesh,'fly',t,0);
+  }
+}
+function poseFans(t){for(const f of fans)poseBee(f.mesh,'fan',t+f.ph,0);}
+
+/* 蜜蜂没有挂 clippingPlanes，手动按切面隐藏切掉一侧的个体 */
+function updateCull(){
+  for(const m of cull){
+    m.getWorldPosition(_v);
+    m.visible=clip.distanceToPoint(_v)>-.02&&!m.userData.flyHidden;
+  }
+}
+
+/* ---- 标注投影 ---- */
+const _proj=new THREE.Vector3();
+function updateLabels(){
+  if(!showLabels)return;
+  const w=innerWidth,h=innerHeight;
+  for(const it of items){
+    it.anchor.getWorldPosition(_proj);
+    const inside=clip.distanceToPoint(_proj)>-.05;
+    _proj.project(camera);
+    const ok=inside&&_proj.z<1&&Math.abs(_proj.x)<1&&Math.abs(_proj.y)<1;
+    it.el.style.display=ok?'flex':'none';
+    if(ok){
+      it.el.style.left=((_proj.x*.5+.5)*w)+'px';
+      it.el.style.top=((-_proj.y*.5+.5)*h)+'px';
+    }
+  }
+}
+
+/* ================= 主循环 ================= */
+setMode('z');
+applyExplode();
+let last=performance.now(),T=0;
+function animate(){
+  requestAnimationFrame(animate);
+  const now=performance.now();
+  const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
+  if(scanning){
+    let v=Number(cutEl.value)+dt*.9;
+    if(v>Number(cutEl.max))v=Number(cutEl.min);
+    cutEl.value=String(v);applyCut();
+  }
+  poseWalkers(dt,T);
+  poseFliers(T);
+  poseFans(T);
+  updateCull();
+  headLight.position.copy(camera.position);
+  headLight.target.position.copy(controls.target);
+  headLight.target.updateMatrixWorld();
+  controls.update();
+  updateLabels();
+  renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>

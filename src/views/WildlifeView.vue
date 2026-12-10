@@ -752,7 +752,7 @@ function openLandmark(lm) {
     return
   }
   if (lm.target === 'beehive') {
-    router.push({ path: '/beehive' })
+    router.push({ path: '/hiveworld' })
     return
   }
   zooScene?.focusLandmark(lm.id)
@@ -1059,6 +1059,15 @@ onMounted(() => {
       // 蚁洞、蛇、地标、月亮是模块入口，不是展品，先分流再谈面板
       if (meta.type === 'anthill') {
         router.push('/antking')
+        return
+      }
+      // 园区蜂巢树：点蜜蜂进昆虫世界，点巢体进蜂巢切面世界
+      if (meta.type === 'bee') {
+        router.push('/insectworld')
+        return
+      }
+      if (meta.type === 'hivebody') {
+        router.push('/hiveworld')
         return
       }
       if (meta.type === 'snake') {
