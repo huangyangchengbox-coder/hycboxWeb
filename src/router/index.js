@@ -72,6 +72,13 @@ const routes = [
         meta: { public: true, immersive: true }
       },
       {
+        // 野外蜂巢：从欧洲区的蜂巢地标进入
+        path: 'beehive',
+        name: 'beehive',
+        component: () => import('../views/BeeHiveView.vue'),
+        meta: { public: true, immersive: true }
+      },
+      {
         path: 'migration',
         name: 'migration',
         component: () => import('../views/MigrationView.vue'),

@@ -751,6 +751,10 @@ function openLandmark(lm) {
     router.push({ path: '/village' })
     return
   }
+  if (lm.target === 'beehive') {
+    router.push({ path: '/beehive' })
+    return
+  }
   zooScene?.focusLandmark(lm.id)
   // 带上 habitatId，「回到区域」才有目标；lifecycle 同此
   if (lm.target === 'food') panel.value = { type: 'food', habitatId: lm.region }
@@ -1275,6 +1279,8 @@ onUnmounted(() => {
   background: rgba(30, 52, 64, 0.72);
   color: #fff;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  /* 信息面板也是 z-index:2 且在 DOM 后面，标签要能点到就得压过它 */
+  z-index: 3;
 }
 
 .pin.selected {

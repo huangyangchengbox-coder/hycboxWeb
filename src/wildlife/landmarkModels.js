@@ -405,6 +405,70 @@ function buildCottage() {
   return g
 }
 
+/** 野外蜂巢：短树枝下悬挂的竖椭圆巢，配几只绕飞的小蜂。 */
+function buildBeehive() {
+  const g = new THREE.Group()
+  const bark = M('#5b4126')
+  const wax = M('#c7943f')
+  const waxDark = M('#a87a2d')
+
+  // 斜出的短枝
+  const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 1.9, 6), bark)
+  branch.position.set(-0.5, 1.95, 0)
+  branch.rotation.z = Math.PI / 2 - 0.18
+  branch.castShadow = true
+  g.add(branch)
+
+  // 巢柄
+  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.34, 6), bark)
+  stalk.position.y = 1.5
+  g.add(stalk)
+
+  // 竖椭圆蜂巢：用球压扁成高大于宽的形状
+  const hive = new THREE.Mesh(new THREE.SphereGeometry(0.66, 12, 10), wax)
+  hive.scale.set(0.78, 1.05, 0.72)
+  hive.position.y = 0.78
+  hive.castShadow = true
+  g.add(hive)
+
+  // 几道环带，暗示层叠的蜡脾
+  for (let i = 0; i < 3; i += 1) {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.5 - i * 0.04, 0.028, 5, 14), waxDark)
+    band.rotation.x = Math.PI / 2
+    band.position.y = 0.55 + i * 0.24
+    band.scale.set(0.78, 0.72, 1)
+    g.add(band)
+  }
+
+  // 巢门
+  const door = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), M('#3a2409'))
+  door.position.set(0, 0.55, 0.49)
+  door.scale.z = 0.4
+  g.add(door)
+
+  // 绕飞的蜜蜂
+  const bees = []
+  const beeMat = M('#2c1c08')
+  for (let i = 0; i < 3; i += 1) {
+    const bee = new THREE.Group()
+    bee.add(box(0.1, 0.06, 0.16, beeMat))
+    const stripe = box(0.105, 0.065, 0.05, M('#f0b91e'))
+    stripe.position.z = -0.03
+    bee.add(stripe)
+    g.add(bee)
+    bees.push(bee)
+  }
+
+  g.userData.animate = (t) => {
+    bees.forEach((bee, i) => {
+      const a = t * 1.1 + i * 2.1
+      bee.position.set(Math.cos(a) * (1.05 + i * 0.12), 0.85 + Math.sin(a * 1.6 + i) * 0.28, Math.sin(a) * 0.6)
+      bee.rotation.y = -a
+    })
+  }
+  return g
+}
+
 const BUILDERS = {
   cottage: buildCottage,
   fossil: buildFossil,
@@ -414,7 +478,8 @@ const BUILDERS = {
   sandbox: buildSandbox,
   lens: buildLens,
   trench: buildTrench,
-  nest: buildNest
+  nest: buildNest,
+  beehive: buildBeehive
 }
 
 /** 按地标类型建模型；未识别的类型退回一个石堆，避免整块区域消失。 */

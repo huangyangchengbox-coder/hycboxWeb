@@ -29,6 +29,11 @@ export const LANDMARKS = [
     hint: '炊烟升起的地方，鸡犬相闻'
   },
   {
+    id: 'hive-wild', region: 'europe', kind: 'beehive',
+    name: '野外蜂巢', en: 'BEEHIVE', target: 'beehive',
+    hint: '树枝下悬挂的蜂巢，进去看内部切面'
+  },
+  {
     id: 'sandbox-lab', region: 'europe', kind: 'sandbox',
     name: '生态沙盘', en: 'ECO LAB', target: 'lab',
     hint: '草、鹿、狼的简化推演'

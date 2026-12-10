@@ -1318,7 +1318,9 @@ export class ZooScene {
       else if (entry.kind === 'landmark') lift = 1.25 * LANDMARK_SCALE
       world.y += lift
       world.project(this.camera)
-      if (world.z > 1) continue
+      // 投影后落在视口外的标签直接丢掉：以前的负坐标标签只是被 CSS 裁掉，
+      // 仍留在列表里占位并参与避让，会把真正可点的标签挤走。
+      if (world.z > 1 || world.x < -0.98 || world.x > 0.98 || world.y < -0.98 || world.y > 0.98) continue
       candidates.push({
         id: entry.id,
         name: entry.meta.name,

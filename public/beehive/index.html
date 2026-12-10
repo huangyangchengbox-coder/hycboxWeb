@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D 蜜蜂围绕蜂巢</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#cfe8f5;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+  canvas{display:block}
+  #ui{
+    position:fixed;top:14px;left:14px;padding:14px 18px;border-radius:14px;
+    background:rgba(255,255,255,.72);backdrop-filter:blur(8px);
+    box-shadow:0 4px 18px rgba(0,0,0,.15);color:#4a3a10;font-size:14px;user-select:none;min-width:210px
+  }
+  #ui h1{margin:0 0 8px;font-size:18px}
+  #ui label{display:flex;justify-content:space-between;align-items:center;margin:8px 0 2px}
+  #ui input[type=range]{width:100%;accent-color:#e8a317}
+  #ui button{
+    margin:8px 6px 0 0;padding:6px 12px;border:none;border-radius:8px;cursor:pointer;
+    background:#f2b632;color:#4a3a10;font-weight:bold
+  }
+  #ui button.off{background:#ddd;color:#777}
+  #tip{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);color:#fff;
+    text-shadow:0 1px 4px rgba(0,0,0,.6);font-size:13px;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="ui">
+  <h1>🐝 蜂巢与蜜蜂</h1>
+  <label><span>蜜蜂数量</span><b id="cv">14</b></label>
+  <input id="count" type="range" min="1" max="40" value="14">
+  <label><span>飞行速度</span><b id="sv">1.0</b></label>
+  <input id="speed" type="range" min="0.2" max="3" step="0.1" value="1">
+  <button id="rot" class="off">自动旋转</button>
+  <button id="snd" class="off">蜂鸣声</button>
+</div>
+<div id="tip">鼠标左键旋转 · 右键平移 · 滚轮缩放</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three.module.js",
+  "three/addons/": "./vendor/"
+} }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ---------- 基础 ---------- */
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+// 天空渐变
+{
+  const c = document.createElement('canvas'); c.width=2; c.height=256;
+  const g = c.getContext('2d'); const gr = g.createLinearGradient(0,0,0,256);
+  gr.addColorStop(0,'#5aaae8'); gr.addColorStop(.6,'#a8d8f2'); gr.addColorStop(1,'#e6f4f8');
+  g.fillStyle=gr; g.fillRect(0,0,2,256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  scene.background = t;
+}
+scene.fog = new THREE.Fog(0xcfe8f5, 35, 95);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 300);
+camera.position.set(9,5.5,11);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(2,3.8,0.3);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI/2 - 0.02;
+controls.minDistance = 2; controls.maxDistance = 40;
+controls.autoRotateSpeed = 0.8;
+
+/* ---------- 光照 ---------- */
+scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x6a8a4a, 0.9));
+const sun = new THREE.DirectionalLight(0xfff1d0, 2.4);
+sun.position.set(10,18,8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:1,far:50});
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+
+/* ---------- 工具 ---------- */
+const hash=(x,y,z)=>{const s=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return s-Math.floor(s);};
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
+const UP = new THREE.Vector3(0,1,0);
+
+function groundH(x,z){
+  const d=Math.hypot(x,z);
+  return 0.5*Math.sin(x*0.15)*Math.cos(z*0.17)*smooth(3,12,d);
+}
+
+/* ---------- 地面 ---------- */
+{
+  const g = new THREE.PlaneGeometry(160,160,100,100); g.rotateX(-Math.PI/2);
+  const p = g.attributes.position;
+  for(let i=0;i<p.count;i++) p.setY(i, groundH(p.getX(i),p.getZ(i)));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x5d9c3c,roughness:1}));
+  m.receiveShadow = true; scene.add(m);
+}
+
+// 草丛
+{
+  const geo = new THREE.ConeGeometry(0.06,0.55,4); geo.translate(0,0.27,0);
+  const N=2500;
+  const im = new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial({roughness:1,flatShading:true}),N);
+  const d=new THREE.Object3D(), col=new THREE.Color();
+  for(let i=0;i<N;i++){
+    const a=Math.random()*Math.PI*2, r=1+Math.sqrt(Math.random())*28;
+    const x=Math.cos(a)*r, z=Math.sin(a)*r;
+    d.position.set(x,groundH(x,z),z);
+    d.rotation.set(rnd(-.3,.3),Math.random()*6,rnd(-.3,.3));
+    d.scale.setScalar(rnd(.6,1.6));
+    d.updateMatrix(); im.setMatrixAt(i,d.matrix);
+    col.setHSL(rnd(.22,.31),rnd(.5,.7),rnd(.28,.42)); im.setColorAt(i,col);
+  }
+  im.castShadow=false; im.receiveShadow=true; scene.add(im);
+}
+
+// 花
+{
+  const colors=[0xff6b8a,0xffd23f,0xffffff,0xb784f5,0xff9a3c];
+  const stemMat=new THREE.MeshStandardMaterial({color:0x3f8a2e});
+  for(let i=0;i<60;i++){
+    const a=Math.random()*Math.PI*2, r=rnd(2.5,16);
+    const x=Math.cos(a)*r, z=Math.sin(a)*r, h=rnd(.35,.7);
+    const f=new THREE.Group();
+    const s=new THREE.Mesh(new THREE.CylinderGeometry(.015,.02,h,5),stemMat); s.position.y=h/2; f.add(s);
+    const c=colors[i%colors.length];
+    for(let k=0;k<5;k++){
+      const pt=new THREE.Mesh(new THREE.SphereGeometry(.07,6,5),new THREE.MeshStandardMaterial({color:c}));
+      const an=k/5*Math.PI*2; pt.position.set(Math.cos(an)*.08,h,Math.sin(an)*.08); pt.scale.y=.5; f.add(pt);
+    }
+    const ct=new THREE.Mesh(new THREE.SphereGeometry(.055,6,5),new THREE.MeshStandardMaterial({color:0xf5a500}));
+    ct.position.y=h+.02; f.add(ct);
+    f.position.set(x,groundH(x,z),z); scene.add(f);
+  }
+}
+
+/* ---------- 树 ---------- */
+const tree = new THREE.Group(); scene.add(tree);
+const barkMat = new THREE.MeshStandardMaterial({color:0x6b4a2b,roughness:1,flatShading:true});
+
+function branch(a,b,r0,r1,rough=false){
+  const dir=b.clone().sub(a), len=dir.length();
+  const geo=new THREE.CylinderGeometry(r1,r0,len,9,rough?8:1);
+  if(rough){
+    const p=geo.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+      const k=1+(hash(Math.round(x*50),Math.round(y*5),Math.round(z*50))-.5)*.18;
+      p.setXYZ(i,x*k,y,z*k);
+    }
+    geo.computeVertexNormals();
+  }
+  const m=new THREE.Mesh(geo,barkMat);
+  m.position.copy(a).addScaledVector(dir,.5);
+  m.quaternion.setFromUnitVectors(UP,dir.normalize());
+  m.castShadow=true; m.receiveShadow=true;
+  return m;
+}
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+
+tree.add(branch(V(0,-0.3,0),V(0,6.6,0),0.95,0.35,true));
+// 树根
+for(let i=0;i<6;i++){
+  const a=i/6*Math.PI*2+.3;
+  tree.add(branch(V(Math.cos(a)*.3,0.5,Math.sin(a)*.3),V(Math.cos(a)*1.3,-0.1,Math.sin(a)*1.3),.28,.08));
+}
+// 挂蜂巢的主枝
+const HANG = V(3.5,4.98,0.3);
+tree.add(branch(V(0,3.7,0),HANG,0.3,0.12));
+tree.add(branch(V(1.7,4.4,0.15),V(2.6,6.0,0.6),0.12,0.05)); // 小分枝
+// 其它枝
+tree.add(branch(V(0,5.0,0),V(-1.7,6.4,1.0),.22,.07));
+tree.add(branch(V(0,5.6,0),V(1.4,6.7,-1.0),.2,.07));
+tree.add(branch(V(0,6.0,0),V(-1.2,7.5,-1.3),.18,.06));
+tree.add(branch(V(0,6.2,0),V(1.1,7.8,1.0),.18,.06));
+tree.add(branch(V(0,4.3,0),V(-2.8,5.6,1.4),.2,.06));
+
+// 树叶
+const foliage=[];
+const leafCols=[0x3f8f3a,0x4da043,0x5cb04a,0x358233];
+function blob(r,color){
+  const g=new THREE.IcosahedronGeometry(r,1);
+  const p=g.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    const k=1+(hash(x*10,y*10,z*10)-.5)*.35;
+    p.setXYZ(i,x*k,y*k*.85,z*k);
+  }
+  g.computeVertexNormals();
+  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color,roughness:.9,flatShading:true}));
+  m.castShadow=true; m.receiveShadow=true; return m;
+}
+[[0,7.3,0,2.0],[-1.7,6.5,1,1.5],[1.4,6.8,-1,1.6],[-1.2,7.7,-1.3,1.4],[1.2,8.0,1,1.4],
+ [0,8.7,0,1.3],[-2.9,5.9,1.5,1.1],[2.6,6.3,.6,1.2],[4.3,6.2,.4,.9],[-0.5,6.2,-2,1.2]]
+.forEach(([x,y,z,r],i)=>{
+  const g=new THREE.Group(); g.position.set(x,y,z);
+  for(let k=0;k<4;k++){
+    const b=blob(r*rnd(.55,.8),leafCols[(i+k)%leafCols.length]);
+    b.position.set(rnd(-.6,.6)*r,rnd(-.3,.4)*r,rnd(-.6,.6)*r); g.add(b);
+  }
+  g.userData.ph=i*1.7; foliage.push(g); tree.add(g);
+});
+
+/* ---------- 蜂巢 ---------- */
+const hiveGroup=new THREE.Group(); hiveGroup.position.copy(HANG); scene.add(hiveGroup);
+
+// 椭圆轮廓：sin^0.6 让上下两端都圆润收口，不再向下抽成尖角；
+// 顶部乘一个小收窄系数，衔接巢柄，底部保持饱满圆弧。
+function hiveR(u){
+  const s=Math.pow(Math.max(0,Math.sin(Math.PI*u)),0.6);
+  const top=1-0.30*Math.pow(1-u,6); // 只在最顶端略微收口
+  return 0.95*s*top;
+}
+const HY0=-2.0, HH=1.8;
+const hiveTex=(()=>{
+  const c=document.createElement('canvas'); c.width=128; c.height=256; const g=c.getContext('2d');
+  const gr=g.createLinearGradient(0,0,0,256); gr.addColorStop(0,'#b88a3e'); gr.addColorStop(1,'#8a5f26');
+  g.fillStyle=gr; g.fillRect(0,0,128,256);
+  for(let i=0;i<1400;i++){
+    g.fillStyle=`rgba(${Math.random()<.5?'60,35,10':'230,190,110'},${Math.random()*.18})`;
+    g.fillRect(Math.random()*128,Math.random()*256,rnd(2,14),rnd(1,4));
+  }
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
+  t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(3,1); return t;
+})();
+const pts=[];
+for(let i=0;i<=90;i++){
+  const u=i/90;
+  pts.push(new THREE.Vector2(Math.max(0.001,hiveR(u)*(1+0.012*Math.sin(u*30))), HY0+u*HH));
+}
+const hiveMesh=new THREE.Mesh(new THREE.LatheGeometry(pts,48),
+  new THREE.MeshStandardMaterial({map:hiveTex,roughness:.85,bumpMap:hiveTex,bumpScale:1.5}));
+hiveMesh.castShadow=true; hiveMesh.receiveShadow=true;
+hiveGroup.add(hiveMesh);
+// 吊绳
+{
+  const s=new THREE.Mesh(new THREE.CylinderGeometry(.05,.07,.3,6),barkMat);
+  s.position.y=-.1; hiveGroup.add(s);
+}
+// 入口
+const ENT_A=0.75, ENT_U=0.3;
+const entY=HY0+ENT_U*HH, entR=hiveR(ENT_U);
+const entrance=new THREE.Group();
+entrance.position.set(Math.sin(ENT_A)*(entR-0.01),entY,Math.cos(ENT_A)*(entR-0.01));
+entrance.rotation.y=ENT_A;
+{
+  const hole=new THREE.Mesh(new THREE.SphereGeometry(.17,16,12),new THREE.MeshBasicMaterial({color:0x120a02}));
+  hole.scale.set(1,.85,.4); entrance.add(hole);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(.17,.035,8,20),new THREE.MeshStandardMaterial({color:0xd9a441,roughness:.7}));
+  rim.scale.set(1,.85,1); entrance.add(rim);
+}
+hiveGroup.add(entrance);
+
+// 蜂蜜滴
+const drop=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),
+  new THREE.MeshStandardMaterial({color:0xffb81c,roughness:.15,metalness:.1,emissive:0x552a00}));
+scene.add(drop);
+const DROP_X=HANG.x, DROP_Z=HANG.z, DROP_Y0=HANG.y+HY0+0.02;
+
+/* ---------- 蜜蜂 ---------- */
+const stripeTex=(()=>{
+  const c=document.createElement('canvas'); c.width=8; c.height=128; const g=c.getContext('2d');
+  const bands=['#f4b81c','#1c1408','#f4b81c','#1c1408','#f4b81c','#1c1408','#e8a810'];
+  const h=128/bands.length;
+  bands.forEach((col,i)=>{g.fillStyle=col;g.fillRect(0,i*h,8,h+1);});
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
+})();
+const abdMat=new THREE.MeshStandardMaterial({map:stripeTex,roughness:.8});
+const thxMat=new THREE.MeshStandardMaterial({color:0x4a3210,roughness:1});
+const headMat=new THREE.MeshStandardMaterial({color:0x1d1408,roughness:.8});
+const eyeMat=new THREE.MeshStandardMaterial({color:0x050505,roughness:.2,metalness:.5});
+const wingMat=new THREE.MeshStandardMaterial({color:0xeaf6ff,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false,roughness:.2});
+const abdGeo=new THREE.SphereGeometry(1,16,12); abdGeo.rotateX(Math.PI/2);
+const thxGeo=new THREE.SphereGeometry(.45,12,10);
+const headGeo=new THREE.SphereGeometry(.3,12,10);
+const eyeGeo=new THREE.SphereGeometry(.11,8,6);
+const wingGeo=new THREE.CircleGeometry(1,16); wingGeo.rotateX(-Math.PI/2);
+const stingGeo=new THREE.ConeGeometry(.07,.28,6); stingGeo.rotateX(-Math.PI/2);
+const antGeo=new THREE.CylinderGeometry(.018,.018,.5,4);
+
+function createBee(){
+  const bee=new THREE.Group(); const b=new THREE.Group(); b.scale.setScalar(0.14); bee.add(b);
+  const thx=new THREE.Mesh(thxGeo,thxMat); thx.position.set(0,0,.1); b.add(thx);
+  const abd=new THREE.Mesh(abdGeo,abdMat); abd.scale.set(.5,.5,.85); abd.position.set(0,-.05,-.8); b.add(abd);
+  const head=new THREE.Mesh(headGeo,headMat); head.position.set(0,.02,.62); b.add(head);
+  for(const s of[-1,1]){
+    const e=new THREE.Mesh(eyeGeo,eyeMat); e.position.set(s*.17,.08,.78); e.scale.set(.9,1.2,.9); b.add(e);
+    const a=new THREE.Mesh(antGeo,headMat); a.position.set(s*.1,.3,.9); a.rotation.set(1.0,0,-s*.3); b.add(a);
+  }
+  const st=new THREE.Mesh(stingGeo,headMat); st.position.set(0,-.1,-1.75); b.add(st);
+  const wings=[];
+  for(const s of[-1,1]){
+    const pivot=new THREE.Group(); pivot.position.set(s*.2,.38,.1);
+    const w=new THREE.Mesh(wingGeo,wingMat); w.scale.set(.95,1,.4); w.position.x=s*.5; w.rotation.y=s*.25;
+    pivot.add(w); b.add(pivot); wings.push({pivot,s});
+  }
+  bee.traverse(o=>{if(o.isMesh&&o!==null)o.castShadow=(o.material!==wingMat);});
+  bee.userData.wings=wings; bee.userData.body=b;
+  return bee;
+}
+
+const MAX_BEES=40;
+const bees=[];
+const center=new THREE.Vector3();
+for(let i=0;i<MAX_BEES;i++){
+  const m=createBee(); scene.add(m);
+  bees.push({
+    mesh:m,
+    R:rnd(1.4,3.0), speed:rnd(.6,1.5)*(Math.random()<.5?-1:1),
+    phase:Math.random()*6.28, p2:Math.random()*6.28, p3:Math.random()*6.28,
+    yAmp:rnd(.2,1.0), yOff:rnd(-.2,.9),
+    tilt:new THREE.Euler(rnd(-.5,.5),0,rnd(-.5,.5)),
+    visitor:Math.random()<.4, period:rnd(11,18), off:Math.random()*20,
+    flap:rnd(.9,1.15)*48, fph:Math.random()*6,
+    prev:new THREE.Vector3(), q:new THREE.Quaternion(), init:false, w:0
+  });
+}
+
+const tmp=new THREE.Vector3(), entPos=new THREE.Vector3(), dummy=new THREE.Object3D();
+function orbitPos(b,T,out){
+  const a=T*b.speed+b.phase;
+  const r=b.R*(1+.22*Math.sin(a*.6+b.p2));
+  out.set(r*Math.cos(a), b.yAmp*Math.sin(a*1.3+b.p3)+.25*Math.sin(a*2.7+b.p2)+b.yOff, r*Math.sin(a)*.9);
+  out.applyEuler(b.tilt).add(center);
+  out.x+=.05*Math.sin(T*9+b.p2); out.y+=.05*Math.sin(T*11+b.p3); out.z+=.05*Math.sin(T*8.3+b.p1||0);
+  return out;
+}
+
+let beeCount=14, speedMul=1;
+function applyCount(){ bees.forEach((b,i)=>b.mesh.visible=i<beeCount); }
+applyCount();
+
+/* ---------- 云 ---------- */
+const clouds=[];
+{
+  const mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true,transparent:true,opacity:.95});
+  for(let i=0;i<9;i++){
+    const g=new THREE.Group();
+    for(let k=0;k<6;k++){
+      const s=new THREE.Mesh(new THREE.IcosahedronGeometry(rnd(1.5,2.8),1),mat);
+      s.position.set(k*1.8-4,rnd(-.4,.6),rnd(-1,1)); s.scale.y=.6; g.add(s);
+    }
+    g.position.set(rnd(-60,60),rnd(20,30),rnd(-60,20)); g.userData.v=rnd(.3,.8);
+    clouds.push(g); scene.add(g);
+  }
+}
+
+/* ---------- 声音 ---------- */
+let actx=null, buzzGain=null, soundOn=false;
+function startSound(){
+  if(!actx){
+    actx=new (window.AudioContext||window.webkitAudioContext)();
+    const o1=actx.createOscillator(), o2=actx.createOscillator(), lfo=actx.createOscillator();
+    o1.type=o2.type='sawtooth'; o1.frequency.value=150; o2.frequency.value=156; lfo.frequency.value=9;
+    const f=actx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=600;
+    buzzGain=actx.createGain(); buzzGain.gain.value=0;
+    const lg=actx.createGain(); lg.gain.value=.01;
+    lfo.connect(lg); lg.connect(buzzGain.gain);
+    o1.connect(f); o2.connect(f); f.connect(buzzGain); buzzGain.connect(actx.destination);
+    o1.start(); o2.start(); lfo.start();
+  }
+  actx.resume(); updateSound();
+}
+function updateSound(){ if(buzzGain) buzzGain.gain.value = soundOn ? .012+.0012*beeCount : 0; }
+
+/* ---------- UI ---------- */
+const $=id=>document.getElementById(id);
+$('count').oninput=e=>{beeCount=+e.target.value;$('cv').textContent=beeCount;applyCount();updateSound();};
+$('speed').oninput=e=>{speedMul=+e.target.value;$('sv').textContent=speedMul.toFixed(1);};
+$('rot').onclick=e=>{controls.autoRotate=!controls.autoRotate;e.target.classList.toggle('off',!controls.autoRotate);};
+$('snd').onclick=e=>{soundOn=!soundOn;e.target.classList.toggle('off',!soundOn);if(soundOn)startSound();else updateSound();};
+
+/* ---------- 动画 ---------- */
+const clock=new THREE.Clock();
+let T=0, wallT=0;
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.05);
+  T+=dt*speedMul; wallT+=dt;
+
+  // 蜂巢摇摆
+  hiveGroup.rotation.z=Math.sin(wallT*.9)*.025;
+  hiveGroup.rotation.x=Math.sin(wallT*.7+1)*.015;
+  hiveGroup.updateMatrixWorld(true);
+  hiveMesh.getWorldPosition(center);
+  center.set(HANG.x, HANG.y-1.15, HANG.z);
+  entrance.getWorldPosition(entPos);
+
+  // 树叶摇摆
+  foliage.forEach(g=>{
+    g.rotation.z=Math.sin(wallT*.8+g.userData.ph)*.02;
+    g.rotation.x=Math.cos(wallT*.6+g.userData.ph)*.015;
+  });
+
+  // 蜂蜜滴
+  {
+    const c=(wallT%3)/3;
+    if(c<.55){ const s=smooth(0,.55,c); drop.position.set(DROP_X,DROP_Y0-.05*s,DROP_Z); drop.scale.set(s,s*(1+.5*s),s); }
+    else{
+      const t=(c-.55)*3; const y=DROP_Y0-.05-4.9*t*t;
+      drop.scale.set(.8,1.3,.8);
+      drop.position.set(DROP_X,Math.max(y,groundH(DROP_X,DROP_Z)+.02),DROP_Z);
+      drop.visible=y>0.02;
+    }
+    if(c<.55) drop.visible=true;
+  }
+
+  // 蜜蜂
+  for(let i=0;i<beeCount;i++){
+    const b=bees[i], m=b.mesh;
+    orbitPos(b,T,tmp);
+    let w=0;
+    if(b.visitor){
+      const c=((T+b.off)%b.period)/b.period;
+      w=smooth(.6,.75,c)-smooth(.82,.95,c);
+      if(w>0){ tmp.lerp(entPos,w); }
+    }
+    const scl=1-smooth(.9,1,w);
+    m.scale.setScalar(Math.max(scl,.001));
+    m.position.copy(tmp);
+    if(m.position.y<.3) m.position.y=.3;
+
+    if(!b.init){ b.prev.copy(m.position); b.init=true; }
+    tmp.copy(m.position).sub(b.prev);
+    if(tmp.lengthSq()>1e-8){
+      dummy.position.copy(m.position);
+      dummy.lookAt(m.position.x+tmp.x,m.position.y+tmp.y,m.position.z+tmp.z);
+      b.q.copy(dummy.quaternion);
+      m.quaternion.slerp(b.q,Math.min(1,dt*8));
+    }
+    b.prev.copy(m.position);
+
+    // 翅膀
+    const fl=Math.sin(wallT*b.flap+b.fph);
+    for(const {pivot,s} of m.userData.wings) pivot.rotation.z=s*(fl*.7+.25);
+    // 身体轻微起伏
+    m.userData.body.rotation.x=Math.sin(wallT*5+b.fph)*.08;
+  }
+
+  // 云
+  clouds.forEach(c=>{c.position.x+=c.userData.v*dt; if(c.position.x>70)c.position.x=-70;});
+
+  controls.update();
+  renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
