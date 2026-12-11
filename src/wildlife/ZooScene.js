@@ -50,8 +50,8 @@ const POLAR_ANIMAL_SCALE = 1.32
  * 北冰洋（arctic）单独细化：园区再放大、植物缩小、动物缩小并减少复制，
  * 让整片冰雪园区更疏朗，动植物不再又大又挤。南极洲（antarctica）保持上面的 POLAR_* 原值。
  */
-const ARCTIC_ZONE_SCALE = 2.8                    // 园区更大（POLAR 原值 2.35）
-const ARCTIC_ANIMAL_SCALE = 1.0                  // 动物调小（POLAR 原值 1.32）
+const ARCTIC_ZONE_SCALE = 3.3                    // 园区更大（上次 2.8，POLAR 原值 2.35）
+const ARCTIC_ANIMAL_SCALE = 0.8                  // 动物调小（上次 1.0，POLAR 原值 1.32）
 const ARCTIC_PLANT_SCALE = 1.0                   // 植物调小（普通园区 PLANT_SCALE 1.7）
 const ARCTIC_COPIES = { animal: 3, plant: 6, insect: 3 } // 动物复制减少（POLAR 4 → 3），更分散
 // 生物模型自己的放大倍数：园区变大后同步放大，保证在整片围栏视角下仍看得清
