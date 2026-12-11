@@ -61,8 +61,8 @@ const ARCTIC_COPIES = { animal: 1, plant: 6, insect: 3 } // 每种动物只保�
  */
 const ANTARCTIC_ZONE_SCALE = 3.3   // 园区更大（POLAR 原值 2.35，与北冰洋一致）
 const ANTARCTIC_ANIMAL_SCALE = 0.8 // 动物调小（POLAR 原值 1.32，与北冰洋一致）
-const ANTARCTIC_PLANT_SCALE = 1.0  // 植物调小（普通园区 PLANT_SCALE 1.7，与北冰洋一致）
-const ANTARCTIC_COPIES = { animal: 1, plant: 6, insect: 3 } // 每种动物只留 1 只（与北冰洋一致）
+const ANTARCTIC_PLANT_SCALE = 0.6  // 植物再调小（普通园区 PLANT_SCALE 1.7，北冰洋 1.0），占地更小
+const ANTARCTIC_COPIES = { animal: 1, plant: 3, insect: 3 } // 每种动物只留 1 只；植物复制 6→3，进一步减少占地
 // 生物模型自己的放大倍数：园区变大后同步放大，保证在整片围栏视角下仍看得清
 const ANIMAL_BASE_SCALE = 2.35
 const PLANT_SCALE = 1.7
