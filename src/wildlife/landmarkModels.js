@@ -432,31 +432,31 @@ function buildBeehive() {
   g.add(trunk)
 
   // 两根上举的分叉
-  const forkL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.14, 1.25, 6), bark)
-  forkL.position.set(-0.44, 2.46, 0)
-  forkL.rotation.z = 0.72
+  const forkL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.14, 1.2, 6), bark)
+  forkL.position.set(0.3, 2.5, 0)
+  forkL.rotation.z = -0.55
   forkL.castShadow = true
   g.add(forkL)
   const forkR = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.14, 1.15, 6), barkLight)
-  forkR.position.set(0.45, 2.42, 0.08)
-  forkR.rotation.z = -0.68
+  forkR.position.set(0.55, 2.42, 0.08)
+  forkR.rotation.z = -0.95
   forkR.castShadow = true
   g.add(forkR)
 
-  // 挂蜂巢的横枝，从树干左上伸出树冠外，让蜂巢露出来
-  const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.12, 3.4, 6), barkLight)
-  limb.position.set(-1.6, 2.62, 0.3)
-  limb.rotation.z = Math.PI / 2 - 0.12
+  // 挂蜂巢的横枝，从树干向一侧长长伸出，越过树冠外缘
+  const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 3.6, 6), barkLight)
+  limb.position.set(-1.85, 2.58, 0.05)
+  limb.rotation.z = Math.PI / 2 - 0.06
   limb.castShadow = true
   g.add(limb)
 
-  // 低多边形树冠：几团交错的球，蜂巢一侧刻意留空
+  // 低多边形树冠：全部收在树干另一侧，蜂巢这一侧完全留空、不遮挡
   const crowns = [
-    [0.5, 3.08, -0.18, 0.62, leafDark],
-    [0.42, 3.18, 0.12, 0.72, leaf],
-    [0.05, 3.52, -0.05, 0.66, leafLight],
-    [0.66, 2.78, -0.22, 0.58, leafDark],
-    [-0.02, 2.86, 0.42, 0.62, leaf]
+    [0.72, 3.08, -0.18, 0.6, leafDark],
+    [0.66, 3.2, 0.12, 0.72, leaf],
+    [0.42, 3.52, -0.05, 0.66, leafLight],
+    [0.95, 2.78, -0.22, 0.56, leafDark],
+    [0.5, 2.88, 0.42, 0.6, leaf]
   ]
   crowns.forEach(([x, y, z, r, mat]) => {
     const tuft = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), mat)
@@ -466,12 +466,12 @@ function buildBeehive() {
     g.add(tuft)
   })
 
-  // 挂在横枝外端并朝相机偏一点：园区是俯视角，巢若缩在树冠正下方会被叶子挡住
-  const HX = -3.3
-  const HY = 1.72
-  const HZ = 1.4
-  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.055, 0.42, 6), bark)
-  stalk.position.set(HX, HY + 0.89, HZ)
+  // 蜂巢垂直挂在横枝末端正下方，与横枝同一纵深（不朝相机偏移），俯视角下就是"挂在树枝上"
+  const HX = -3.2
+  const HY = 1.68
+  const HZ = 0.05
+  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.055, 0.5, 6), bark)
+  stalk.position.set(HX, HY + 0.78, HZ)
   g.add(stalk)
 
   const hive = new THREE.Mesh(new THREE.SphereGeometry(0.58, 12, 10), wax)

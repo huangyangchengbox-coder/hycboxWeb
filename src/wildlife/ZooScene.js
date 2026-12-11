@@ -863,9 +863,11 @@ export class ZooScene {
         const custom = lm.spot && (!poly || pointInPolygon(lm.spot[0], lm.spot[1], poly))
         const spot = custom ? { x: lm.spot[0], z: lm.spot[1] } : edgeSpot
         mesh.position.set(spot.x, 0.02, spot.z)
-        mesh.rotation.y = (hashSeed(lm.id) % 63) / 10
         // 蜂巢地标是一整棵树，比普通地标高得多：热区抬高放大，标签放到树冠上方
         const isHive = lm.kind === 'beehive'
+        // 蜂巢树固定朝向：横枝朝相机（z+）伸出，蜂巢挂在枝头正对镜头；
+        // 若沿用随机旋转，横枝会被转到背面、蜂巢缩在树冠后看不出"挂在树上"
+        mesh.rotation.y = isHive ? Math.PI / 2 + 0.55 : (hashSeed(lm.id) % 63) / 10
         const hitY = (isHive ? 1.9 : 1.05) * LANDMARK_SCALE
         const hit = new THREE.Mesh(
           new THREE.SphereGeometry((isHive ? 1.65 : 1.0) * LANDMARK_SCALE, 8, 8),
