@@ -42,7 +42,7 @@ const router = useRouter()
 const enterTip = computed(() => (text.value ? `${text.value} ${temp.value} · 点击进入天气世界` : '点击进入天气世界'))
 
 function enterWeatherWorld() {
-  router.push({ path: '/weatherworld' })
+  router.push({ path: '/extremeweather' })
 }
 
 /** 定位失败时的兜底坐标（宜昌附近），与小程序 hub.js 一致 */
