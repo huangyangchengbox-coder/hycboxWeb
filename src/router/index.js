@@ -86,6 +86,13 @@ const routes = [
         meta: { public: true, immersive: true }
       },
       {
+        // 天气世界：Elemental Serenity 3D 自然场景，从首页右上角天气卡片进入
+        path: 'weatherworld',
+        name: 'weatherworld',
+        component: () => import('../views/WeatherWorldView.vue'),
+        meta: { public: true, immersive: true }
+      },
+      {
         path: 'migration',
         name: 'migration',
         component: () => import('../views/MigrationView.vue'),

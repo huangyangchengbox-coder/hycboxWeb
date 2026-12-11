@@ -6,9 +6,11 @@
   <div
     class="weather-card"
     :class="[skyClass, { loading: loading, compact: compact }]"
-    role="status"
-    :title="tip"
-    @click="refresh"
+    role="link"
+    tabindex="0"
+    :title="enterTip"
+    @click="enterWeatherWorld"
+    @keydown.enter="enterWeatherWorld"
   >
     <template v-if="loading && !text">
       <span class="w-icon">◌</span>
@@ -27,12 +29,21 @@
       <span class="w-main w-error" @click.stop="refresh">天气暂不可用 · 点击重试</span>
     </template>
     <span v-if="fromFallback && text" class="w-locate" @click.stop="refresh" title="点击授权定位，显示当前位置天气">定位</span>
+    <span v-if="text" class="w-enter" title="点击进入天气世界">›</span>
   </div>
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { apiRequest } from '../api/client'
+
+const router = useRouter()
+const enterTip = computed(() => (text.value ? `${text.value} ${temp.value} · 点击进入天气世界` : '点击进入天气世界'))
+
+function enterWeatherWorld() {
+  router.push({ path: '/weatherworld' })
+}
 
 /** 定位失败时的兜底坐标（宜昌附近），与小程序 hub.js 一致 */
 const FALLBACK_LAT = 30.6915
@@ -45,7 +56,6 @@ const icon = ref('☁')
 const extra = ref('')
 const skyClass = ref('sky-clear')
 const fromFallback = ref(false)
-const tip = ref('正在获取天气…')
 const compact = ref(false)
 
 let disposed = false
@@ -90,13 +100,9 @@ async function fetchWeather(latitude, longitude, fallback) {
     if (d.windSpeed != null) parts.push(`风速 ${Math.round(Number(d.windSpeed))}km/h`)
     extra.value = parts.join(' · ')
     fromFallback.value = !!fallback
-    tip.value = fallback
-      ? '未开启定位 · 显示默认城市天气（点击授权定位）'
-      : '当前位置天气（点击刷新）'
   } catch (e) {
     if (disposed) return
     text.value = ''
-    tip.value = '天气暂时不可用，点击重试'
   } finally {
     if (!disposed) loading.value = false
   }
@@ -232,11 +238,24 @@ onUnmounted(() => {
 .w-locate:hover {
   background: rgba(212, 180, 131, 0.18);
 }
+.w-enter {
+  margin-left: 0.15rem;
+  font-size: 1rem;
+  opacity: 0.5;
+  line-height: 1;
+  flex: none;
+}
+.weather-card:hover .w-enter {
+  opacity: 1;
+}
+
+.weather-card:focus-visible {
+  outline: 2px solid rgba(212, 180, 131, 0.8);
+  outline-offset: 2px;
+}
 
 @media (max-width: 720px) {
   .weather-card {
-    top: 56px;
-    right: 0.5rem;
     min-width: 0;
     padding: 0.32rem 0.55rem;
     gap: 0.35rem;
