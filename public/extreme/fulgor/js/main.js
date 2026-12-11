@@ -1,5 +1,5 @@
 'use strict';
-(function () {
+(async function () {
   const CLOUD_BASE = 0.85;
   const MAX_SEGS = 48;
 
@@ -22,14 +22,109 @@
     }
     return s;
   }
-  const prog = gl.createProgram();
-  gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT_SRC));
-  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG_SRC));
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    console.error('Program link error:\n' + gl.getProgramInfoLog(prog));
-    throw new Error('program link failed');
+
+  // Some ANGLE/D3D11 drivers can spend minutes linking this raymarching
+  // program. Asking for LINK_STATUS synchronously blocks the renderer main
+  // thread: the tab stops painting and cannot even be refreshed. Show a
+  // notice, poll KHR_parallel_shader_compile with requestAnimationFrame so
+  // the page stays responsive, and fall back to a lightweight 2D storm when
+  // the driver never finishes (observed on Intel Arc / ANGLE D3D11).
+  const bootNotice = document.createElement('div');
+  bootNotice.style.cssText = 'position:fixed;left:50%;top:20px;transform:translateX(-50%);z-index:50;padding:8px 14px;border-radius:8px;background:rgba(12,15,22,.82);color:#dbe4f5;font:13px/1.4 system-ui,sans-serif;border:1px solid rgba(120,140,190,.3)';
+  bootNotice.textContent = '正在生成雷暴云（首次加载可能需要几秒）…';
+  document.body.appendChild(bootNotice);
+
+  function showFallback(kind) {
+    if (bootNotice.parentNode) bootNotice.remove();
+    document.getElementById('panel').style.display = 'none';
+    const hint = document.getElementById('hint'); if (hint) hint.style.display = 'none';
+    const nogl = document.getElementById('nogl'); if (nogl) nogl.style.display = 'none';
+    canvas.style.display = 'none';
+
+    const c = document.createElement('canvas');
+    c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0';
+    document.body.appendChild(c);
+    const ctx = c.getContext('2d');
+    const size = () => { c.width = Math.max(1, innerWidth); c.height = Math.max(1, innerHeight); };
+    addEventListener('resize', size); size();
+
+    const drops = Array.from({ length: 260 }, () => ({
+      x: Math.random(), y: Math.random(), s: 0.4 + Math.random() * 0.9, l: 0.03 + Math.random() * 0.07
+    }));
+    const puffs = Array.from({ length: 14 }, () => ({
+      x: Math.random(), y: 0.12 + Math.random() * 0.35, r: 0.08 + Math.random() * 0.16, a: 0.05 + Math.random() * 0.09
+    }));
+    let tick = 0, flash = 0, next = 90 + Math.random() * 120;
+    function draw() {
+      tick++;
+      const W = c.width, H = c.height;
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#080d18'); g.addColorStop(0.62, '#1b2434'); g.addColorStop(1, '#2a3140');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      for (const p of puffs) {
+        const cy = p.y * H + Math.sin(tick * 0.003 + p.x * 10) * 6;
+        const rg = ctx.createRadialGradient(p.x * W, cy, 0, p.x * W, cy, p.r * W);
+        rg.addColorStop(0, 'rgba(120,135,165,' + p.a.toFixed(3) + ')');
+        rg.addColorStop(1, 'rgba(120,135,165,0)');
+        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(p.x * W, cy, p.r * W, 0, 6.283); ctx.fill();
+      }
+      if (tick > next) { flash = 1; next = tick + 90 + Math.random() * 150; }
+      if (flash > 0) {
+        ctx.fillStyle = 'rgba(210,205,255,' + (flash * 0.34).toFixed(3) + ')';
+        ctx.fillRect(0, 0, W, H);
+        flash *= 0.82; if (flash < 0.02) flash = 0;
+      }
+      ctx.strokeStyle = 'rgba(170,190,225,0.30)'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const d of drops) {
+        d.y += d.l; if (d.y > 1) { d.y = -0.05; d.x = Math.random(); }
+        const x = d.x * W, y = d.y * H, len = 12 * d.s;
+        ctx.moveTo(x, y); ctx.lineTo(x - 3 * d.s, y + len);
+      }
+      ctx.stroke();
+      requestAnimationFrame(draw);
+    }
+    draw();
+
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:10;max-width:min(90vw,560px);padding:12px 16px;border-radius:10px;background:rgba(12,15,22,.86);color:#dbe4f5;font:13px/1.6 system-ui,sans-serif;border:1px solid rgba(120,140,190,.3);text-align:center';
+    box.innerHTML = (kind === 'timeout'
+      ? '当前显卡编译 3D 雷暴着色器超时，已切换到轻量风暴预览。页面仍可正常刷新。'
+      : '3D 雷暴着色器不可用，已切换到轻量风暴预览。')
+      + ' <button style="margin-left:8px;padding:3px 10px;border-radius:6px;border:1px solid #5a6b8c;background:#202b45;color:#dbe4f5;cursor:pointer">重试 3D</button>';
+    box.querySelector('button').addEventListener('click', () => location.reload());
+    document.body.appendChild(box);
+    window.__ts = { fallback: true, reason: kind };
   }
+
+  async function buildProgram() {
+    const vs = compile(gl.VERTEX_SHADER, VERT_SRC);
+    const fs = compile(gl.FRAGMENT_SHADER, FRAG_SRC);
+    const p = gl.createProgram();
+    gl.attachShader(p, vs); gl.attachShader(p, fs); gl.linkProgram(p);
+    // Give the notice a chance to paint before any blocking driver work.
+    await new Promise(r => requestAnimationFrame(r));
+    const ext = gl.getExtension('KHR_parallel_shader_compile');
+    if (ext) {
+      const t0 = performance.now();
+      while (!gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR)) {
+        if (performance.now() - t0 > 12000) return { ok: false, timeout: true, prog: p };
+        await new Promise(r => requestAnimationFrame(r));
+      }
+    }
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      console.error('Program link error:\n' + gl.getProgramInfoLog(p));
+      return { ok: false, prog: p };
+    }
+    return { ok: true, prog: p };
+  }
+
+  let built;
+  try { built = await buildProgram(); }
+  catch (e) { console.error(e); built = { ok: false }; }
+  if (!built.ok) { showFallback(built.timeout ? 'timeout' : 'error'); return; }
+  if (bootNotice.parentNode) bootNotice.remove();
+  const prog = built.prog;
   gl.useProgram(prog);
 
   const vao = gl.createVertexArray();
