@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>近景雷暴 · 3D 闪电</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#05070d;font-family:-apple-system,"Microsoft YaHei",sans-serif;color:#cfe0ff}
+  canvas{display:block;touch-action:none;cursor:grab}
+  canvas:active{cursor:grabbing}
+  #title{position:fixed;left:20px;top:16px;pointer-events:none;text-shadow:0 0 12px rgba(120,160,255,.6)}
+  #title h1{margin:0;font-size:20px;letter-spacing:4px;font-weight:600}
+  #title p{margin:4px 0 0;font-size:12px;opacity:.65}
+  #panel{position:fixed;left:20px;bottom:20px;padding:14px 18px;border-radius:12px;background:rgba(10,16,30,.55);
+    backdrop-filter:blur(8px);border:1px solid rgba(140,170,255,.2);font-size:13px;min-width:210px;user-select:none}
+  #panel label{display:flex;align-items:center;justify-content:space-between;margin:8px 0;gap:12px}
+  #panel input[type=range]{width:120px;accent-color:#7ea6ff}
+  #panel button{width:100%;margin-top:8px;padding:8px;border:0;border-radius:8px;background:linear-gradient(135deg,#4a6fff,#8a5bff);
+    color:#fff;font-size:14px;cursor:pointer;letter-spacing:2px}
+  #panel button:hover{filter:brightness(1.2)}
+  #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 40%,#101a30,#03050a);z-index:10;cursor:pointer;transition:opacity 1s}
+  #start h2{font-size:34px;letter-spacing:10px;margin:0 0 14px;text-shadow:0 0 24px #6f9bff}
+  #start p{opacity:.7;margin:4px}
+  #start .btn{margin-top:26px;padding:10px 34px;border:1px solid #7ea6ff;border-radius:30px;letter-spacing:4px;animation:pulse 2s infinite}
+  @keyframes pulse{50%{box-shadow:0 0 24px #7ea6ff80}}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"../vendor/three-184/three.module.min.js",
+  "three/addons/":"../vendor/three-184/jsm/"
+}}
+</script>
+</head>
+<body>
+<div id="title"><h1>雷 暴</h1><p>拖动旋转 · 滚轮缩放 · 点击地面召唤闪电</p></div>
+<div id="panel">
+  <label>雨量 <input id="rain" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+  <label>闪电频率 <input id="freq" type="range" min="0" max="3" step="0.05" value="1"></label>
+  <label>风力 <input id="wind" type="range" min="0" max="1" step="0.01" value="0.4"></label>
+  <label>声音 <input id="snd" type="checkbox" checked></label>
+  <button id="zap">⚡ 触发闪电</button>
+</div>
+<div id="start">
+  <h2>雷 暴 来 临</h2>
+  <p>3D 闪电 · 暴雨 · 雷声</p>
+  <p style="font-size:12px;opacity:.5">建议开启声音 / 佩戴耳机</p>
+  <div class="btn">点击进入</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+
+const V3 = THREE.Vector3;
+const rnd = (a,b)=>a+Math.random()*(b-a);
+const clamp = THREE.MathUtils.clamp;
+const params = {rain:0.8, freq:1, wind:0.4, sound:true};
+
+/* ---------------- 渲染器 / 场景 ---------------- */
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const baseFog = new THREE.Color(0x111826);
+scene.fog = new THREE.FogExp2(baseFog.getHex(), 0.006);
+const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 1500);
+const target = new V3(0,14,-15);
+
+const flashTint = new THREE.Color(0.55,0.65,1.0);
+
+/* ---------------- 天空穹顶 ---------------- */
+const skyMat = new THREE.ShaderMaterial({
+  side:THREE.BackSide, depthWrite:false, fog:false,
+  uniforms:{
+    uHorizon:{value:baseFog.clone()}, uZenith:{value:new THREE.Color(0x03050a)},
+    uFlashCol:{value:flashTint.clone()}, uFlashDir:{value:new V3(0,0,-1)}, uFlashAmt:{value:0}
+  },
+  vertexShader:`varying vec3 vDir; void main(){ vDir=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
+  fragmentShader:`
+    uniform vec3 uHorizon,uZenith,uFlashCol,uFlashDir; uniform float uFlashAmt; varying vec3 vDir;
+    void main(){
+      vec3 d=normalize(vDir); float h=clamp(d.y,0.0,1.0);
+      vec3 col=mix(uHorizon,uZenith,pow(h,0.45));
+      float g=max(dot(d,uFlashDir),0.0);
+      col+=uFlashCol*uFlashAmt*(0.05+pow(g,3.0)*1.9)*(1.0-h*0.5);
+      gl_FragColor=vec4(col,1.0);
+    }`
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1000,32,16), skyMat);
+scene.add(sky);
+
+/* ---------------- 灯光 ---------------- */
+const hemi = new THREE.HemisphereLight(0x445577,0x050608,0.3); scene.add(hemi);
+const moon = new THREE.DirectionalLight(0x6677aa,0.18); moon.position.set(-30,60,30); scene.add(moon);
+const dirFlash = new THREE.DirectionalLight(0xbfd0ff,0); dirFlash.position.set(0,80,0); scene.add(dirFlash);
+const pointFlash = new THREE.PointLight(0xaec6ff,0,0,1.6); scene.add(pointFlash);
+
+/* ---------------- 地面 ---------------- */
+function groundTex(){
+  const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d');
+  g.fillStyle='#8a8a8a'; g.fillRect(0,0,256,256);
+  for(let i=0;i<70;i++){
+    const x=rnd(0,256),y=rnd(0,256),r=rnd(10,50);
+    const gr=g.createRadialGradient(x,y,0,x,y,r);
+    gr.addColorStop(0,'rgba(20,20,20,0.8)'); gr.addColorStop(1,'rgba(20,20,20,0)');
+    g.fillStyle=gr; g.beginPath(); g.arc(x,y,r,0,7); g.fill();
+  }
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(30,30); return t;
+}
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(1400,1400).rotateX(-Math.PI/2),
+  new THREE.MeshStandardMaterial({color:0x0a0e14, roughness:1, roughnessMap:groundTex(), metalness:0.2})
+);
+scene.add(ground);
+
+/* ---------------- 山、树、铁塔 ---------------- */
+{
+  const mg = new THREE.ConeGeometry(1,1,5).translate(0,0.5,0);
+  const mm = new THREE.MeshStandardMaterial({color:0x0b1018, roughness:1, flatShading:true, fog:false});
+  for(let i=0;i<18;i++){
+    const m=new THREE.Mesh(mg,mm);
+    const w=rnd(100,220), h=rnd(50,120);
+    const a=rnd(0,Math.PI*2), r=rnd(380,520);
+    m.scale.set(w,h,w); m.position.set(Math.cos(a)*r,-2,Math.sin(a)*r); m.rotation.y=rnd(0,6);
+    scene.add(m);
+  }
+  const tg = new THREE.ConeGeometry(1,1,6).translate(0,0.5,0);
+  const tm = new THREE.MeshStandardMaterial({color:0x0c1510, roughness:0.9, flatShading:true});
+  const N=110, trees=new THREE.InstancedMesh(tg,tm,N*2);
+  const d=new THREE.Object3D(); let k=0;
+  for(let i=0;i<N;i++){
+    let x,z;
+    do{ x=rnd(-130,130); z=rnd(-150,40); }while(Math.hypot(x+18,z+25)<8 || Math.hypot(x,z-35)<14);
+    const s=rnd(0.8,1.8), y=0;
+    d.position.set(x,y+0.8*s,z); d.scale.set(2.4*s,7*s,2.4*s); d.rotation.y=rnd(0,6); d.updateMatrix(); trees.setMatrixAt(k++,d.matrix);
+    d.position.set(x,y+3.8*s,z); d.scale.set(1.7*s,5*s,1.7*s); d.updateMatrix(); trees.setMatrixAt(k++,d.matrix);
+  }
+  scene.add(trees);
+}
+const towerMat = new THREE.MeshStandardMaterial({color:0x1a202a, roughness:0.5, metalness:0.6});
+const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.7,1.5,16,8).translate(0,8,0), towerMat);
+tower.position.set(-18,0,-25); scene.add(tower);
+const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.1,5,6).translate(0,2.5,0), towerMat);
+rod.position.set(-18,16,-25); scene.add(rod);
+const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.35,12,8), new THREE.MeshBasicMaterial({color:0xff2020,fog:false}));
+beacon.position.set(-18,16.2,-25); scene.add(beacon);
+const TOWER_TOP = new V3(-18,21,-25);
+
+/* ---------------- 云 ---------------- */
+function cloudTex(){
+  const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d');
+  for(let i=0;i<45;i++){
+    const x=128+rnd(-65,65), y=128+rnd(-45,45), r=rnd(25,60);
+    const gr=g.createRadialGradient(x,y,0,x,y,r);
+    gr.addColorStop(0,'rgba(255,255,255,0.2)'); gr.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle=gr; g.beginPath(); g.arc(x,y,r,0,7); g.fill();
+  }
+  return new THREE.CanvasTexture(c);
+}
+const cloudTexs=[cloudTex(),cloudTex(),cloudTex(),cloudTex(),cloudTex()];
+const clouds=[];
+for(let i=0;i<170;i++){
+  const base=new THREE.Color().setHSL(0.62,0.25,rnd(0.07,0.15));
+  const mat=new THREE.SpriteMaterial({map:cloudTexs[i%5], color:base.clone(), transparent:true, opacity:rnd(0.4,0.65), depthWrite:false, fog:false});
+  const s=new THREE.Sprite(mat);
+  const w=rnd(80,170); s.scale.set(w,w*rnd(0.35,0.55),1);
+  s.position.set(rnd(-300,300), rnd(42,72), rnd(-300,300));
+  s.userData={base, speed:rnd(1,3)};
+  scene.add(s); clouds.push(s);
+}
+
+/* ---------------- 雨 ---------------- */
+const RAIN_MAX=22000;
+const rainGeo=new THREE.BufferGeometry();
+{
+  const p=new Float32Array(RAIN_MAX*6), e=new Float32Array(RAIN_MAX*2), s=new Float32Array(RAIN_MAX*2);
+  for(let i=0;i<RAIN_MAX;i++){
+    const x=Math.random(),y=Math.random(),z=Math.random(),sp=rnd(0.75,1.25);
+    p.set([x,y,z,x,y,z],i*6); e[i*2]=0; e[i*2+1]=1; s[i*2]=s[i*2+1]=sp;
+  }
+  rainGeo.setAttribute('position',new THREE.BufferAttribute(p,3));
+  rainGeo.setAttribute('aEnd',new THREE.BufferAttribute(e,1));
+  rainGeo.setAttribute('aSpeed',new THREE.BufferAttribute(s,1));
+}
+const rainMat=new THREE.ShaderMaterial({
+  transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+  uniforms:{uTime:{value:0},uWind:{value:0},uLen:{value:1.8},uH:{value:60},uS:{value:70},uCam:{value:new V3()},uFlash:{value:0}},
+  vertexShader:`
+    uniform float uTime,uWind,uLen,uH,uS; uniform vec3 uCam;
+    attribute float aEnd; attribute float aSpeed; varying float vA;
+    void main(){
+      vec3 vel=vec3(uWind,-38.0*aSpeed,0.0);
+      vec3 box=vec3(2.0*uS,uH,2.0*uS);
+      vec3 lo=vec3(uCam.x-uS,0.0,uCam.z-uS);
+      vec3 q=position*box+vel*uTime;
+      q=mod(q-lo,box)+lo;
+      q-=normalize(vel)*uLen*aEnd;
+      vec4 mv=modelViewMatrix*vec4(q,1.0);
+      vA=(1.0-aEnd*0.9)*0.55*exp(-(-mv.z)*0.011);
+      gl_Position=projectionMatrix*mv;
+    }`,
+  fragmentShader:`
+    uniform float uFlash; varying float vA;
+    void main(){ gl_FragColor=vec4(vec3(0.45,0.55,0.72)*(0.5+uFlash*2.5),vA); }`
+});
+const rain=new THREE.LineSegments(rainGeo,rainMat); rain.frustumCulled=false; scene.add(rain);
+
+/* ---------------- 地面涟漪 ---------------- */
+const RIP=260;
+const ripMesh=new THREE.InstancedMesh(
+  new THREE.RingGeometry(0.75,1,18).rotateX(-Math.PI/2),
+  new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}),
+  RIP);
+ripMesh.frustumCulled=false;
+const ripX=new Float32Array(RIP), ripZ=new Float32Array(RIP), ripL=new Float32Array(RIP).fill(2), ripD=new Float32Array(RIP);
+const dummy=new THREE.Object3D(); const tmpC=new THREE.Color();
+for(let i=0;i<RIP;i++){ ripMesh.setColorAt(i,tmpC.setRGB(0,0,0)); dummy.scale.setScalar(0); dummy.updateMatrix(); ripMesh.setMatrixAt(i,dummy.matrix); }
+scene.add(ripMesh);
+let ripPtr=0, ripAcc=0;
+
+/* ---------------- 闪电几何 ---------------- */
+const glowTexture=(()=>{
+  const W=64,H=4,data=new Uint8Array(W*H*4);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const u=((x+.5)/W)*2-1;
+    const core=Math.exp(-u*u*70), halo=Math.exp(-u*u*9)*0.5;
+    const v=Math.min(1,core+halo), w=core;
+    const i=(y*W+x)*4;
+    data[i]=255*v*(0.62+0.38*w); data[i+1]=255*v*(0.74+0.26*w); data[i+2]=255*v; data[i+3]=255*v;
+  }
+  const t=new THREE.DataTexture(data,W,H,THREE.RGBAFormat); t.magFilter=t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; t.needsUpdate=true; return t;
+})();
+const radialTex=(()=>{
+  const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d');
+  const gr=g.createRadialGradient(64,64,0,64,64,64);
+  gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(0.2,'rgba(170,200,255,0.55)'); gr.addColorStop(1,'rgba(100,140,255,0)');
+  g.fillStyle=gr; g.fillRect(0,0,128,128); return new THREE.CanvasTexture(c);
+})();
+
+function jagged(a,b,disp,levels){
+  let pts=[a.clone(),b.clone()];
+  for(let l=0;l<levels;l++){
+    const np=[];
+    for(let i=0;i<pts.length-1;i++){
+      const p=pts[i],q=pts[i+1];
+      const m=p.clone().add(q).multiplyScalar(0.5);
+      const d=q.clone().sub(p).normalize();
+      const r=new V3(rnd(-1,1),rnd(-1,1),rnd(-1,1)); r.addScaledVector(d,-r.dot(d)).normalize();
+      m.addScaledVector(r,rnd(-1,1)*disp);
+      np.push(p,m);
+    }
+    np.push(pts[pts.length-1]); pts=np; disp*=0.55;
+  }
+  return pts;
+}
+function addPath(path,w,c,segs){
+  const n=path.length-1;
+  for(let i=0;i<n;i++) segs.push({a:path[i],b:path[i+1],w:w*(1-0.5*i/n),c});
+}
+function addBranches(path,w,c,depth,segs,mainDir,len){
+  if(depth>2) return;
+  const prob=depth===0?0.05:0.03;
+  for(let i=4;i<path.length-4;i++){
+    if(Math.random()<prob){
+      const p=path[i];
+      const dir=mainDir.clone().multiplyScalar(0.5).add(new V3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize().multiplyScalar(0.9)).add(new V3(0,-0.4,0)).normalize();
+      const bl=rnd(0.12,0.32)*len/(depth+1);
+      const e=p.clone().addScaledVector(dir,bl);
+      const sub=jagged(p,e,bl*0.14,4);
+      addPath(sub,w*0.55,c*0.6,segs);
+      addBranches(sub,w*0.55,c*0.6,depth+1,segs,dir,bl);
+    }
+  }
+}
+function createBolt(start,end,mirror){
+  const len=start.distanceTo(end), segs=[];
+  const mainDir=end.clone().sub(start).normalize();
+  const main=jagged(start,end,len*0.1,7);
+  addPath(main,1.2,1,segs);
+  addBranches(main,1.2,1,0,segs,mainDir,len);
+  const n=segs.length;
+  const pos=new Float32Array(n*12), uv=new Float32Array(n*8), col=new Float32Array(n*12), idx=new Uint32Array(n*6);
+  const cp=camera.position;
+  segs.forEach((s,i)=>{
+    const d=s.b.clone().sub(s.a); const l=d.length(); d.divideScalar(l);
+    const side=new V3().crossVectors(d,s.a.clone().sub(cp)).normalize().multiplyScalar(s.w);
+    const a=s.a.clone().addScaledVector(d,-s.w*0.5), b=s.b.clone().addScaledVector(d,s.w*0.5);
+    const v=[a.clone().add(side),a.clone().sub(side),b.clone().add(side),b.clone().sub(side)];
+    v.forEach((p,j)=>{ pos.set([p.x,p.y,p.z],i*12+j*3); col.set([s.c,s.c,s.c],i*12+j*3); });
+    uv.set([0,0,1,0,0,1,1,1],i*8);
+    const o=i*4; idx.set([o,o+1,o+2,o+2,o+1,o+3],i*6);
+  });
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+  geo.setIndex(new THREE.BufferAttribute(idx,1));
+  const mk=()=>new THREE.MeshBasicMaterial({map:glowTexture,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false});
+  const group=new THREE.Group();
+  const mesh=new THREE.Mesh(geo,mk()); mesh.frustumCulled=false; group.add(mesh);
+  let mir=null;
+  if(mirror){ mir=new THREE.Mesh(geo,mk()); mir.scale.y=-1; mir.frustumCulled=false; mir.renderOrder=5; mir.material.depthTest=false; group.add(mir); }
+  return {group,mesh,mir,geo};
+}
+
+/* ---------------- 闪电事件 ---------------- */
+const flashes=[];
+function camForward(){
+  const f=new V3(target.x-camera.position.x,0,target.z-camera.position.z).normalize();
+  return {fwd:f,right:new V3(-f.z,0,f.x)};
+}
+function makePulses(strong){
+  const p=[{t:0,a:strong?1:rnd(0.4,0.6),k:strong?9:5}];
+  let t=0; const n=Math.floor(rnd(1,4));
+  for(let i=0;i<n;i++){ t+=rnd(0.08,0.2); p.push({t,a:strong?rnd(0.5,1):rnd(0.3,0.6),k:strong?rnd(6,12):5}); }
+  return p;
+}
+function spawnFlash(o){
+  if(flashes.length>=5) return;
+  const dist=camera.position.distanceTo(o.lightPos);
+  const f={t:0,pulses:o.pulses,pos:o.pos,lightPos:o.lightPos,v:0,scale:clamp(1.3-dist/220,0.4,1.2),bolt:null,impact:null,life:0};
+  f.life=o.pulses[o.pulses.length-1].t+1.1;
+  if(o.start){
+    f.bolt=createBolt(o.start,o.end,o.ground);
+    scene.add(f.bolt.group);
+    if(o.ground){
+      const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:radialTex,color:0xbfd4ff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
+      sp.scale.set(9,9,1); sp.position.copy(o.end).add(new V3(0,1,0)); scene.add(sp); f.impact=sp;
+    }
+  }
+  flashes.push(f);
+  scheduleThunder(dist,o.power);
+}
+function strikeGround(tp){
+  const top=new V3(tp.x+rnd(-18,18),rnd(46,54),tp.z+rnd(-18,18));
+  spawnFlash({start:top,end:tp.clone(),ground:true,pos:top.clone(),lightPos:new V3(tp.x,14,tp.z),pulses:makePulses(true),power:1});
+}
+function strikeCloud(){
+  const {fwd,right}=camForward();
+  const d=rnd(70,200), c=camera.position.clone().addScaledVector(fwd,d).addScaledVector(right,rnd(-0.5,0.5)*d);
+  const a=new V3(c.x,rnd(46,54),c.z).addScaledVector(right,-rnd(25,45));
+  const b=a.clone().addScaledVector(right,rnd(60,100)); b.y+=rnd(-6,4);
+  spawnFlash({start:a,end:b,ground:false,pos:a.clone().lerp(b,0.5),lightPos:a.clone().lerp(b,0.5),pulses:makePulses(true),power:0.7});
+}
+function sheetFlash(){
+  const {fwd,right}=camForward();
+  const d=rnd(60,220), p=camera.position.clone().addScaledVector(fwd,d).addScaledVector(right,rnd(-0.6,0.6)*d); p.y=rnd(42,60);
+  spawnFlash({pos:p,lightPos:p.clone(),pulses:makePulses(false),power:0.45});
+}
+function randomStrike(){
+  const r=Math.random();
+  if(r<0.16) return sheetFlash();
+  if(r<0.28) return strikeCloud();
+  if(Math.random()<0.12) return strikeGround(TOWER_TOP.clone());
+  const {fwd,right}=camForward();
+  const d=rnd(50,170);
+  const p=camera.position.clone().addScaledVector(fwd,d).addScaledVector(right,rnd(-0.6,0.6)*d); p.y=0;
+  strikeGround(p);
+}
+
+/* ---------------- 音频 ---------------- */
+let actx=null,master=null,brown=null,white=null,rainGain=null;
+function noiseBuf(type,sec){
+  const n=actx.sampleRate*sec, b=actx.createBuffer(1,n,actx.sampleRate), d=b.getChannelData(0); let last=0;
+  for(let i=0;i<n;i++){
+    const w=Math.random()*2-1;
+    if(type==='brown'){ last=(last+0.02*w)/1.02; d[i]=last*3.5; } else d[i]=w;
+  }
+  return b;
+}
+function initAudio(){
+  if(actx) return;
+  actx=new (window.AudioContext||window.webkitAudioContext)();
+  master=actx.createGain(); master.gain.value=params.sound?0.9:0;
+  const comp=actx.createDynamicsCompressor(); master.connect(comp); comp.connect(actx.destination);
+  brown=noiseBuf('brown',6); white=noiseBuf('white',3);
+  // 雨声
+  const rs=actx.createBufferSource(); rs.buffer=white; rs.loop=true;
+  const hp=actx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=700;
+  const lp=actx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=7500;
+  rainGain=actx.createGain(); rainGain.gain.value=0.05;
+  rs.connect(hp); hp.connect(lp); lp.connect(rainGain); rainGain.connect(master); rs.start();
+  // 风声
+  const ws=actx.createBufferSource(); ws.buffer=brown; ws.loop=true;
+  const wl=actx.createBiquadFilter(); wl.type='lowpass'; wl.frequency.value=380;
+  const wg=actx.createGain(); wg.gain.value=0.35;
+  const lfo=actx.createOscillator(); lfo.frequency.value=0.12; const lg=actx.createGain(); lg.gain.value=0.2;
+  lfo.connect(lg); lg.connect(wg.gain); lfo.start();
+  ws.connect(wl); wl.connect(wg); wg.connect(master); ws.start();
+}
+function scheduleThunder(dist,power){
+  const delay=Math.min(dist/70,4);
+  setTimeout(()=>playThunder(dist,power),delay*1000);
+}
+function playThunder(dist,power){
+  if(!actx||!params.sound) return;
+  const t0=actx.currentTime, near=1/(1+dist/45);
+  const vol=Math.min(2.6,power*(0.8+near*3));
+  const dur=2.8+(1-near)*3+power*2;
+  const src=actx.createBufferSource(); src.buffer=brown; src.loop=true;
+  const lp=actx.createBiquadFilter(); lp.type='lowpass';
+  lp.frequency.setValueAtTime(350+900*near,t0); lp.frequency.exponentialRampToValueAtTime(60,t0+dur);
+  const g=actx.createGain(); g.gain.setValueAtTime(0,t0);
+  const attack=0.03+(1-near)*0.5;
+  g.gain.linearRampToValueAtTime(vol,t0+attack);
+  let t=t0+attack;
+  while(t<t0+dur-0.3){
+    t+=rnd(0.15,0.6);
+    g.gain.linearRampToValueAtTime(vol*Math.pow(Math.max(0,1-(t-t0)/dur),1.5)*rnd(0.3,1),t);
+  }
+  g.gain.linearRampToValueAtTime(0,t0+dur);
+  src.connect(lp); lp.connect(g); g.connect(master);
+  src.start(t0,rnd(0,3)); src.stop(t0+dur+0.1);
+  if(dist<90){ // 近处的炸裂声
+    const cs=actx.createBufferSource(); cs.buffer=white;
+    const hp=actx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=900;
+    const cg=actx.createGain(); const cv=Math.min(1.2,near*power*1.6);
+    cg.gain.setValueAtTime(cv,t0); cg.gain.exponentialRampToValueAtTime(0.001,t0+0.35);
+    cs.connect(hp); hp.connect(cg); cg.connect(master); cs.start(t0); cs.stop(t0+0.4);
+  }
+}
+
+/* ---------------- 后期 ---------------- */
+const composer=new EffectComposer(renderer);
+composer.setPixelRatio(renderer.getPixelRatio());
+composer.setSize(innerWidth,innerHeight);
+composer.addPass(new RenderPass(scene,camera));
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.62,0.5,0.72);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+/* ---------------- 相机控制 ---------------- */
+let yaw=0,pitch=-0.15,radius=50, yawT=0,pitchT=-0.15,radiusT=50;
+let dragging=false,moved=0,lx=0,ly=0,idle=0;
+const cvs=renderer.domElement;
+cvs.addEventListener('pointerdown',e=>{dragging=true;moved=0;lx=e.clientX;ly=e.clientY;cvs.setPointerCapture(e.pointerId);});
+cvs.addEventListener('pointermove',e=>{
+  if(!dragging) return;
+  const dx=e.clientX-lx,dy=e.clientY-ly; lx=e.clientX;ly=e.clientY; moved+=Math.abs(dx)+Math.abs(dy);
+  yawT-=dx*0.005; pitchT=clamp(pitchT+dy*0.004,-0.3,0.9); idle=0;
+});
+cvs.addEventListener('pointerup',e=>{
+  dragging=false;
+  if(moved<6){
+    const m=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
+    const rc=new THREE.Raycaster(); rc.setFromCamera(m,camera);
+    const hit=new V3();
+    if(rc.ray.intersectPlane(new THREE.Plane(new V3(0,1,0),0),hit)&&hit.distanceTo(camera.position)<400) strikeGround(hit);
+    else randomStrike();
+  }
+});
+cvs.addEventListener('wheel',e=>{radiusT=clamp(radiusT+e.deltaY*0.04,15,110);e.preventDefault();},{passive:false});
+
+/* ---------------- UI ---------------- */
+const $=id=>document.getElementById(id);
+$('rain').oninput=e=>params.rain=+e.target.value;
+$('freq').oninput=e=>params.freq=+e.target.value;
+$('wind').oninput=e=>params.wind=+e.target.value;
+$('snd').onchange=e=>{params.sound=e.target.checked; if(master) master.gain.setTargetAtTime(params.sound?0.9:0,actx.currentTime,0.1);};
+$('zap').onclick=()=>{randomStrike();};
+$('start').onclick=()=>{
+  initAudio(); if(actx.state==='suspended') actx.resume();
+  $('start').style.opacity=0; setTimeout(()=>$('start').remove(),1000);
+  nextStrike=0.6;
+};
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight);
+});
+
+/* ---------------- 主循环 ---------------- */
+const clock=new THREE.Clock();
+let time=0,nextStrike=2;
+const tmpCol=new THREE.Color();
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05); time+=dt; idle+=dt;
+
+  // 相机
+  if(idle>4) yawT+=Math.sin(time*0.07)*0.0004;
+  const k=Math.min(1,dt*5);
+  yaw+=(yawT-yaw)*k; pitch+=(pitchT-pitch)*k; radius+=(radiusT-radius)*k;
+  camera.position.set(
+    target.x+radius*Math.sin(yaw)*Math.cos(pitch),
+    Math.max(1.5,target.y+radius*Math.sin(pitch)),
+    target.z+radius*Math.cos(yaw)*Math.cos(pitch));
+  camera.lookAt(target);
+  sky.position.copy(camera.position);
+
+  // 闪电调度
+  if(params.freq>0 && !$('start')?.isConnected){
+    nextStrike-=dt;
+    if(nextStrike<=0){
+      randomStrike();
+      nextStrike=(Math.random()<0.25?rnd(0.3,0.9):rnd(1.5,6))/params.freq;
+    }
+  }
+
+  // 闪电更新
+  let sky_=0,best=null,bestV=0;
+  for(let i=flashes.length-1;i>=0;i--){
+    const f=flashes[i]; f.t+=dt;
+    let v=0;
+    for(const p of f.pulses) if(f.t>=p.t) v=Math.max(v,p.a*Math.exp(-(f.t-p.t)*p.k));
+    f.v=v;
+    if(f.t>f.life){
+      if(f.bolt){ scene.remove(f.bolt.group); f.bolt.geo.dispose(); f.bolt.mesh.material.dispose(); f.bolt.mir&&f.bolt.mir.material.dispose(); }
+      if(f.impact){ scene.remove(f.impact); f.impact.material.dispose(); }
+      flashes.splice(i,1); continue;
+    }
+    const op=Math.min(1,v*1.25);
+    if(f.bolt){ f.bolt.mesh.material.opacity=op; if(f.bolt.mir) f.bolt.mir.material.opacity=op*0.3; }
+    if(f.impact) f.impact.material.opacity=Math.min(0.85,v*0.95);
+    const sv=(v+0.12*Math.exp(-f.t*2.5))*f.scale;
+    sky_+=sv; if(sv>bestV){bestV=sv;best=f;}
+  }
+  sky_=Math.min(sky_,1.6);
+
+  // 应用闪光到场景
+  // THREE.Color 没有 addScaledVector（那是 Vector3 的 API），手写分量相加
+  scene.fog.color.copy(baseFog);
+  scene.fog.color.r+=flashTint.r*0.16*sky_; scene.fog.color.g+=flashTint.g*0.16*sky_; scene.fog.color.b+=flashTint.b*0.16*sky_;
+  skyMat.uniforms.uFlashAmt.value=sky_;
+  if(best) skyMat.uniforms.uFlashDir.value.copy(best.pos).sub(camera.position).normalize();
+  hemi.intensity=0.3+sky_*0.9;
+  dirFlash.intensity=sky_*0.85;
+  if(best){ pointFlash.position.copy(best.lightPos); pointFlash.intensity=260*bestV; } else pointFlash.intensity=0;
+  bloom.strength=0.55+Math.min(sky_,1)*0.3;
+  rainMat.uniforms.uFlash.value=sky_;
+
+  // 云
+  for(const c of clouds){
+    c.position.x+=c.userData.speed*dt*(0.5+params.wind);
+    if(c.position.x>300) c.position.x-=600;
+    let add=sky_*0.08;
+    for(const f of flashes) add+=f.v*f.scale/(1+c.position.distanceToSquared(f.pos)/4900);
+    add=Math.min(add,1.6);
+    tmpCol.copy(c.userData.base);
+    tmpCol.r+=flashTint.r*add*1.3; tmpCol.g+=flashTint.g*add*1.3; tmpCol.b+=flashTint.b*add*1.3;
+    c.material.color.copy(tmpCol);
+  }
+
+  // 雨
+  const cnt=Math.floor(RAIN_MAX*params.rain);
+  rainGeo.setDrawRange(0,cnt*2);
+  rainMat.uniforms.uTime.value=time;
+  rainMat.uniforms.uWind.value=params.wind*14;
+  rainMat.uniforms.uCam.value.copy(camera.position);
+  if(rainGain) rainGain.gain.setTargetAtTime(0.01+params.rain*0.09,actx.currentTime,0.2);
+
+  // 涟漪
+  const {fwd}=camForward();
+  ripAcc+=260*params.rain*dt;
+  while(ripAcc>=1){
+    ripAcc--; const i=ripPtr; ripPtr=(ripPtr+1)%RIP;
+    ripX[i]=camera.position.x+fwd.x*30+rnd(-38,38);
+    ripZ[i]=camera.position.z+fwd.z*30+rnd(-38,38);
+    ripL[i]=0; ripD[i]=rnd(0.5,0.9);
+  }
+  const fl=0.5+sky_*3;
+  for(let i=0;i<RIP;i++){
+    if(ripL[i]<1){
+      ripL[i]+=dt/ripD[i];
+      const l=ripL[i];
+      if(l>=1){ dummy.scale.setScalar(0); tmpC.setRGB(0,0,0); }
+      else{
+        dummy.position.set(ripX[i],0.04,ripZ[i]); dummy.scale.setScalar(0.1+l*0.9);
+        const a=0.4*Math.pow(1-l,1.5)*fl; tmpC.setRGB(a*0.6,a*0.72,a);
+      }
+      dummy.updateMatrix(); ripMesh.setMatrixAt(i,dummy.matrix); ripMesh.setColorAt(i,tmpC);
+    }
+  }
+  ripMesh.instanceMatrix.needsUpdate=true; ripMesh.instanceColor.needsUpdate=true;
+
+  // 塔顶红灯
+  const bl=(Math.sin(time*3)>0.6)?1:0.1;
+  beacon.material.color.setRGB(bl,0.05*bl,0.05*bl);
+
+  composer.render();
+}
+animate();
+</script>
+</body>
+</html>
