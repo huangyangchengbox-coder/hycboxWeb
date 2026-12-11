@@ -149,6 +149,7 @@
           </div>
         </div>
       </div>
+      <WeatherWidget />
       <router-link
         v-if="!inSpace"
         :to="isLoggedIn ? '/cockpit' : '/login'"
@@ -203,6 +204,7 @@
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import WorldMenu from '../components/WorldMenu.vue'
+import WeatherWidget from '../components/WeatherWidget.vue'
 import { getToken } from '../api/auth'
 import { mountGlobeApp } from '../globe/bootstrap.js'
 import { SpaceScene } from '../globe/SpaceScene.js'
@@ -743,7 +745,6 @@ onUnmounted(() => {
 }
 
 .home-login {
-  margin-left: auto;
   flex-shrink: 0;
   padding: 0.5rem 1.1rem;
   border-radius: 999px;
