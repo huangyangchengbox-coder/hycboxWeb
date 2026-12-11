@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>暴雨洪水 · 村庄告急</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b0e12;font-family:-apple-system,"Microsoft YaHei",sans-serif;color:#dbe6f2}
+  canvas{display:block}
+  .glass{background:rgba(12,18,26,.62);backdrop-filter:blur(8px);border:1px solid rgba(160,190,220,.18);border-radius:12px}
+  #hud{position:fixed;right:18px;top:16px;padding:14px 18px;min-width:230px;font-size:13px;user-select:none}
+  #hud h1{margin:0 0 10px;font-size:16px;letter-spacing:3px;font-weight:600;color:#ffd9a0}
+  .row{display:flex;justify-content:space-between;margin:6px 0;gap:14px}
+  .row span{opacity:.65}
+  #bar{height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden;margin:8px 0 10px}
+  #barfill{display:block;height:100%;width:0;background:linear-gradient(90deg,#4aa3ff,#ffd04a,#ff4a3a)}
+  #st{font-weight:700}
+  #panel{position:fixed;left:18px;bottom:18px;padding:14px 18px;font-size:13px;min-width:230px;user-select:none}
+  #panel label{display:flex;align-items:center;justify-content:space-between;margin:8px 0;gap:12px}
+  #panel input[type=range]{width:120px;accent-color:#ff9a4a}
+  .btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .btns button{flex:1;padding:7px 6px;border:0;border-radius:8px;background:rgba(120,150,190,.28);color:#fff;font-size:12px;cursor:pointer;white-space:nowrap}
+  .btns button:hover{background:rgba(150,180,220,.45)}
+  .btns button.main{background:linear-gradient(135deg,#ff7a3a,#e8453c)}
+  #title{position:fixed;left:20px;top:16px;pointer-events:none;text-shadow:0 0 12px rgba(0,0,0,.7)}
+  #title h2{margin:0;font-size:20px;letter-spacing:5px}
+  #title p{margin:4px 0 0;font-size:12px;opacity:.65}
+  #banner{position:fixed;left:50%;top:14%;transform:translateX(-50%);padding:12px 34px;border-radius:6px;font-size:24px;font-weight:700;letter-spacing:6px;
+    background:rgba(190,30,20,.78);color:#fff;opacity:0;transition:opacity .8s;pointer-events:none;text-shadow:0 2px 8px #000;white-space:nowrap}
+  #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 40%,#25303c,#07090c);z-index:10;cursor:pointer;transition:opacity 1s}
+  #start h2{font-size:36px;letter-spacing:12px;margin:0 0 14px;text-shadow:0 0 24px #6a8fbf}
+  #start p{opacity:.7;margin:4px}
+  #start .btn{margin-top:26px;padding:10px 36px;border:1px solid #ff9a4a;border-radius:30px;letter-spacing:4px;animation:pulse 2s infinite}
+  @keyframes pulse{50%{box-shadow:0 0 24px #ff9a4a80}}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"../vendor/three-184/three.module.min.js",
+  "three/addons/":"../vendor/three-184/jsm/"
+}}
+</script>
+</head>
+<body>
+<div id="title"><h2>暴雨 · 洪水</h2><p>拖动旋转 · 滚轮缩放 · 右键平移 · 点击地面召唤闪电</p></div>
+
+<div id="hud" class="glass">
+  <h1>⚠ 灾情监测</h1>
+  <div class="row"><span>水位</span><b id="lv">-1.2 m</b></div>
+  <div id="bar"><i id="barfill"></i></div>
+  <div class="row"><span>状态</span><b id="st">-</b></div>
+  <div class="row"><span>进水房屋</span><b id="hs">0</b></div>
+  <div class="row"><span>没顶房屋</span><b id="sb">0</b></div>
+  <div class="row"><span>冲毁房屋</span><b id="wa">0</b></div>
+  <div class="row"><span>历时</span><b id="tm">00:00</b></div>
+</div>
+
+<div id="panel" class="glass">
+  <label>降雨强度 <input id="rain" type="range" min="0" max="1" step="0.01" value="0.85"></label>
+  <label>涨水速度 <input id="speed" type="range" min="0" max="4" step="0.05" value="1"></label>
+  <label>雷电频率 <input id="freq" type="range" min="0" max="2" step="0.05" value="1"></label>
+  <label>声音 <input id="snd" type="checkbox" checked></label>
+  <div class="btns">
+    <button data-v="0">俯瞰全村</button><button data-v="1">河岸视角</button><button data-v="2">山坡远眺</button>
+  </div>
+  <div class="btns">
+    <button id="pause" class="main">暂停涨水</button><button id="reset">重置</button>
+  </div>
+</div>
+
+<div id="banner"></div>
+
+<div id="start">
+  <h2>暴 雨 倾 盆</h2>
+  <p>河水暴涨 · 洪水漫堤 · 村庄被淹</p>
+  <p style="font-size:12px;opacity:.5">建议开启声音 / 佩戴耳机</p>
+  <div class="btn">点击进入</div>
+  <p id="booterr" style="display:none;color:#ff8a7a;font-size:13px;margin-top:18px">3D 引擎加载失败：无法访问 CDN，请检查网络后刷新</p>
+</div>
+
+<script>
+/* 兜底提示：模块或 CDN 加载失败时不再静默黑屏 */
+setTimeout(function(){
+  if(!window.__floodBooted){
+    var e=document.getElementById('booterr');
+    if(e)e.style.display='block';
+  }
+},9000);
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const V3=THREE.Vector3, clamp=THREE.MathUtils.clamp, lerp=THREE.MathUtils.lerp;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+let seed=20240611; const srnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646;}; const sr=(a,b)=>a+srnd()*(b-a);
+const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+
+/* ================= 噪声与地形函数 ================= */
+function hash(x,y){const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s);}
+function vnoise(x,y){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
+  return lerp(lerp(hash(ix,iy),hash(ix+1,iy),u),lerp(hash(ix,iy+1),hash(ix+1,iy+1),u),v);}
+function fbm(x,y,o=4){let a=.5,s=0,f=1;for(let i=0;i<o;i++){s+=a*vnoise(x*f,y*f);f*=2;a*=.5;}return s;}
+const riverZ=x=>10*Math.sin(x*0.016)+4*Math.sin(x*0.045+1);
+const RW=9;
+function terrainH(x,z){
+  const ad=Math.abs(z-riverZ(x));
+  let h;
+  if(ad<RW){const k=ad/RW;h=-3+3.5*k*k;} else h=0.5+0.02*(ad-RW);
+  const hs=sstep(95,230,ad);
+  if(hs>0) h+=hs*(26+45*fbm(x*0.012+5,z*0.012+9));
+  h+=(fbm(x*0.05,z*0.05)-0.47)*1.0*sstep(RW,RW+6,ad);
+  return h;
+}
+
+const SIZE=640,N=321,CELL=SIZE/(N-1);
+const WMIN=-1.2,WMAX=8.6;
+let level=WMIN;
+
+/* ================= 渲染器 / 场景 ================= */
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.1;
+document.body.appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+const fogBase=new THREE.Color(0x4a525c);
+scene.fog=new THREE.FogExp2(fogBase.getHex(),0.0058);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.5,2500);
+camera.position.set(35,48,118);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(0,0,18);
+controls.enableDamping=true; controls.dampingFactor=0.06;
+controls.maxPolarAngle=Math.PI*0.495; controls.minDistance=8; controls.maxDistance=260;
+controls.update();
+
+/* ================= 天空 ================= */
+const flashTint=new THREE.Color(0.55,0.65,1.0);
+const skyMat=new THREE.ShaderMaterial({
+  side:THREE.BackSide,depthWrite:false,fog:false,toneMapped:false,
+  uniforms:{uHorizon:{value:scene.fog.color},uZenith:{value:new THREE.Color(0x1b2027)},uFlashCol:{value:flashTint},
+    uFlashDir:{value:new V3(0,.3,-1)},uTime:{value:0},uFlash:{value:0}},
+  vertexShader:`varying vec3 vDir; void main(){vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`
+    uniform vec3 uHorizon,uZenith,uFlashCol,uFlashDir; uniform float uTime,uFlash; varying vec3 vDir;
+    float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
+    float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*nz(p);p=p*2.02+vec2(5.3,1.7);a*=.5;}return s;}
+    void main(){
+      vec3 d=normalize(vDir); float h=max(d.y,0.0);
+      vec3 col=mix(uHorizon,uZenith,pow(h,0.45));
+      vec2 uv=d.xz/(h+0.28)*0.9+vec2(uTime*0.012,uTime*0.005);
+      float c=fbm(uv*1.6);
+      float c2=fbm(uv*3.5+uTime*0.02);
+      float cl=smoothstep(0.3,0.8,c*0.75+c2*0.35);
+      vec3 cc=mix(vec3(0.075,0.085,0.10),vec3(0.03,0.034,0.042),smoothstep(0.3,0.8,c2));
+      col=mix(col,cc,cl*smoothstep(0.0,0.2,h)*0.9);
+      float fl=uFlash*(0.25+cl*0.9+pow(max(dot(d,uFlashDir),0.0),5.0)*2.0);
+      col+=uFlashCol*fl*(0.4+0.6*h);
+      gl_FragColor=vec4(col,1.0);
+      #include <colorspace_fragment>
+    }`
+});
+const sky=new THREE.Mesh(new THREE.SphereGeometry(1500,32,16),skyMat);
+sky.renderOrder=-10; sky.frustumCulled=false; scene.add(sky);
+
+/* ================= 灯光 ================= */
+const hemi=new THREE.HemisphereLight(0xa5b4c8,0x3a3d33,2.6); scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xb8c4d4,2.4); sun.position.set(-60,100,40); scene.add(sun);
+const dirFlash=new THREE.DirectionalLight(0xbfd0ff,0); dirFlash.position.set(0,100,0); scene.add(dirFlash);
+const pointFlash=new THREE.PointLight(0xaec6ff,0,0,1.6); scene.add(pointFlash);
+
+/* ================= 地形 ================= */
+const Hf=new Float32Array(N*N);
+for(let j=0;j<N;j++)for(let i=0;i<N;i++)Hf[j*N+i]=terrainH((i/(N-1)-.5)*SIZE,(j/(N-1)-.5)*SIZE);
+const hHalf=new Uint16Array(N*N);
+for(let i=0;i<N*N;i++)hHalf[i]=THREE.DataUtils.toHalfFloat(Hf[i]);
+const hTex=new THREE.DataTexture(hHalf,N,N,THREE.RedFormat,THREE.HalfFloatType);
+hTex.minFilter=hTex.magFilter=THREE.LinearFilter; hTex.wrapS=hTex.wrapT=THREE.ClampToEdgeWrapping; hTex.needsUpdate=true;
+
+// 桥(与垂直于河道的道路)
+const BR={cx:0,cz:riverZ(0)};
+const bs=(riverZ(1)-riverZ(-1))/2;
+const tn=new V3(1,0,bs).normalize(), nn=new V3(-bs,0,1).normalize();
+
+const tgeo=new THREE.PlaneGeometry(SIZE,SIZE,N-1,N-1).rotateX(-Math.PI/2);
+{
+  const pos=tgeo.attributes.position, cols=new Float32Array(pos.count*3);
+  for(let idx=0;idx<pos.count;idx++){
+    const ix=idx%N, iy=(idx/N)|0;
+    const x=pos.getX(idx), z=pos.getZ(idx), h=Hf[idx];
+    pos.setY(idx,h);
+    const hx=Hf[iy*N+Math.min(N-1,ix+1)]-Hf[iy*N+Math.max(0,ix-1)];
+    const hz=Hf[Math.min(N-1,iy+1)*N+ix]-Hf[Math.max(0,iy-1)*N+ix];
+    const slope=Math.hypot(hx,hz)/(2*CELL);
+    const rz=riverZ(x), ad=Math.abs(z-rz);
+    const pn=fbm(x*0.04+20,z*0.04);
+    let r=lerp(0.09,0.17,pn),g=lerp(0.15,0.24,pn),b=lerp(0.06,0.09,pn);
+    const f2=fbm(x*0.02+50,z*0.02+7);
+    if(f2>0.56&&ad<110){const k=sstep(0.56,0.64,f2);r=lerp(r,0.22,k);g=lerp(g,0.19,k);b=lerp(b,0.08,k);}
+    const mud=sstep(1.3,0.1,h); r=lerp(r,0.15,mud);g=lerp(g,0.1,mud);b=lerp(b,0.06,mud);
+    const rk=Math.max(sstep(0.45,0.9,slope),sstep(18,42,h));
+    r=lerp(r,0.2,rk);g=lerp(g,0.2,rk);b=lerp(b,0.19,rk);
+    // 道路
+    let road=(1-sstep(1.6,2.8,Math.abs(ad-16)))*(z>rz?1:0);
+    const vx=x-BR.cx,vz=z-BR.cz, perp=vx*tn.x+vz*tn.z, along=vx*nn.x+vz*nn.z;
+    road=Math.max(road,(1-sstep(2.0,3.0,Math.abs(perp)))*(Math.abs(along)<100?1:0));
+    r=lerp(r,0.26,road);g=lerp(g,0.22,road);b=lerp(b,0.15,road);
+    cols.set([r,g,b],idx*3);
+  }
+  tgeo.setAttribute('color',new THREE.BufferAttribute(cols,3));
+  tgeo.computeVertexNormals();
+}
+function grainTex(){
+  const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+  const im=g.createImageData(128,128);
+  for(let i=0;i<128*128;i++){const v=205+Math.random()*50;im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=v;im.data[i*4+3]=255;}
+  g.putImageData(im,0,0);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(220,220);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
+}
+const terrain=new THREE.Mesh(tgeo,new THREE.MeshStandardMaterial({vertexColors:true,map:grainTex(),roughness:0.95,metalness:0}));
+scene.add(terrain);
+
+/* ================= 洪水水面 ================= */
+const waterMat=new THREE.ShaderMaterial({
+  transparent:true,depthWrite:false,fog:true,
+  uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{
+    uHeight:{value:null},uTime:{value:0},uLevel:{value:WMIN},uSize:{value:SIZE},uN:{value:N},uFlash:{value:0},uRain:{value:0.85}}]),
+  vertexShader:`
+    varying vec3 vW;
+    #include <fog_pars_vertex>
+    void main(){
+      vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz;
+      vec4 mvPosition=viewMatrix*w; gl_Position=projectionMatrix*mvPosition;
+      #include <fog_vertex>
+    }`,
+  fragmentShader:`
+    uniform sampler2D uHeight; uniform float uTime,uLevel,uSize,uN,uFlash,uRain; varying vec3 vW;
+    #include <fog_pars_fragment>
+    float tH(vec2 xz){ vec2 uv=(xz/uSize+0.5)*(uN-1.0)/uN+0.5/uN; return texture2D(uHeight,uv).r; }
+    vec2 h22(vec2 p){ p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))); return fract(sin(p)*43758.5453); }
+    float h21(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+    float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+      return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
+    vec3 skyCol(vec3 d){ float h=clamp(d.y,0.,1.); vec3 c=mix(vec3(0.07,0.085,0.105),vec3(0.02,0.025,0.032),pow(h,0.5)); return c*(1.0+uFlash*4.0); }
+    vec2 ripple(vec2 p,float sc,float sd){
+      vec2 q=p*sc; vec2 id=floor(q); vec2 f=fract(q)-0.5;
+      vec2 r=h22(id+sd);
+      float on=step(0.3,r.x);
+      float ph=fract(uTime*(0.7+r.y*0.5)+r.x*7.0);
+      vec2 dd=f-(r-0.5)*0.4; float dist=length(dd);
+      float rad=ph*0.45;
+      float env=exp(-pow((dist-rad)*14.0,2.0))*(1.0-ph)*on;
+      return normalize(dd+1e-5)*env*cos((dist-rad)*50.0);
+    }
+    void main(){
+      vec2 p=vW.xz;
+      float depth=uLevel-tH(p);
+      if(depth<=0.0) discard;
+      float dcam=length(cameraPosition-vW);
+      vec2 q=p-vec2(uTime*2.2,0.0);
+      vec2 g=vec2(0.0);
+      vec2 d1=vec2(0.96,0.28),d2=vec2(-0.6,0.8),d3=vec2(0.3,-0.95),d4=vec2(0.9,-0.4);
+      g+=d1*cos(dot(q,d1)*0.55+uTime*1.3)*0.060;
+      g+=d2*cos(dot(q,d2)*1.10+uTime*1.7)*0.040;
+      g+=d3*cos(dot(q,d3)*2.30+uTime*2.3)*0.030;
+      g+=d4*cos(dot(q,d4)*4.70+uTime*3.1)*0.020;
+      g*=1.0-smoothstep(60.0,260.0,dcam)*0.6;
+      float rf=uRain*(1.0-smoothstep(25.0,110.0,dcam));
+      g+=(ripple(p,0.9,0.0)+ripple(p,1.7,3.7)*0.7)*0.3*rf;
+      vec3 N=normalize(vec3(-g.x,1.0,-g.y));
+      vec3 V=normalize(cameraPosition-vW);
+      float ndv=max(dot(N,V),0.0);
+      float fres=min(0.04+0.96*pow(1.0-ndv,5.0),0.9);
+      vec3 R=reflect(-V,N); R.y=abs(R.y);
+      vec3 refl=skyCol(R)*1.5;
+      vec3 shallow=vec3(0.20,0.14,0.085), deep=vec3(0.075,0.05,0.032);
+      float dk=1.0-exp(-depth*0.45);
+      vec3 base=mix(shallow,deep,dk)*(0.85+0.3*vn(q*0.35))*(1.0+uFlash*2.5);
+      vec3 col=mix(base,refl,fres);
+      float fn=vn(q*1.3+vec2(0.0,uTime*0.3))*0.6+vn(q*3.1)*0.4;
+      float foam=(1.0-smoothstep(0.0,0.5,depth))*(0.35+0.65*fn);
+      foam+=smoothstep(0.76,0.92,fn)*0.45*(1.0-smoothstep(1.5,4.0,depth));
+      foam=clamp(foam,0.0,1.0);
+      col=mix(col,vec3(0.50,0.51,0.50)*(1.0+uFlash*2.5),foam*0.85);
+      float a=smoothstep(0.0,0.3,depth)*(0.62+0.36*(1.0-exp(-depth*0.9)));
+      a=max(a,foam*0.85*smoothstep(0.0,0.05,depth));
+      gl_FragColor=vec4(col,a);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      #include <fog_fragment>
+    }`
+});
+waterMat.uniforms.uHeight.value=hTex;
+const water=new THREE.Mesh(new THREE.PlaneGeometry(SIZE,SIZE,1,1).rotateX(-Math.PI/2),waterMat);
+water.renderOrder=2; water.frustumCulled=false; water.position.y=level; scene.add(water);
+
+/* ================= 村庄 ================= */
+const pyr=new THREE.ConeGeometry(Math.SQRT1_2,1,4).rotateY(Math.PI/4).translate(0,0.5,0);
+const boxB=new THREE.BoxGeometry(1,1,1).translate(0,0.5,0);
+const churchPos=new V3(38,0,riverZ(38)+40);
+const WALL=[[0.42,0.36,0.27],[0.5,0.38,0.26],[0.46,0.45,0.4],[0.33,0.36,0.3],[0.5,0.3,0.22],[0.3,0.36,0.45],[0.55,0.5,0.38]];
+const ROOF=[[0.3,0.09,0.05],[0.07,0.08,0.1],[0.16,0.08,0.05],[0.06,0.15,0.13],[0.22,0.06,0.04]];
+const houses=[];
+for(const d0 of [22,38,54,70,-24,-42]){
+  for(let x0=-135;x0<=135;x0+=19){
+    if(srnd()<0.2)continue;
+    const x=x0+sr(-4,4), sgn=Math.sign(d0), d=d0+sr(-3,3), z=riverZ(x)+d;
+    const perp=(x-BR.cx)*tn.x+(z-BR.cz)*tn.z;
+    if(Math.abs(perp)<9)continue;
+    if(Math.hypot(x-churchPos.x,z-churchPos.z)<18)continue;
+    const s=(riverZ(x+1)-riverZ(x-1))/2;
+    const rot=(sgn>0?Math.atan2(s,-1):Math.atan2(-s,1))+sr(-0.12,0.12);
+    const w=sr(6,9),dp=sr(5,7),wh=sr(3,3.7),rh=sr(1.8,2.6);
+    let mn=1e9,mx=-1e9;
+    for(const [cx,cz] of [[-1,-1],[1,-1],[-1,1],[1,1],[0,0]]){
+      const lx=cx*w/2,lz=cz*dp/2;
+      const wx=x+lx*Math.cos(rot)+lz*Math.sin(rot), wz=z-lx*Math.sin(rot)+lz*Math.cos(rot);
+      const hh=terrainH(wx,wz); mn=Math.min(mn,hh);mx=Math.max(mx,hh);
+    }
+    const y=mn-0.35, floorRel=mx-y;
+    houses.push({x,z,y,y0:y,x0:x,z0:z,rot,rot0:rot,w,d:dp,wh,rh,H:floorRel+wh,floorRel,floor:mx,
+      wc:WALL[(srnd()*WALL.length)|0],rc:ROOF[(srnd()*ROOF.length)|0],
+      weak:srnd()<0.5,thresh:sr(1.6,4.2),state:0,vx:0,tx:0,tz:0,ph:sr(0,6),gone:false,
+      lit0:[0,0,0,0].map(()=>srnd()<0.6),powered:true});
+  }
+}
+const HN=houses.length;
+const bodyMesh=new THREE.InstancedMesh(boxB,new THREE.MeshStandardMaterial({roughness:0.9}),HN);
+const roofMesh=new THREE.InstancedMesh(pyr,new THREE.MeshStandardMaterial({roughness:0.85,flatShading:true}),HN);
+const winMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0xffffff}),HN*4);
+[bodyMesh,roofMesh,winMesh].forEach(m=>{m.frustumCulled=false;scene.add(m);});
+const WARM=new THREE.Color(1.0,0.7,0.3), DARK=new THREE.Color(0.04,0.055,0.07);
+const _m=new THREE.Matrix4(),_g=new THREE.Matrix4(),_l=new THREE.Matrix4(),_q=new THREE.Quaternion(),_qi=new THREE.Quaternion(),
+      _e=new THREE.Euler(),_p=new V3(),_s=new V3(),_c=new THREE.Color();
+const ZERO=new THREE.Matrix4().makeScale(0,0,0);
+function setLit(i){
+  const h=houses[i];
+  for(let k=0;k<4;k++)winMesh.setColorAt(i*4+k,(h.powered&&h.lit0[k])?WARM:DARK);
+}
+function setHouse(i){
+  const h=houses[i];
+  if(h.gone){bodyMesh.setMatrixAt(i,ZERO);roofMesh.setMatrixAt(i,ZERO);for(let k=0;k<4;k++)winMesh.setMatrixAt(i*4+k,ZERO);return;}
+  _e.set(h.tx,h.rot,h.tz,'YXZ'); _q.setFromEuler(_e);
+  _g.compose(_p.set(h.x,h.y,h.z),_q,_s.set(1,1,1));
+  _l.makeScale(h.w,h.H,h.d); _m.multiplyMatrices(_g,_l); bodyMesh.setMatrixAt(i,_m);
+  _l.compose(_p.set(0,h.H,0),_qi,_s.set(h.w*1.14,h.rh,h.d*1.14)); _m.multiplyMatrices(_g,_l); roofMesh.setMatrixAt(i,_m);
+  const wy=h.floorRel+1.9;
+  const wl=[[-0.28*h.w,h.d/2],[0.28*h.w,h.d/2],[-0.28*h.w,-h.d/2],[0.28*h.w,-h.d/2]];
+  for(let k=0;k<4;k++){
+    _l.compose(_p.set(wl[k][0],wy,wl[k][1]),_qi,_s.set(1.1,1.0,0.14)); _m.multiplyMatrices(_g,_l); winMesh.setMatrixAt(i*4+k,_m);
+  }
+}
+houses.forEach((h,i)=>{
+  bodyMesh.setColorAt(i,_c.setRGB(...h.wc)); roofMesh.setColorAt(i,_c.setRGB(...h.rc));
+  setLit(i); setHouse(i);
+});
+bodyMesh.instanceColor.needsUpdate=roofMesh.instanceColor.needsUpdate=winMesh.instanceColor.needsUpdate=true;
+
+/* 教堂 */
+{
+  const g=new THREE.Group();
+  const wallM=new THREE.MeshStandardMaterial({color:new THREE.Color(0.5,0.47,0.4),roughness:0.9});
+  const roofM=new THREE.MeshStandardMaterial({color:new THREE.Color(0.07,0.075,0.09),roughness:0.8,flatShading:true});
+  const gy=terrainH(churchPos.x,churchPos.z)+0.2;
+  const nave=new THREE.Mesh(new THREE.BoxGeometry(8,8,14),wallM); nave.position.set(0,3,0); g.add(nave);
+  const nr=new THREE.Mesh(pyr,roofM); nr.scale.set(9,3.2,15.2); nr.position.set(0,7,0); g.add(nr);
+  const tw=new THREE.Mesh(new THREE.BoxGeometry(4.6,16,4.6),wallM); tw.position.set(0,7,7.6); g.add(tw);
+  const sp=new THREE.Mesh(pyr,roofM); sp.scale.set(6.2,8,6.2); sp.position.set(0,15,7.6); g.add(sp);
+  const wm=new THREE.MeshBasicMaterial({color:0xffb860});
+  for(const sx of [-1,1])for(const zz of [-4,0,4]){const w=new THREE.Mesh(new THREE.BoxGeometry(0.14,2.2,1.2),wm);w.position.set(sx*4.02,3.8,zz);g.add(w);}
+  const s=(riverZ(churchPos.x+1)-riverZ(churchPos.x-1))/2;
+  g.position.set(churchPos.x,gy,churchPos.z); g.rotation.y=Math.atan2(s,-1); scene.add(g);
+}
+
+/* 桥 */
+{
+  const g=new THREE.Group();
+  const cm=new THREE.MeshStandardMaterial({color:new THREE.Color(0.32,0.32,0.31),roughness:0.9});
+  const L=32;
+  const deck=new THREE.Mesh(new THREE.BoxGeometry(6,0.8,L),cm); deck.position.y=0.6; g.add(deck);
+  for(const sx of [-1,1]){const r=new THREE.Mesh(new THREE.BoxGeometry(0.25,0.9,L),cm); r.position.set(sx*2.85,1.4,0); g.add(r);}
+  for(const zz of [-5,5])for(const sx of [-1.8,1.8]){
+    const p=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.6,5,8),cm); p.position.set(sx,-1.9,zz); g.add(p);
+  }
+  g.position.set(BR.cx,0,BR.cz); g.rotation.y=Math.atan2(nn.x,nn.z); scene.add(g);
+}
+
+/* ================= 树木 ================= */
+{
+  const tg=new THREE.ConeGeometry(1,1,7).translate(0,0.5,0);
+  const MAXT=900;
+  const trees=new THREE.InstancedMesh(tg,new THREE.MeshStandardMaterial({roughness:0.95,flatShading:true}),MAXT*2);
+  const d=new THREE.Object3D(); let k=0,cnt=0;
+  for(let tries=0;tries<6000&&cnt<MAXT;tries++){
+    const x=sr(-280,280), dd=sr(-190,190), z=riverZ(x)+dd, ad=Math.abs(dd);
+    if(ad<13||Math.abs(ad-16)<4&&dd>0)continue;
+    if(Math.abs((x-BR.cx)*tn.x+(z-BR.cz)*tn.z)<6&&Math.abs((x-BR.cx)*nn.x+(z-BR.cz)*nn.z)<110)continue;
+    const h=terrainH(x,z); if(h>40)continue;
+    if(!(fbm(x*0.02+3,z*0.02+8)>0.47||ad>100))continue;
+    let bad=false; for(const ho of houses){if(Math.abs(ho.x0-x)<9&&Math.abs(ho.z0-z)<9){bad=true;break;}} if(bad)continue;
+    if(Math.hypot(x-churchPos.x,z-churchPos.z)<14)continue;
+    const s=sr(0.8,1.7);
+    const col=_c.setRGB(sr(0.025,0.06),sr(0.09,0.17),sr(0.03,0.06));
+    d.rotation.y=sr(0,6);
+    d.position.set(x,h-0.2,z); d.scale.set(1.9*s,5.5*s,1.9*s); d.updateMatrix(); trees.setMatrixAt(k,d.matrix); trees.setColorAt(k++,col);
+    d.position.set(x,h+2.6*s,z); d.scale.set(1.4*s,4.2*s,1.4*s); d.updateMatrix(); trees.setMatrixAt(k,d.matrix); trees.setColorAt(k++,col);
+    cnt++;
+  }
+  trees.count=k; trees.frustumCulled=false; scene.add(trees);
+}
+
+/* ================= 漂浮物 ================= */
+const DN=70, deb=[];
+const logs=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25,0.28,1,6).rotateZ(Math.PI/2),new THREE.MeshStandardMaterial({roughness:0.9}),DN);
+const crates=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({roughness:0.85}),DN);
+for(let i=0;i<DN;i++){
+  const isLog=i<DN/2;
+  deb.push({log:isLog,x:sr(-300,300),r:sr(-1,1),v:sr(0.7,1.3),yaw:sr(-0.6,0.6),ph:sr(0,6),
+    s:isLog?new V3(sr(3,7),sr(0.8,1.4),sr(0.8,1.4)):new V3(sr(0.8,2.2),sr(0.5,1.2),sr(0.8,2.2))});
+  const m=isLog?logs:crates;
+  m.setColorAt(isLog?i:i-DN/2,_c.setRGB(sr(0.08,0.2),sr(0.05,0.12),sr(0.02,0.06)));
+}
+logs.count=crates.count=DN/2; // 每种各用一半实例，避免多出的实例堆在原点
+logs.frustumCulled=crates.frustumCulled=false; scene.add(logs,crates);
+
+/* ================= 雨 ================= */
+const RAIN_MAX=40000;
+const rainGeo=new THREE.BufferGeometry();
+{
+  const p=new Float32Array(RAIN_MAX*6),e=new Float32Array(RAIN_MAX*2),s=new Float32Array(RAIN_MAX*2);
+  for(let i=0;i<RAIN_MAX;i++){
+    const x=Math.random(),y=Math.random(),z=Math.random(),sp=rnd(0.75,1.25);
+    p.set([x,y,z,x,y,z],i*6);e[i*2]=0;e[i*2+1]=1;s[i*2]=s[i*2+1]=sp;
+  }
+  rainGeo.setAttribute('position',new THREE.BufferAttribute(p,3));
+  rainGeo.setAttribute('aEnd',new THREE.BufferAttribute(e,1));
+  rainGeo.setAttribute('aSpeed',new THREE.BufferAttribute(s,1));
+}
+const rainMat=new THREE.ShaderMaterial({
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+  uniforms:{uTime:{value:0},uWind:{value:8},uLen:{value:2.0},uH:{value:60},uS:{value:80},uBase:{value:0},uCam:{value:new V3()},uFlash:{value:0}},
+  vertexShader:`
+    uniform float uTime,uWind,uLen,uH,uS,uBase; uniform vec3 uCam;
+    attribute float aEnd; attribute float aSpeed; varying float vA;
+    void main(){
+      vec3 vel=vec3(uWind,-34.0*aSpeed,0.0);
+      vec3 box=vec3(2.0*uS,uH,2.0*uS);
+      vec3 lo=vec3(uCam.x-uS,uBase,uCam.z-uS);
+      vec3 q=position*box+vel*uTime;
+      q=mod(q-lo,box)+lo;
+      q-=normalize(vel)*uLen*aEnd;
+      vec4 mv=modelViewMatrix*vec4(q,1.0);
+      vA=(1.0-aEnd*0.9)*0.5*exp(-(-mv.z)*0.009);
+      gl_Position=projectionMatrix*mv;
+    }`,
+  fragmentShader:`uniform float uFlash; varying float vA;
+    void main(){ gl_FragColor=vec4(vec3(0.6,0.68,0.8)*(0.5+uFlash*2.5),vA); }`
+});
+const rain=new THREE.LineSegments(rainGeo,rainMat); rain.frustumCulled=false; scene.add(rain);
+
+/* ================= 闪电 ================= */
+const glowTexture=(()=>{
+  const W=64,H=4,data=new Uint8Array(W*H*4);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const u=((x+.5)/W)*2-1, core=Math.exp(-u*u*70), halo=Math.exp(-u*u*9)*0.5, v=Math.min(1,core+halo), i=(y*W+x)*4;
+    data[i]=255*v*(0.62+0.38*core);data[i+1]=255*v*(0.74+0.26*core);data[i+2]=255*v;data[i+3]=255*v;
+  }
+  const t=new THREE.DataTexture(data,W,H,THREE.RGBAFormat);t.magFilter=t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;
+})();
+const radialTex=(()=>{
+  const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+  const gr=g.createRadialGradient(64,64,0,64,64,64);
+  gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.2,'rgba(170,200,255,.55)');gr.addColorStop(1,'rgba(100,140,255,0)');
+  g.fillStyle=gr;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c);
+})();
+function jagged(a,b,disp,levels){
+  let pts=[a.clone(),b.clone()];
+  for(let l=0;l<levels;l++){
+    const np=[];
+    for(let i=0;i<pts.length-1;i++){
+      const p=pts[i],q=pts[i+1],m=p.clone().add(q).multiplyScalar(.5),d=q.clone().sub(p).normalize();
+      const r=new V3(rnd(-1,1),rnd(-1,1),rnd(-1,1));r.addScaledVector(d,-r.dot(d)).normalize();
+      m.addScaledVector(r,rnd(-1,1)*disp);np.push(p,m);
+    }
+    np.push(pts[pts.length-1]);pts=np;disp*=0.55;
+  }
+  return pts;
+}
+function createBolt(start,end,width){
+  const segs=[],len=start.distanceTo(end);
+  const main=jagged(start,end,len*0.09,7);
+  const push=(path,w,c)=>{const n=path.length-1;for(let i=0;i<n;i++)segs.push({a:path[i],b:path[i+1],w:w*(1-0.45*i/n),c});};
+  push(main,width,1);
+  const mainDir=end.clone().sub(start).normalize();
+  const branch=(path,w,c,depth,bl0)=>{
+    if(depth>2)return;
+    for(let i=4;i<path.length-4;i++){
+      if(Math.random()<(depth?0.025:0.04)){
+        const p=path[i];
+        const dir=mainDir.clone().multiplyScalar(.5).add(new V3(rnd(-1,1),rnd(-.6,.4),rnd(-1,1)).normalize().multiplyScalar(.9)).add(new V3(0,-.5,0)).normalize();
+        const bl=rnd(.1,.28)*bl0/(depth+1), e=p.clone().addScaledVector(dir,bl);
+        const sub=jagged(p,e,bl*.14,4); push(sub,w*.55,c*.6); branch(sub,w*.55,c*.6,depth+1,bl);
+      }
+    }
+  };
+  branch(main,width,1,0,len);
+  const n=segs.length;
+  const pos=new Float32Array(n*12),uv=new Float32Array(n*8),col=new Float32Array(n*12),idx=new Uint32Array(n*6);
+  const cp=camera.position;
+  segs.forEach((s,i)=>{
+    const d=s.b.clone().sub(s.a),l=d.length();d.divideScalar(l);
+    const side=new V3().crossVectors(d,s.a.clone().sub(cp)).normalize().multiplyScalar(s.w);
+    const a=s.a.clone().addScaledVector(d,-s.w*.5),b=s.b.clone().addScaledVector(d,s.w*.5);
+    const v=[a.clone().add(side),a.clone().sub(side),b.clone().add(side),b.clone().sub(side)];
+    v.forEach((p,j)=>{pos.set([p.x,p.y,p.z],i*12+j*3);col.set([s.c,s.c,s.c],i*12+j*3);});
+    uv.set([0,0,1,0,0,1,1,1],i*8);
+    const o=i*4;idx.set([o,o+1,o+2,o+2,o+1,o+3],i*6);
+  });
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+  geo.setIndex(new THREE.BufferAttribute(idx,1));
+  const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:glowTexture,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false,toneMapped:false}));
+  mesh.frustumCulled=false;
+  return {mesh,geo};
+}
+const flashes=[];
+function makePulses(){
+  const p=[{t:0,a:1,k:9}];let t=0;const n=Math.floor(rnd(1,4));
+  for(let i=0;i<n;i++){t+=rnd(.08,.2);p.push({t,a:rnd(.5,1),k:rnd(6,12)});}
+  return p;
+}
+function spawnStrike(tp,power=1){
+  if(flashes.length>=5)return;
+  const dist=camera.position.distanceTo(tp);
+  const top=new V3(tp.x+rnd(-25,25),rnd(80,100),tp.z+rnd(-25,25));
+  const f={t:0,pulses:makePulses(),pos:top.clone().lerp(tp,.6),lightPos:tp.clone().add(new V3(0,12,0)),v:0,
+    scale:clamp(1.4-dist/320,.35,1.2),bolt:null,impact:null};
+  f.life=f.pulses[f.pulses.length-1].t+1.0;
+  f.bolt=createBolt(top,tp.clone(),clamp(dist*0.012,.9,3.2)); scene.add(f.bolt.mesh);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:radialTex,color:0xbfd4ff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
+  sp.scale.set(16,16,1);sp.position.copy(tp).add(new V3(0,1,0));scene.add(sp);f.impact=sp;
+  flashes.push(f);
+  setTimeout(()=>playThunder(dist,power),Math.min(dist/80,4)*1000);
+}
+function spawnSheet(){
+  if(flashes.length>=5)return;
+  const a=rnd(0,Math.PI*2),r=rnd(100,300);
+  const p=new V3(controls.target.x+Math.cos(a)*r,rnd(70,110),controls.target.z+Math.sin(a)*r);
+  const dist=camera.position.distanceTo(p);
+  const f={t:0,pulses:makePulses(),pos:p,lightPos:p.clone(),v:0,scale:clamp(1.3-dist/400,.35,1),bolt:null,impact:null};
+  f.life=f.pulses[f.pulses.length-1].t+1.0; flashes.push(f);
+  setTimeout(()=>playThunder(dist,.45),Math.min(dist/80,4)*1000);
+}
+function randomStrike(){
+  if(Math.random()<0.25)return spawnSheet();
+  let x,z;
+  if(Math.random()<0.08){x=churchPos.x;z=churchPos.z;}
+  else{x=rnd(-170,170);z=riverZ(x)+rnd(-110,130);}
+  const y=Math.max(terrainH(x,z),level);
+  spawnStrike(new V3(x,y+(x===churchPos.x?23:0),z),1);
+}
+
+/* ================= 音频 ================= */
+let actx=null,master=null,rainG=null,flowG=null,brown=null,white=null;
+function noiseBuf(type,sec){
+  const n=actx.sampleRate*sec,b=actx.createBuffer(1,n,actx.sampleRate),d=b.getChannelData(0);let last=0;
+  for(let i=0;i<n;i++){const w=Math.random()*2-1;if(type==='brown'){last=(last+0.02*w)/1.02;d[i]=last*3.5;}else d[i]=w;}
+  return b;
+}
+const params={rain:.85,speed:1,freq:1,sound:true};
+function initAudio(){
+  if(actx)return;
+  actx=new (window.AudioContext||window.webkitAudioContext)();
+  master=actx.createGain();master.gain.value=params.sound?0.9:0;
+  const comp=actx.createDynamicsCompressor();master.connect(comp);comp.connect(actx.destination);
+  brown=noiseBuf('brown',6);white=noiseBuf('white',3);
+  const rs=actx.createBufferSource();rs.buffer=white;rs.loop=true;
+  const hp=actx.createBiquadFilter();hp.type='highpass';hp.frequency.value=650;
+  const lp=actx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=8000;
+  rainG=actx.createGain();rainG.gain.value=0.05;
+  rs.connect(hp);hp.connect(lp);lp.connect(rainG);rainG.connect(master);rs.start();
+  const fs=actx.createBufferSource();fs.buffer=brown;fs.loop=true;
+  const fl=actx.createBiquadFilter();fl.type='lowpass';fl.frequency.value=700;
+  flowG=actx.createGain();flowG.gain.value=0.05;
+  const lfo=actx.createOscillator();lfo.frequency.value=0.2;const lg=actx.createGain();lg.gain.value=0.05;
+  lfo.connect(lg);lg.connect(flowG.gain);lfo.start();
+  fs.connect(fl);fl.connect(flowG);flowG.connect(master);fs.start();
+}
+function playThunder(dist,power){
+  if(!actx||!params.sound)return;
+  const t0=actx.currentTime,near=1/(1+dist/45),vol=Math.min(2.6,power*(0.8+near*3)),dur=2.8+(1-near)*3+power*2;
+  const src=actx.createBufferSource();src.buffer=brown;src.loop=true;
+  const lp=actx.createBiquadFilter();lp.type='lowpass';
+  lp.frequency.setValueAtTime(350+900*near,t0);lp.frequency.exponentialRampToValueAtTime(60,t0+dur);
+  const g=actx.createGain();g.gain.setValueAtTime(0,t0);
+  const attack=0.03+(1-near)*0.5;g.gain.linearRampToValueAtTime(vol,t0+attack);
+  let t=t0+attack;
+  while(t<t0+dur-0.3){t+=rnd(.15,.6);g.gain.linearRampToValueAtTime(vol*Math.pow(Math.max(0,1-(t-t0)/dur),1.5)*rnd(.3,1),t);}
+  g.gain.linearRampToValueAtTime(0,t0+dur);
+  src.connect(lp);lp.connect(g);g.connect(master);src.start(t0,rnd(0,3));src.stop(t0+dur+0.1);
+  if(dist<110){
+    const cs=actx.createBufferSource();cs.buffer=white;
+    const hp=actx.createBiquadFilter();hp.type='highpass';hp.frequency.value=900;
+    const cg=actx.createGain();const cv=Math.min(1.2,near*power*1.6);
+    cg.gain.setValueAtTime(cv,t0);cg.gain.exponentialRampToValueAtTime(0.001,t0+0.35);
+    cs.connect(hp);hp.connect(cg);cg.connect(master);cs.start(t0);cs.stop(t0+0.4);
+  }
+}
+
+/* ================= UI ================= */
+const $=id=>document.getElementById(id);
+let started=false,paused=false,simT=0,nextStrike=3;
+$('rain').oninput=e=>params.rain=+e.target.value;
+$('speed').oninput=e=>params.speed=+e.target.value;
+$('freq').oninput=e=>params.freq=+e.target.value;
+$('snd').onchange=e=>{params.sound=e.target.checked;if(master)master.gain.setTargetAtTime(params.sound?0.9:0,actx.currentTime,0.1);};
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'继续涨水':'暂停涨水';};
+$('reset').onclick=resetSim;
+$('start').onclick=()=>{
+  initAudio();if(actx.state==='suspended')actx.resume();
+  started=true;$('start').style.opacity=0;setTimeout(()=>$('start').remove(),1000);
+};
+const presets=[{p:[35,48,118],t:[0,0,18]},{p:[-85,6,2],t:[30,1,5]},{p:[-135,42,95],t:[10,0,25]}];
+let tw=null;
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{
+  const pr=presets[+b.dataset.v];
+  tw={t:0,p0:camera.position.clone(),t0:controls.target.clone(),p1:new V3(...pr.p),t1:new V3(...pr.t)};
+});
+const PHASES=[
+  [-99,'河道水位正常','#7fd0ff',null],
+  [-0.9,'水位快速上涨','#ffd04a','⚠ 暴雨 · 河水暴涨'],
+  [0.4,'洪水漫过河堤','#ff9a3a','⚠ 洪水漫堤'],
+  [1.6,'洪水涌入村庄','#ff6a3a','⚠ 洪水涌入村庄'],
+  [3.5,'房屋大面积进水','#ff4a3a','⚠ 房屋被淹 · 请立即撤离'],
+  [5.8,'多数房屋没顶','#ff3030','⚠ 村庄正在被淹没'],
+  [7.8,'全村被洪水吞没','#ff2020','⚠ 全村淹没']
+];
+let phase=-1,bannerT=null;
+function showBanner(t){const b=$('banner');b.textContent=t;b.style.opacity=1;clearTimeout(bannerT);bannerT=setTimeout(()=>b.style.opacity=0,4000);}
+function resetSim(){
+  level=WMIN;simT=0;phase=-1;
+  houses.forEach((h,i)=>{Object.assign(h,{x:h.x0,z:h.z0,y:h.y0,rot:h.rot0,state:0,vx:0,tx:0,tz:0,gone:false,powered:true});setHouse(i);setLit(i);});
+  bodyMesh.instanceMatrix.needsUpdate=roofMesh.instanceMatrix.needsUpdate=winMesh.instanceMatrix.needsUpdate=true;
+  winMesh.instanceColor.needsUpdate=true;
+}
+
+/* ================= 交互：点击召唤闪电 ================= */
+let downX=0,downY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{downX=e.clientX;downY=e.clientY;});
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(Math.abs(e.clientX-downX)+Math.abs(e.clientY-downY)>5)return;
+  const m=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
+  const rc=new THREE.Raycaster();rc.setFromCamera(m,camera);
+  const hit=new V3();
+  if(rc.ray.intersectPlane(new THREE.Plane(new V3(0,1,0),-Math.max(level,0)),hit)&&hit.distanceTo(camera.position)<500)spawnStrike(hit,1);
+});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+/* ================= 主循环 ================= */
+const clock=new THREE.Clock();
+let time=0,hudT=0;
+const rainCenter=new V3();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05);
+  time+=dt;
+  const sdt=(started&&!paused)?dt:0;
+
+  /* 涨水 */
+  if(sdt>0){
+    simT+=sdt;
+    const rate=0.055*params.speed*(0.25+params.rain);
+    level=Math.min(WMAX,level+rate*sdt);
+    nextStrike-=sdt;
+    if(params.freq>0&&nextStrike<=0){
+      randomStrike();
+      nextStrike=(Math.random()<0.25?rnd(.4,1.2):rnd(2,7))/(params.freq*(0.5+params.rain*1.2));
+    }
+  }
+  water.position.y=level;
+
+  /* 房屋：断电、冲毁 */
+  let anyMove=false,anyLit=false;
+  for(let i=0;i<HN;i++){
+    const h=houses[i];
+    if(h.gone)continue;
+    const depth=level-h.floor;
+    if(h.powered&&depth>0.6){h.powered=false;setLit(i);anyLit=true;}
+    if(h.state===0&&h.weak&&depth>h.thresh){h.state=1;h.vx=0;}
+    if(h.state===1&&sdt>0){
+      h.vx=Math.min(h.vx+sdt*0.35,3.2);
+      h.x+=h.vx*sdt;
+      h.z+=(riverZ(h.x)-h.z)*sdt*0.02;
+      const tgtY=level-h.H*0.35+Math.sin(time*1.1+h.ph)*0.12;
+      h.y+=(tgtY-h.y)*Math.min(1,sdt*0.8);
+      const gain=Math.min(1,h.vx/1.5);
+      h.tx=Math.sin(time*0.8+h.ph)*0.12*gain;h.tz=Math.sin(time*0.6+h.ph*1.7)*0.16*gain;
+      h.rot+=Math.sin(h.ph)*0.06*sdt;
+      if(h.x>290)h.gone=true;
+      setHouse(i);anyMove=true;
+    }
+  }
+  if(anyMove){bodyMesh.instanceMatrix.needsUpdate=roofMesh.instanceMatrix.needsUpdate=winMesh.instanceMatrix.needsUpdate=true;}
+  if(anyLit)winMesh.instanceColor.needsUpdate=true;
+
+  /* 漂浮物 */
+  {
+    const spread=clamp((level+1.2)*9+4,4,100);
+    const dm=new THREE.Object3D();
+    for(let i=0;i<DN;i++){
+      const d=deb[i];
+      d.x+=d.v*(1.2+(level+1.2)*0.35)*dt;
+      if(d.x>300)d.x-=600;
+      const z=riverZ(d.x)+d.r*spread;
+      const vis=level>-0.9&&level>terrainH(d.x,z)+0.05;
+      dm.position.set(d.x,level+0.02+Math.sin(time*1.4+d.ph)*0.07,z);
+      dm.rotation.set(Math.sin(time*1.3+d.ph)*0.1,d.yaw+Math.sin(time*0.5+d.ph)*0.3,Math.sin(time*1.1+d.ph*2)*0.1);
+      dm.scale.copy(d.s).multiplyScalar(vis?1:0);
+      dm.updateMatrix();
+      (d.log?logs:crates).setMatrixAt(d.log?i:i-DN/2,dm.matrix);
+    }
+    logs.instanceMatrix.needsUpdate=crates.instanceMatrix.needsUpdate=true;
+    if(logs.instanceColor)logs.instanceColor.needsUpdate=true;
+    if(crates.instanceColor)crates.instanceColor.needsUpdate=true;
+  }
+
+  /* 闪电 */
+  let fl=0,best=null,bv=0;
+  for(let i=flashes.length-1;i>=0;i--){
+    const f=flashes[i];f.t+=dt;
+    let v=0;for(const p of f.pulses)if(f.t>=p.t)v=Math.max(v,p.a*Math.exp(-(f.t-p.t)*p.k));
+    f.v=v;
+    if(f.t>f.life){
+      if(f.bolt){scene.remove(f.bolt.mesh);f.bolt.geo.dispose();f.bolt.mesh.material.dispose();}
+      if(f.impact){scene.remove(f.impact);f.impact.material.dispose();}
+      flashes.splice(i,1);continue;
+    }
+    const op=Math.min(1,v*1.25);
+    if(f.bolt)f.bolt.mesh.material.opacity=op;
+    if(f.impact)f.impact.material.opacity=Math.min(1,v*1.3);
+    const sv=(v+0.12*Math.exp(-f.t*2.5))*f.scale;
+    fl+=sv;if(sv>bv){bv=sv;best=f;}
+  }
+  fl=Math.min(fl,1.6);
+
+  const fogD=0.0045+params.rain*0.003;
+  scene.fog.density=fogD;
+  scene.fog.color.setRGB(fogBase.r+flashTint.r*0.35*fl,fogBase.g+flashTint.g*0.35*fl,fogBase.b+flashTint.b*0.35*fl);
+  skyMat.uniforms.uFlash.value=fl; skyMat.uniforms.uTime.value=time;
+  if(best)skyMat.uniforms.uFlashDir.value.copy(best.pos).sub(camera.position).normalize();
+  hemi.intensity=2.6+fl*7; dirFlash.intensity=fl*9;
+  if(best){pointFlash.position.copy(best.lightPos);pointFlash.intensity=3500*bv;}else pointFlash.intensity=0;
+  waterMat.uniforms.uFlash.value=fl; waterMat.uniforms.uTime.value=time;
+  waterMat.uniforms.uLevel.value=level; waterMat.uniforms.uRain.value=params.rain;
+  rainMat.uniforms.uFlash.value=fl;
+
+  /* 雨 */
+  rainGeo.setDrawRange(0,Math.floor(RAIN_MAX*params.rain)*2);
+  rainMat.uniforms.uTime.value=time;
+  rainMat.uniforms.uBase.value=level;
+  rainCenter.copy(camera.position).lerp(controls.target,0.5);
+  rainMat.uniforms.uCam.value.copy(rainCenter);
+
+  /* 声音 */
+  if(rainG)rainG.gain.setTargetAtTime(0.01+params.rain*0.09,actx.currentTime,0.2);
+  if(flowG)flowG.gain.setTargetAtTime(0.05+clamp((level+1.2)/7,0,1)*0.55,actx.currentTime,0.3);
+
+  /* 相机 */
+  if(tw){
+    tw.t+=dt/2.2;const k=Math.min(1,tw.t),e=k*k*(3-2*k);
+    camera.position.lerpVectors(tw.p0,tw.p1,e);controls.target.lerpVectors(tw.t0,tw.t1,e);
+    if(tw.t>=1)tw=null;
+  }
+  controls.update();
+  if(camera.position.y<level+1.2)camera.position.y=level+1.2;
+  sky.position.copy(camera.position);
+
+  /* HUD */
+  hudT+=dt;
+  if(hudT>0.2){
+    hudT=0;
+    let flooded=0,sub=0,wrecked=0;
+    for(const h of houses){
+      if(h.gone||h.state===1)wrecked++;
+      if(level>h.floor)flooded++;
+      if(level>h.floor+h.H+h.rh*0.8)sub++;
+    }
+    $('lv').textContent=(level>=0?'+':'')+level.toFixed(2)+' m';
+    $('barfill').style.width=((level-WMIN)/(WMAX-WMIN)*100)+'%';
+    $('hs').textContent=flooded+' / '+HN;
+    $('sb').textContent=sub+' / '+HN;
+    $('wa').textContent=wrecked;
+    const s=Math.floor(simT);$('tm').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+    let ph=0;for(let i=0;i<PHASES.length;i++)if(level>=PHASES[i][0])ph=i;
+    $('st').textContent=PHASES[ph][1];$('st').style.color=PHASES[ph][2];
+    if(ph!==phase){if(started&&PHASES[ph][3])showBanner(PHASES[ph][3]);phase=ph;}
+  }
+
+  renderer.render(scene,camera);
+}
+animate();
+window.__floodBooted=true;
+</script>
+</body>
+</html>

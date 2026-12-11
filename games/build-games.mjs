@@ -23,6 +23,16 @@ const root = path.resolve(here, '..')
 const outRoot = path.join(root, 'public', 'minigames')
 const dev = process.argv.includes('--dev')
 
+// Windows 下 trash/safe-delete 偶尔会拒绝删除目录；构建产物会被覆盖，
+// 清理失败不应阻断整个前端构建。
+function clearDir(dir) {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true })
+  } catch (error) {
+    console.warn(`[build-games] 跳过清理 ${path.relative(root, dir)}：${error.message}`)
+  }
+}
+
 const GAMES = [
   {
     id: 'pelican-bike',
@@ -86,7 +96,7 @@ async function buildGame(game) {
   const html = game.inject(template, js.replace(/<\/script/gi, '<\\/script'))
 
   const outDir = path.join(outRoot, game.id)
-  fs.rmSync(outDir, { recursive: true, force: true })
+  clearDir(outDir)
   fs.mkdirSync(outDir, { recursive: true })
 
   if (game.externalJs) {
@@ -100,8 +110,8 @@ async function buildGame(game) {
   console.log(`${game.id.padEnd(18)} dist ${(html.length / 1024).toFixed(0)} KB html + ${(js.length / 1024).toFixed(0)} KB js`)
 }
 
-// 清掉旧产物，避免换过 id 的目录残留
-fs.rmSync(outRoot, { recursive: true, force: true })
+// 清掉旧产物，避免换过 id 的目录残留；清理失败时继续覆盖生成
+clearDir(outRoot)
 
 for (const game of GAMES) {
   await buildGame(game)

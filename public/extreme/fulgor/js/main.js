@@ -1019,7 +1019,10 @@
   });
 
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2) * params.scale;
+    // Embedded in the weather collection page: cap a bit lower so several
+    // WebGL scenes in different tabs cannot saturate a laptop GPU.
+    const dprCap = window.self !== window.top ? 1.5 : 2;
+    const dpr = Math.min(window.devicePixelRatio || 1, dprCap) * params.scale;
     canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
     canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
   }
@@ -1140,9 +1143,9 @@
   // (e.g. the preview's software WebGL) never stalls for seconds on a full
   // high-quality frame — which was timing out and crashing the tooling. The
   // Quality dropdown (params.quality) is the CEILING; we never exceed it, but
-  // we drop below it when frames run slow. Render cost is measured by forcing
-  // the pipeline to finish (a 1x1 readPixels) so it works even when the tab is
-  // hidden and the loop is driven one frame at a time via renderOnce().
+  // we drop below it when frames run slow. Normal playback estimates cost from
+  // the frame interval; only ?capture=1 uses a 1x1 readPixels probe for exact
+  // GPU timing (see frame()).
   const QORDER = ['minimal', 'low', 'medium', 'high', 'ultra'];
   let activeQi = 0;                       // current adaptive level
   let qSlow = 0, qFast = 0;               // consecutive slow / fast frames
@@ -1153,6 +1156,7 @@
 
   function frame() {
     const now = performance.now() / 1000;
+    const frameDeltaMs = (now - last) * 1000;
     const dt = capture.fixedDt || Math.min(now - last, 0.1);
     last = now;
     simT += dt * params.speed;
@@ -1359,19 +1363,26 @@
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    // Measure true render cost — readPixels blocks until the frame finishes —
-    // and nudge the adaptive level. React fast when slow (drop after 2 heavy
-    // frames so a weak renderer never queues multi-second work), climb slowly
-    // and cautiously when there's headroom (hysteresis avoids oscillation).
-    const probeT = performance.now();
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probePixel);
-    const renderMs = performance.now() - probeT;
+    // Adaptive quality. In normal playback we estimate cost from the frame
+    // interval and never call readPixels: a synchronous GPU->CPU readback on
+    // every frame can stall the renderer for seconds (worst on high-DPI or
+    // multi-tab setups) and even make the whole page unresponsive to reload.
+    // Only ?capture=1 recording mode needs the exact GPU timing and keeps the
+    // original readPixels probe (there the pipeline is already pinned).
+    let renderMs = frameDeltaMs;
+    if (capture.enabled) {
+      const probeT = performance.now();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probePixel);
+      renderMs = performance.now() - probeT;
+    }
     lastRenderMs = renderMs;
+    const slowMs = capture.enabled ? 55 : 40;
+    const fastMs = capture.enabled ? 14 : 20;
     if (capture.pinQuality) {
       qSlow = 0; qFast = 0;   // pinned: measure the cost, never act on it
-    } else if (renderMs > 55 && activeQi > 0) {
+    } else if (renderMs > slowMs && activeQi > 0) {
       qFast = 0; if (++qSlow >= 2) { activeQi--; qSlow = 0; }
-    } else if (renderMs < 14 && activeQi < ceilQi) {
+    } else if (renderMs < fastMs && activeQi < ceilQi) {
       qSlow = 0; if (++qFast >= 8) { activeQi++; qFast = 0; }
     } else { qSlow = 0; qFast = 0; }
     framesRendered++;

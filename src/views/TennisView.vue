@@ -2,38 +2,16 @@
   <div class="tennis">
     <canvas ref="canvasRef" class="tennis-canvas"></canvas>
 
-    <section v-if="modeId === 'hub'" class="hub-screen" aria-label="网球主动画菜单">
+    <section v-if="modeId === 'hub'" class="hub-screen" aria-label="网球多场地动画菜单">
       <div class="hub-head">
-        <div class="hub-kicker">TENNIS WORLD · INTERACTIVE MAP</div>
+        <div class="hub-kicker">TENNIS CENTER · 16 COURTS</div>
         <h1>网球世界</h1>
-        <p>点击球场周围的动态切入点，进入对应的动画实验室。每一颗球、每一条轨迹都是一个入口。</p>
-      </div>
-
-      <div class="hub-hotspots">
-        <button
-          v-for="item in hubEntries"
-          :key="item.id"
-          type="button"
-          class="hub-node"
-          :class="`hub-node--${item.anim}`"
-          :style="hubStyle(item)"
-          :title="`进入${item.name}：${item.hint}`"
-          @click="chooseMode(item.mode)"
-        >
-          <i class="hub-node__sweep"></i>
-          <i class="hub-node__ball"></i>
-          <span class="hub-node__icon">{{ item.icon }}</span>
-          <span class="hub-node__text">
-            <b>{{ item.short }}</b>
-            <em>{{ item.en }}</em>
-            <small>{{ item.hint }}</small>
-          </span>
-        </button>
+        <p>16 块场地，16 个模块。点击正在演示的场地，直接进入对应实验室。</p>
       </div>
 
       <div class="hub-guide">
         <span class="hub-guide__dot"></span>
-        点击热点切入 · 进入子模块后点左上角「主动画菜单」或按 Esc 返回
+        点击场地进入模块 · 拖动可环视球场 · 按 Esc 返回总览
       </div>
     </section>
 
@@ -999,7 +977,7 @@ import StrokeLab from '../components/StrokeLab.vue'
 import ContactForceChart from '../components/ContactForceChart.vue'
 import MatchArchive from '../components/MatchArchive.vue'
 import BallBounceChart from '../components/BallBounceChart.vue'
-import { HUB_ENTRIES, MODES, SHOTS, shotById } from '../tennis/catalog.js'
+import { MODES, SHOTS, shotById } from '../tennis/catalog.js'
 import { SURFACES } from '../tennis/court.js'
 import { TIMELINE, CHINA } from '../tennis/history.js'
 import { RULES, emptyScore, nextScore } from '../tennis/rules.js'
@@ -1026,7 +1004,6 @@ import { HistoryMode } from '../tennis/modes/HistoryMode.js'
 import { GearMode } from '../tennis/modes/GearMode.js'
 
 const modes = MODES
-const hubEntries = HUB_ENTRIES
 const shots = SHOTS
 const surfaceList = Object.keys(SURFACES)
 const timeline = TIMELINE
@@ -1279,14 +1256,6 @@ let scene = null
 const current = computed(() => modes.find((item) => item.id === modeId.value) || modes[0])
 const shot = computed(() => SHOTS.find((item) => item.id === shotId.value) || SHOTS[0])
 
-function hubStyle(item) {
-  return {
-    left: `${item.x}%`,
-    top: `${item.y}%`,
-    '--node-color': item.color
-  }
-}
-
 function surfaceName(id) {
   return SURFACES[id]?.name || id
 }
@@ -1364,6 +1333,9 @@ function createMode(id) {
 
 function wire(node) {
   if (!node) return
+  if (node instanceof HubMode) {
+    node.onPick = (modeId) => chooseMode(modeId)
+  }
   if (node instanceof LabMode) {
     node.onFrame = ({ progress: value, playing: isPlaying, phase }) => {
       if (!scrubbing.value) progress.value = value

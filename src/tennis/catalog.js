@@ -18,27 +18,27 @@ export const MODES = [
   { id: 'gear', en: 'GEAR LAB', name: '装备解剖', hint: '球拍参数实时改几何' }
 ]
 
-/** 主动画菜单：位置用百分比，和 TennisView 的球场动画叠在一起。 */
+/** 主动画菜单：16 块迷你场地，每块场地对应一个模块。 */
 export const HUB_ENTRIES = [
-  { id: 'history', mode: 'history', name: '历史长廊', short: '网球历史', en: 'HISTORY', icon: '🏛️', color: '#f4a261', x: 9, y: 28, anim: 'history', hint: '1873 → 今天，球拍与球的进化' },
-  { id: 'forehand', mode: 'forehand', name: '致命正手', short: '正手击球', en: 'FOREHAND', icon: '🔥', color: '#ff8a4c', x: 27, y: 24, anim: 'swing', hint: '双摆鞭打 · 雨刷上旋 · 急坠' },
-  { id: 'serve', mode: 'serve', name: '发球计算', short: '平击发球', en: 'SERVE', icon: '🚀', color: '#f2fbf2', x: 48, y: 20, anim: 'serve', hint: '击球高度 · 过网净空 · 落点' },
-  { id: 'topspin', mode: 'topspinserve', name: '上旋发球', short: '上旋发球', en: 'TOPSPIN SERVE', icon: '🌀', color: '#bef264', x: 69, y: 25, anim: 'spin', hint: '7→12 点刷球 · 马格努斯急坠' },
-  { id: 'matches', mode: 'matches', name: '经典战役', short: '经典战役', en: 'MATCHES', icon: '🏆', color: '#ff6b9a', x: 89, y: 31, anim: 'trophy', hint: '10 场大满贯经典回放' },
+  { court: 1, row: 0, col: 0, id: 'forehand', mode: 'forehand', name: '致命正手', short: '正手击球', en: 'FOREHAND', icon: '🔥', color: '#ff8a4c', scene: 'forehand', hint: '球员正手挥拍，球带弧线飞出' },
+  { court: 2, row: 0, col: 1, id: 'backhand', mode: 'backhand', name: '弹道反手', short: '反手击球', en: 'BACKHAND', icon: '⚡', color: '#7dd3fc', scene: 'backhand', hint: '双手反拍，低平穿透出球' },
+  { court: 3, row: 0, col: 2, id: 'serve', mode: 'serve', name: '发球计算', short: '平击发球', en: 'SERVE', icon: '🚀', color: '#f2fbf2', scene: 'serve', hint: '抛球后在高点击球' },
+  { court: 4, row: 0, col: 3, id: 'slice', mode: 'sliceserve', name: '切削发球', short: '切削发球', en: 'SLICE SERVE', icon: '🎯', color: '#a78bfa', scene: 'slice', hint: '侧向切击，球低平外窜' },
 
-  { id: 'stance', mode: 'stance', name: '站位解剖', short: '站位', en: 'STANCE', icon: '🧭', color: '#5ec8ff', x: 8, y: 46, anim: 'stance', hint: '开放 / 半开放 / 中立 / 关闭' },
-  { id: 'backhand', mode: 'backhand', name: '弹道反手', short: '反手击球', en: 'BACKHAND', icon: '⚡', color: '#7dd3fc', x: 28, y: 41, anim: 'swing-back', hint: '单反大半径 · 双反闭合三角' },
-  { id: 'spin', mode: 'spin', name: '旋转的科学', short: '旋转科学', en: 'SPIN SCIENCE', icon: '🌀', color: '#c084fc', x: 49, y: 39, anim: 'orbit', hint: '上旋 / 平击 / 下旋同场对比' },
-  { id: 'slice', mode: 'sliceserve', name: '切削发球', short: '切削发球', en: 'SLICE SERVE', icon: '🎯', color: '#a78bfa', x: 70, y: 43, anim: 'slice', hint: '3 点钟切击 · 低平外窜' },
-  { id: 'model', mode: 'model', name: '发球数学模型', short: '弹道数学', en: 'TRAJECTORY', icon: '📐', color: '#fbbf58', x: 89, y: 49, anim: 'arc', hint: '抛物线方程 · 贴网落点' },
+  { court: 5, row: 1, col: 0, id: 'topspin', mode: 'topspinserve', name: '上旋发球', short: '上旋发球', en: 'TOPSPIN SERVE', icon: '🌀', color: '#bef264', scene: 'topspin', hint: '高弧线刷球，过网后急坠' },
+  { court: 6, row: 1, col: 1, id: 'spin', mode: 'spin', name: '旋转的科学', short: '旋转科学', en: 'SPIN SCIENCE', icon: '🌀', color: '#c084fc', scene: 'spin', hint: '上旋 / 平击 / 下旋三球对比' },
+  { court: 7, row: 1, col: 2, id: 'footwork', mode: 'footwork', name: '脚步与移动', short: '脚步移动', en: 'FOOTWORK', icon: '👣', color: '#38bdf8', scene: 'footwork', hint: '左右垫步与重心切换' },
+  { court: 8, row: 1, col: 3, id: 'stance', mode: 'stance', name: '站位解剖', short: '站位', en: 'STANCE', icon: '🧭', color: '#5ec8ff', scene: 'stance', hint: '开放站位的脚部几何' },
 
-  { id: 'footwork', mode: 'footwork', name: '脚步与移动', short: '脚步移动', en: 'FOOTWORK', icon: '👣', color: '#38bdf8', x: 12, y: 65, anim: 'steps', hint: '五步闭环 · 三大区域 · 足印' },
-  { id: 'grip', mode: 'grip', name: '握拍图鉴', short: '握拍', en: 'GRIP ATLAS', icon: '✋', color: '#ffd166', x: 31, y: 62, anim: 'grip', hint: '六种握拍 · 八棱编号 · 掌心朝向' },
-  { id: 'lab', mode: 'lab', name: '技巧实验室', short: '技巧实验室', en: 'TECHNIQUE LAB', icon: '🎾', color: '#d9ff00', x: 50, y: 62, anim: 'ball', hint: '正手 / 反手 / 发球 / 截击 / 高压' },
-  { id: 'balllab', mode: 'balllab', name: '网球解剖', short: '网球解剖', en: 'BALL LAB', icon: '🔬', color: '#7cf2b0', x: 69, y: 62, anim: 'ball', hint: '有压 / 无压 / 过渡 / 高原' },
-  { id: 'court', mode: 'court', name: '球场与规则', short: '球场规则', en: 'COURT & RULES', icon: '📏', color: '#6ee7b7', x: 88, y: 66, anim: 'court', hint: 'ITF 尺寸 · 四种场地 · 计分演示' },
+  { court: 9, row: 2, col: 0, id: 'grip', mode: 'grip', name: '握拍图鉴', short: '握拍', en: 'GRIP ATLAS', icon: '✋', color: '#ffd166', scene: 'grip', hint: '手模与拍柄八棱编号旋转' },
+  { court: 10, row: 2, col: 1, id: 'balllab', mode: 'balllab', name: '网球解剖', short: '网球解剖', en: 'BALL LAB', icon: '🔬', color: '#7cf2b0', scene: 'balllab', hint: '大号网球剖面旋转' },
+  { court: 11, row: 2, col: 2, id: 'model', mode: 'model', name: '发球数学模型', short: '弹道数学', en: 'TRAJECTORY', icon: '📐', color: '#fbbf58', scene: 'model', hint: '球沿抛物线飞行并落点' },
+  { court: 12, row: 2, col: 3, id: 'court', mode: 'court', name: '球场与规则', short: '球场规则', en: 'COURT & RULES', icon: '📏', color: '#6ee7b7', scene: 'court', hint: '标准球场线框与计分牌' },
 
-  { id: 'gear', mode: 'gear', name: '装备解剖', short: '装备', en: 'GEAR LAB', icon: '🏸', color: '#ff9f4a', x: 31, y: 79, anim: 'gear', hint: '拍面 / 重量 / 平衡点 / 穿线磅数' }
+  { court: 13, row: 3, col: 0, id: 'lab', mode: 'lab', name: '技巧实验室', short: '技巧实验室', en: 'TECHNIQUE LAB', icon: '🎾', color: '#d9ff00', scene: 'lab', hint: '正手与反手交替挥拍' },
+  { court: 14, row: 3, col: 1, id: 'gear', mode: 'gear', name: '装备解剖', short: '装备', en: 'GEAR LAB', icon: '🏸', color: '#ff9f4a', scene: 'gear', hint: '球拍参数标尺旋转' },
+  { court: 15, row: 3, col: 2, id: 'history', mode: 'history', name: '历史长廊', short: '网球历史', en: 'HISTORY', icon: '🏛️', color: '#f4a261', scene: 'history', hint: '老式球拍到现代球拍' },
+  { court: 16, row: 3, col: 3, id: 'matches', mode: 'matches', name: '经典战役', short: '比赛视频', en: 'MATCH VIDEO', icon: '📺', color: '#ff6b9a', scene: 'tv', hint: '观众看电视，进入比赛录像' }
 ]
 
 export const COURT = {

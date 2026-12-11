@@ -46,6 +46,7 @@ const scenes = [
   { id: 'tideline', name: '海洋风暴', icon: '🌊', desc: '程序化海面：六种海况，从平静到风暴闪电，可潜入水下', src: `${base}extreme/tideline/index.html` },
   { id: 'nightscape', name: '月夜云海', icon: '🌙', desc: '满月下的无尽云海飞行', src: `${base}extreme/nightscape/index.html` },
   { id: 'rainscene', name: '雨夜闪电', icon: '🌧', desc: '暴雨与云层闪电的低多边形场景', src: `${base}extreme/rainscene/index.html` },
+  { id: 'flood', name: '暴雨洪水', icon: '🏚', desc: '暴雨倾盆：河水暴涨、洪水漫堤、村庄被淹，房屋进水与冲毁的实时推演', src: `${base}extreme/flood/index.html` },
   { id: 'disaster', name: '城市防灾', icon: '🏙', desc: 'MetroRisk：生成城市，迎战台风与地震，看你救下多少生命', src: `${base}disaster/index.html` },
   { id: 'serenity', name: '自然生境', icon: '🌿', desc: '昼夜四季与雨雪雷暴的 3D 自然营地', src: `${base}weatherworld/index.html` }
 ]
