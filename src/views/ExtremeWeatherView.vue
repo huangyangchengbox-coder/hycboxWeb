@@ -41,7 +41,6 @@ const rootRef = ref(null)
 const base = import.meta.env.BASE_URL
 
 const scenes = [
-  { id: 'fulgor', name: '雷暴云', icon: '⛈', desc: '实时体积积雨云：云内闪电与落地雷击', src: `${base}extreme/fulgor/index.html` },
   { id: 'bolt', name: '近景雷暴', icon: '⚡', desc: '可点击召唤的落地闪电：雨幕、地面涟漪与雷声，铁塔引雷', src: `${base}extreme/bolt/index.html` },
   { id: 'tideline', name: '海洋风暴', icon: '🌊', desc: '程序化海面：六种海况，从平静到风暴闪电，可潜入水下', src: `${base}extreme/tideline/index.html` },
   { id: 'nightscape', name: '月夜云海', icon: '🌙', desc: '满月下的无尽云海飞行', src: `${base}extreme/nightscape/index.html` },
@@ -51,7 +50,7 @@ const scenes = [
   { id: 'serenity', name: '自然生境', icon: '🌿', desc: '昼夜四季与雨雪雷暴的 3D 自然营地', src: `${base}weatherworld/index.html` }
 ]
 
-const current = ref('fulgor')
+const current = ref('bolt')
 const activeScene = computed(() => scenes.find((s) => s.id === current.value) || scenes[0])
 
 function switchScene(id) {
