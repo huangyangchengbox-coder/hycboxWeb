@@ -141,11 +141,6 @@
           <button v-for="item in snakeTabs" :key="item.id" type="button" class="chip-btn" :class="{ on: snakeTab === item.id }" @click="snakeTab = item.id">{{ item.name }}</button>
         </div>
         <template v-if="snakeTab === 'atlas'">
-          <button v-for="item in snakes" :key="item.id" type="button" class="chain" :class="{ on: snakeId === item.id }" @click="pickSnake(item.id)">
-            <strong>{{ item.name }}</strong>
-            <span>{{ item.venom }} · {{ item.family }}</span>
-            <em>{{ item.scientificName }}</em>
-          </button>
           <h2>{{ currentSnake.name }}</h2>
           <div class="latin">{{ currentSnake.scientificName }}</div>
           <figure v-if="animalRef(currentSnake.id)" class="ref-shot">
@@ -168,6 +163,12 @@
             <dt>保护</dt><dd>{{ currentSnake.protection }}</dd>
             <dt>IUCN</dt><dd>{{ currentSnake.iucn }}</dd>
           </dl>
+          <h2>换一条蛇</h2>
+          <button v-for="item in snakes" :key="item.id" type="button" class="chain" :class="{ on: snakeId === item.id }" @click="pickSnake(item.id)">
+            <strong>{{ item.name }}</strong>
+            <span>{{ item.venom }} · {{ item.family }}</span>
+            <em>{{ item.scientificName }}</em>
+          </button>
           <button type="button" class="solid" @click="snakeTab = 'range'">看省级记录</button>
         </template>
         <template v-else-if="snakeTab === 'fangs'">
