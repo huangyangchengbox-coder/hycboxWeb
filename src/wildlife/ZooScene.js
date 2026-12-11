@@ -53,7 +53,7 @@ const POLAR_ANIMAL_SCALE = 1.32
 const ARCTIC_ZONE_SCALE = 3.3                    // 园区更大（上次 2.8，POLAR 原值 2.35）
 const ARCTIC_ANIMAL_SCALE = 0.8                  // 动物调小（上次 1.0，POLAR 原值 1.32）
 const ARCTIC_PLANT_SCALE = 1.0                   // 植物调小（普通园区 PLANT_SCALE 1.7）
-const ARCTIC_COPIES = { animal: 3, plant: 6, insect: 3 } // 动物复制减少（POLAR 4 → 3），更分散
+const ARCTIC_COPIES = { animal: 1, plant: 6, insect: 3 } // 每种动物只保留 1 只（POLAR 4 → 1）
 // 生物模型自己的放大倍数：园区变大后同步放大，保证在整片围栏视角下仍看得清
 const ANIMAL_BASE_SCALE = 2.35
 const PLANT_SCALE = 1.7
