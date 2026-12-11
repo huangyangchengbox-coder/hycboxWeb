@@ -1,9 +1,46 @@
 <template>
   <div class="tennis">
     <canvas ref="canvasRef" class="tennis-canvas"></canvas>
+
+    <section v-if="modeId === 'hub'" class="hub-screen" aria-label="网球主动画菜单">
+      <div class="hub-head">
+        <div class="hub-kicker">TENNIS WORLD · INTERACTIVE MAP</div>
+        <h1>网球世界</h1>
+        <p>点击球场周围的动态切入点，进入对应的动画实验室。每一颗球、每一条轨迹都是一个入口。</p>
+      </div>
+
+      <div class="hub-hotspots">
+        <button
+          v-for="item in hubEntries"
+          :key="item.id"
+          type="button"
+          class="hub-node"
+          :class="`hub-node--${item.anim}`"
+          :style="hubStyle(item)"
+          :title="`进入${item.name}：${item.hint}`"
+          @click="chooseMode(item.mode)"
+        >
+          <i class="hub-node__sweep"></i>
+          <i class="hub-node__ball"></i>
+          <span class="hub-node__icon">{{ item.icon }}</span>
+          <span class="hub-node__text">
+            <b>{{ item.short }}</b>
+            <em>{{ item.en }}</em>
+            <small>{{ item.hint }}</small>
+          </span>
+        </button>
+      </div>
+
+      <div class="hub-guide">
+        <span class="hub-guide__dot"></span>
+        点击热点切入 · 进入子模块后点左上角「主动画菜单」或按 Esc 返回
+      </div>
+    </section>
+
     <WorldMenu />
 
-    <aside class="mode-panel">
+    <aside v-if="modeId !== 'hub'" class="mode-panel">
+      <button type="button" class="hub-return" @click="chooseMode('hub')">← 主动画菜单</button>
       <div class="kicker">TENNIS</div>
       <h1>网球世界</h1>
       <p class="sub">{{ current.hint }}</p>
@@ -736,7 +773,12 @@
       <p class="note">ITF 限制：拍面长 ≤ 73.66 cm、宽 ≤ 31.75 cm。</p>
     </aside>
 
-    <footer v-if="modeId === 'lab'" class="dock">
+    <footer v-if="modeId === 'hub'" class="dock dock-thin hub-dock">
+      <span class="hub-dock__hint">16 个动态切入点 · 球场、击球、旋转、规则都能直接进去</span>
+      <button type="button" @click="chooseMode('lab')">从技巧实验室开始</button>
+    </footer>
+
+    <footer v-else-if="modeId === 'lab'" class="dock">
       <button type="button" @click="toggle">{{ playing ? '暂停' : '播放' }}</button>
       <button type="button" @click="replay">重播</button>
       <input
@@ -957,11 +999,12 @@ import StrokeLab from '../components/StrokeLab.vue'
 import ContactForceChart from '../components/ContactForceChart.vue'
 import MatchArchive from '../components/MatchArchive.vue'
 import BallBounceChart from '../components/BallBounceChart.vue'
-import { MODES, SHOTS, shotById } from '../tennis/catalog.js'
+import { HUB_ENTRIES, MODES, SHOTS, shotById } from '../tennis/catalog.js'
 import { SURFACES } from '../tennis/court.js'
 import { TIMELINE, CHINA } from '../tennis/history.js'
 import { RULES, emptyScore, nextScore } from '../tennis/rules.js'
 import { TennisStage } from '../tennis/stage.js'
+import { HubMode } from '../tennis/modes/HubMode.js'
 import { LabMode } from '../tennis/modes/LabMode.js'
 import { FootworkMode } from '../tennis/modes/FootworkMode.js'
 import { StanceMode } from '../tennis/modes/StanceMode.js'
@@ -983,6 +1026,7 @@ import { HistoryMode } from '../tennis/modes/HistoryMode.js'
 import { GearMode } from '../tennis/modes/GearMode.js'
 
 const modes = MODES
+const hubEntries = HUB_ENTRIES
 const shots = SHOTS
 const surfaceList = Object.keys(SURFACES)
 const timeline = TIMELINE
@@ -990,7 +1034,7 @@ const china = CHINA
 const rules = RULES
 
 const canvasRef = ref(null)
-const modeId = ref('lab')
+const modeId = ref('hub')
 const shotId = ref('forehand')
 const progress = ref(0)
 const playing = ref(true)
@@ -1235,6 +1279,14 @@ let scene = null
 const current = computed(() => modes.find((item) => item.id === modeId.value) || modes[0])
 const shot = computed(() => SHOTS.find((item) => item.id === shotId.value) || SHOTS[0])
 
+function hubStyle(item) {
+  return {
+    left: `${item.x}%`,
+    top: `${item.y}%`,
+    '--node-color': item.color
+  }
+}
+
 function surfaceName(id) {
   return SURFACES[id]?.name || id
 }
@@ -1291,6 +1343,7 @@ function chooseMode(id) {
 }
 
 function createMode(id) {
+  if (id === 'hub') return new HubMode(stage)
   if (id === 'serve') return new ServeMode(stage)
   if (id === 'sliceserve') return new SliceServeMode(stage)
   if (id === 'topspinserve') return new TopspinServeMode(stage)
@@ -1868,6 +1921,10 @@ function landText(z) {
 function onKey(event) {
   const tag = document.activeElement?.tagName
   if (tag === 'INPUT' || tag === 'TEXTAREA') return
+  if (event.key === 'Escape' && modeId.value !== 'hub') {
+    chooseMode('hub')
+    return
+  }
   if (event.key === ' ') {
     if (modeId.value === 'lab') {
       event.preventDefault()
@@ -1897,13 +1954,15 @@ function onKey(event) {
 onMounted(() => {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   stage = new TennisStage(canvasRef.value)
-  const first = createMode('lab')
+  const first = createMode('hub')
   scene = first
   wire(first)
   stage.load(first)
-  first.reportNetInfo()
-  // 构造期的 onForce 回调在 wire 前丢失，首屏补发一次受力数据
-  first.reportForce()
+  if (first instanceof LabMode) {
+    first.reportNetInfo()
+    // 构造期的 onForce 回调在 wire 前丢失，首屏补发一次受力数据
+    first.reportForce()
+  }
   if (reduced) {
     playing.value = false
     first.setPlaying(false)
@@ -3150,5 +3209,462 @@ table.data th {
 }
 .grip-list .chip {
   font-size: 11.5px;
+}
+
+/* ---- 主动画菜单 ---- */
+.hub-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(7, 28, 27, 0.08) 0 22%, rgba(4, 18, 19, 0.52) 60%, rgba(2, 10, 12, 0.84) 100%),
+    linear-gradient(180deg, rgba(5, 24, 24, 0.72), rgba(5, 24, 24, 0.08) 32%, rgba(5, 24, 24, 0.16) 68%, rgba(5, 24, 24, 0.8));
+}
+
+.hub-screen::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  width: min(66vw, 820px);
+  height: min(66vw, 820px);
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(216, 243, 74, 0.16);
+  border-radius: 50%;
+  box-shadow: 0 0 90px rgba(216, 243, 74, 0.08) inset;
+  animation: hubBreath 6s ease-in-out infinite;
+}
+
+.hub-screen::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  width: min(43vw, 540px);
+  height: min(43vw, 540px);
+  transform: translate(-50%, -50%);
+  border: 1px dashed rgba(125, 211, 252, 0.18);
+  border-radius: 50%;
+  animation: hubSpin 24s linear infinite;
+}
+
+.hub-head {
+  position: absolute;
+  left: 50%;
+  top: 62px;
+  width: min(640px, 82vw);
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+}
+
+.hub-kicker {
+  color: #d8f34a;
+  font-size: 10px;
+  letter-spacing: 0.24em;
+  opacity: 0.86;
+}
+
+.hub-head h1 {
+  margin: 4px 0 5px;
+  font-size: clamp(22px, 3vw, 36px);
+  letter-spacing: 0.14em;
+  color: #f4ffe8;
+  text-shadow: 0 0 24px rgba(216, 243, 74, 0.25);
+}
+
+.hub-head p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: rgba(203, 231, 216, 0.82);
+}
+
+.hub-hotspots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hub-node {
+  --node-color: #d8f34a;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 158px;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-left: 3px solid var(--node-color);
+  border-radius: 14px;
+  background: rgba(4, 20, 21, 0.84);
+  color: #f2fff4;
+  text-align: left;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  backdrop-filter: blur(9px);
+  pointer-events: auto;
+  overflow: hidden;
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.hub-node__icon {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--node-color);
+  font-size: 17px;
+  line-height: 1;
+  animation: hubIconPulse 3.6s ease-in-out infinite;
+}
+
+.hub-node__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.hub-node__text b {
+  font-size: 13px;
+  line-height: 1.2;
+  color: #f4fff4;
+}
+
+.hub-node__text em {
+  margin-top: 2px;
+  font-style: normal;
+  font-size: 8px;
+  letter-spacing: 0.11em;
+  color: var(--node-color);
+  opacity: 0.92;
+}
+
+.hub-node__text small {
+  margin-top: 3px;
+  font-size: 9.5px;
+  line-height: 1.35;
+  color: #a9c4b6;
+}
+
+.hub-node__sweep {
+  position: absolute;
+  left: -45%;
+  top: 42%;
+  width: 68%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--node-color), transparent);
+  transform: translateX(-80%) rotate(-18deg);
+  opacity: 0.42;
+  pointer-events: none;
+  animation: hubSweep 2.8s linear infinite;
+}
+
+.hub-node__ball {
+  position: absolute;
+  right: 10px;
+  bottom: 9px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--node-color);
+  box-shadow: 0 0 12px var(--node-color);
+  opacity: 0.9;
+  pointer-events: none;
+  animation: hubBall 2.4s ease-in-out infinite;
+}
+
+.hub-node::after {
+  content: '进入 →';
+  position: absolute;
+  right: 8px;
+  top: 7px;
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  color: var(--node-color);
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+
+.hub-node:hover {
+  transform: translate(-50%, -50%) scale(1.06);
+  border-color: var(--node-color);
+  background: rgba(9, 42, 39, 0.95);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38);
+}
+
+.hub-node:hover::after {
+  opacity: 1;
+}
+
+.hub-node--swing .hub-node__sweep { animation-name: hubSwing; }
+.hub-node--swing-back .hub-node__sweep { animation-name: hubBackSwing; }
+.hub-node--serve .hub-node__ball { animation-name: hubServe; }
+.hub-node--slice .hub-node__ball { animation-name: hubSlice; }
+.hub-node--spin .hub-node__ball,
+.hub-node--orbit .hub-node__ball { animation-name: hubOrbit; }
+.hub-node--steps .hub-node__ball { animation-name: hubSteps; }
+.hub-node--stance .hub-node__ball { animation-name: hubStance; }
+.hub-node--ball .hub-node__ball { animation-name: hubBounce; }
+.hub-node--arc .hub-node__ball { animation-name: hubArc; }
+.hub-node--gear .hub-node__icon { animation-name: hubGear; }
+.hub-node--history .hub-node__icon { animation-name: hubFade; }
+.hub-node--trophy .hub-node__icon { animation-name: hubTrophy; }
+.hub-node--court .hub-node__sweep { animation-name: hubCourt; }
+.hub-node--grip .hub-node__icon { animation-name: hubGrip; }
+
+.hub-guide {
+  position: absolute;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(3, 16, 16, 0.72);
+  color: rgba(205, 232, 218, 0.76);
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.hub-guide__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d8f34a;
+  box-shadow: 0 0 10px #d8f34a;
+  animation: hubPulse 1.6s ease-in-out infinite;
+}
+
+.hub-return {
+  width: 100%;
+  margin-bottom: 10px;
+  border-color: rgba(216, 243, 74, 0.45);
+  color: #eaff8a;
+  background: rgba(216, 243, 74, 0.08);
+}
+
+.hub-dock {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hub-dock__hint {
+  color: #a9c4b6;
+  font-size: 11px;
+}
+
+@keyframes hubBreath {
+  0%, 100% { transform: translate(-50%, -50%) scale(0.96); opacity: 0.55; }
+  50% { transform: translate(-50%, -50%) scale(1.04); opacity: 1; }
+}
+
+@keyframes hubSpin {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes hubIconPulse {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.08); filter: brightness(1.35); }
+}
+
+@keyframes hubPulse {
+  0%, 100% { transform: scale(0.8); opacity: 0.6; }
+  50% { transform: scale(1.25); opacity: 1; }
+}
+
+@keyframes hubSweep {
+  from { transform: translateX(-120%) rotate(-18deg); }
+  to { transform: translateX(280%) rotate(-18deg); }
+}
+
+@keyframes hubSwing {
+  0%, 100% { transform: translateX(-80%) rotate(-28deg) scaleX(0.7); }
+  50% { transform: translateX(180%) rotate(24deg) scaleX(1.18); }
+}
+
+@keyframes hubBackSwing {
+  0%, 100% { transform: translateX(180%) rotate(24deg) scaleX(0.7); }
+  50% { transform: translateX(-90%) rotate(-30deg) scaleX(1.18); }
+}
+
+@keyframes hubBall {
+  0%, 100% { transform: translate(0, 0) scale(0.8); opacity: 0.5; }
+  50% { transform: translate(-18px, -14px) scale(1.2); opacity: 1; }
+}
+
+@keyframes hubServe {
+  0% { transform: translate(-86px, 22px) scale(0.5); opacity: 0; }
+  18% { opacity: 1; }
+  100% { transform: translate(8px, -30px) scale(1.15); opacity: 0; }
+}
+
+@keyframes hubSlice {
+  0% { transform: translate(-66px, -22px) scale(1.1); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(4px, 18px) scale(0.6); opacity: 0; }
+}
+
+@keyframes hubOrbit {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-18px, -13px); }
+  50% { transform: translate(-32px, 0); }
+  75% { transform: translate(-18px, 13px); }
+  100% { transform: translate(0, 0); }
+}
+
+@keyframes hubSteps {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-10px, 6px); }
+  50% { transform: translate(-20px, 0); }
+  75% { transform: translate(-10px, -6px); }
+}
+
+@keyframes hubStance {
+  0%, 100% { transform: translateX(-8px); }
+  50% { transform: translateX(8px); }
+}
+
+@keyframes hubBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-18px) scale(0.88); }
+  70% { transform: translateY(2px) scale(1.16); }
+}
+
+@keyframes hubArc {
+  0% { transform: translate(-80px, 16px) scale(0.6); opacity: 0; }
+  16% { opacity: 1; }
+  100% { transform: translate(6px, -12px) scale(1); opacity: 0; }
+}
+
+@keyframes hubGear {
+  0%, 100% { transform: rotate(0); }
+  50% { transform: rotate(24deg); }
+}
+
+@keyframes hubFade {
+  0%, 100% { transform: translateY(0); opacity: 0.7; }
+  50% { transform: translateY(-4px); opacity: 1; }
+}
+
+@keyframes hubTrophy {
+  0%, 100% { transform: scale(1) rotate(-4deg); }
+  50% { transform: scale(1.12) rotate(4deg); }
+}
+
+@keyframes hubCourt {
+  0% { transform: translateX(-120%) rotate(0deg); }
+  100% { transform: translateX(280%) rotate(0deg); }
+}
+
+@keyframes hubGrip {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(10deg); }
+}
+
+@media (max-width: 1180px) {
+  .hub-node {
+    width: 142px;
+    min-height: 52px;
+    padding: 6px 8px;
+  }
+
+  .hub-node__text small {
+    display: none;
+  }
+}
+
+@media (max-width: 980px) {
+  .hub-screen {
+    pointer-events: auto;
+    overflow-y: auto;
+    padding: 118px 14px 150px;
+  }
+
+  .hub-screen::before,
+  .hub-screen::after {
+    display: none;
+  }
+
+  .hub-head {
+    position: relative;
+    left: auto;
+    top: auto;
+    transform: none;
+    width: 100%;
+    margin-bottom: 16px;
+  }
+
+  .hub-hotspots {
+    position: relative;
+    inset: auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    pointer-events: auto;
+  }
+
+  .hub-node {
+    position: relative;
+    left: auto !important;
+    top: auto !important;
+    transform: none;
+    width: 100%;
+    min-height: 58px;
+  }
+
+  .hub-node:hover {
+    transform: translateY(-2px);
+  }
+
+  .hub-guide {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    transform: none;
+    margin: 16px auto 0;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+@media (max-width: 560px) {
+  .hub-hotspots {
+    grid-template-columns: 1fr;
+  }
+
+  .hub-node__text small {
+    display: block;
+  }
+
+  .hub-dock {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-screen::before,
+  .hub-screen::after,
+  .hub-node__sweep,
+  .hub-node__ball,
+  .hub-guide__dot,
+  .hub-node__icon {
+    animation: none !important;
+  }
 }
 </style>

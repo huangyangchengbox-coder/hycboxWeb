@@ -579,15 +579,8 @@ export function buildEnclosure(habitat, P, size = 20) {
   buildSign(sign, habitat, P)
   group.add(sign)
 
-  // 气候牌 + 气候粒子：不用打开右侧面板也能看出这片园区的气候
+  // 气候粒子：保留视觉氛围，不在园区里立气候文字牌
   const climate = climateKind(habitat)
-  const climateMeta = CLIMATE_META[climate]
-  const climateText = habitat.kind === 'ocean'
-    ? `气候 · ${climateMeta.label}`
-    : `气候 · ${shortLabel((habitat.climate || [])[0] || climateMeta.label, 8)}`
-  const banner = labelSprite(climateText, climateMeta.accent, 3.6, 1.06)
-  banner.position.set(0, 2.86, signZ - 0.1)
-  group.add(banner)
 
   // ---- 自动地形：贴着洲的外圈摆，把中心留给动物 ----
   // 单独成组：聚焦单只动物时把山体/树林收起来，否则放大后的岩石会挡住主角
