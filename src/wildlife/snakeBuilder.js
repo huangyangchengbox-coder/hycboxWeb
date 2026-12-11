@@ -259,16 +259,22 @@ function posePoints(pose, length) {
     return pts
   }
   if (pose === 'reared') {
-    // 眼镜蛇：前段贴地蜿蜒、后段向前竖起（而非垂直朝天），兜帽盘正对观察者
-    const count = 15, rise = 0.64
+    // 眼镜蛇防御姿态：后段贴地盘成 C 形，前段从盘心竖直昂起。
+    // 末端切线接近竖直（+Y），头在 buildAtlasSnake 里单独前屈，让兜帽盘面正对观察者。
+    // 旧版让末端切线朝 +Z 才能正对镜头，代价是上身斜趴、蛇身横躺，方向很拧巴。
+    const count = 18, rise = 0.62
     for (let i = 0; i < count; i += 1) {
       const t = i / (count - 1)
       if (t <= rise) {
+        // 贴地盘绕：大半圈 C 形，半径向盘心收拢
         const s = t / rise
-        pts.push(new V((s - 0.5) * length * 0.82, 0.14, Math.sin(s * Math.PI * 2) * 0.45))
+        const a = Math.PI * 0.1 + s * Math.PI * 1.85
+        const rad = length * 0.27 - s * length * 0.15
+        pts.push(new V(Math.cos(a) * rad, 0.14, -0.24 + Math.sin(a) * rad * 0.72))
       } else {
+        // 竖直昂起：从盘心升起、略带前倾弧度，末端朝上（头再单独前屈正对镜头）
         const s = (t - rise) / (1 - rise)
-        pts.push(new V(length * 0.41 + s * 0.1, 0.14 + s * 1.0, 0.45 + s * 2.0))
+        pts.push(new V(length * 0.03 + Math.sin(s * Math.PI) * 0.14, 0.14 + s * length * 0.4, 0.3 + s * 0.22))
       }
     }
     return pts
@@ -469,6 +475,18 @@ export function buildAtlasSnake(spec) {
   const head = new THREE.Group()
   head.position.copy(hp).addScaledVector(ht, r * 0.9)
   head.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(hf.side, hf.top, ht))
+  // 防御姿态下末端切线朝上，直接套用会让头仰天、兜帽盘面朝天。
+  // 把头绕 side 轴前屈，让头的 +Z 指向镜头正前方（水平），兜帽盘面随之竖直正对观察者。
+  if (pose === 'reared') {
+    const faceForward = new V(0, 0, 1)
+    const headQuat = new THREE.Quaternion().setFromRotationMatrix(
+      new THREE.Matrix4().makeBasis(hf.side, hf.top, ht)
+    )
+    const currentForward = new V(0, 0, 1).applyQuaternion(headQuat)
+    const turn = new THREE.Quaternion().setFromUnitVectors(currentForward, faceForward)
+    headQuat.premultiply(turn)
+    head.quaternion.copy(headQuat)
+  }
   group.add(head)
 
   const [hw, hh, hl] = HEAD_SCALE[style.type] || HEAD_SCALE.round
@@ -519,9 +537,13 @@ export function buildAtlasSnake(spec) {
     // 真实眼镜蛇的头长在兜帽的**上缘**，宽大的部分是头下方的颈部。
     // 如果兜帽盘心正对头，头会盖掉花纹的正中，眼镜斑只剩两个「C」。
     // 盘沿局部 +Y 下移约 1.5r 后，头正好投影在贴图 0.22S 处，下方 0.45S 以后全是空的。
+    // 用头的局部轴定位，保证兜帽永远在「头后方 + 头下方」，与姿态无关。
+    // 旧版用世界切线 ht/hf.top，竖直姿态下 ht 朝上，兜帽会退到头顶上方、方向错乱。
+    const hoodBack = new V(0, 0, -1).applyQuaternion(head.quaternion) // 头后方
+    const hoodDown = new V(0, -1, 0).applyQuaternion(head.quaternion) // 头下方
     hood.position.copy(head.position)
-      .addScaledVector(ht, -r * 2.0)
-      .addScaledVector(hf.top, -r * 1.5)
+      .addScaledVector(hoodBack, r * 0.45)
+      .addScaledVector(hoodDown, r * 1.35)
     hood.quaternion.copy(head.quaternion)
     const HR = r * 3.1
     const plate = new THREE.Mesh(new THREE.CircleGeometry(HR, 48),

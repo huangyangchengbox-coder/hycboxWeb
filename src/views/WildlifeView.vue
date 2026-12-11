@@ -148,6 +148,16 @@
           </button>
           <h2>{{ currentSnake.name }}</h2>
           <div class="latin">{{ currentSnake.scientificName }}</div>
+          <figure v-if="animalRef(currentSnake.id)" class="ref-shot">
+            <img
+              :src="animalRef(currentSnake.id).src"
+              :alt="currentSnake.name + ' 实拍参考图'"
+              width="320"
+              height="240"
+            />
+            <figcaption>实拍参考：{{ animalRef(currentSnake.id).credit }}</figcaption>
+          </figure>
+          <p class="warn">上方是实拍照片，仅作形态对照；右侧 3D 模型是参数化示意，不是照片，也不能当野外鉴定依据。</p>
           <p>{{ currentSnake.summary }}</p>
           <dl>
             <dt>体长</dt><dd>{{ currentSnake.length }}</dd>

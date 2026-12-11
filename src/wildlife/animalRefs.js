@@ -6,8 +6,8 @@
  * 图片与索引放在独立静态目录 /media/animal-refs/，由 npm run sync:media 上传；
  * 新增/替换照片无需重新 build + deploy。下面的 TABLE 只作为首屏兜底。
  *
- * ⚠️ 许可构成：共 123 张，其中 91 张为 CC BY-NC 系列（署名-非商业性使用）。
- * 站点如需商用，必须先把这 91 张换成 CC0 / CC BY 素材。
+ * ⚠️ 许可构成：共 137 张（含 14 张蛇），其中 99 张为 CC BY-NC 系列（署名-非商业性使用）。
+ * 站点如需商用，必须先把这 99 张换成 CC0 / CC BY 素材。
  */
 import { reactive } from 'vue'
 
@@ -136,6 +136,22 @@ const FALLBACK_TABLE = {
   'whale-shark': { file: 'whale-shark', kind: 'photo', credit: 'Simon Pierce / iNaturalist · CC BY-NC' },
   'wild-boar': { file: 'wild-boar', kind: 'photo', credit: 'Nathalie Hausser / iNaturalist · CC BY-NC-ND' },
   wombat: { file: 'wombat', kind: 'photo', credit: 'Nathan Ruser / iNaturalist · CC BY' },
+
+  // 蛇族图鉴：D:\ai\animal_zoo_real\snake，iNaturalist 实拍，speciesId 与 snakes.js 对齐
+  'king-cobra': { file: 'king-cobra', kind: 'photo', credit: '(c) Puttaraju Kenchappa, some rights reserved (CC BY-NC), uploaded by Puttaraju Kenchappa / iNaturalist · CC BY-NC' },
+  'naja-atra': { file: 'naja-atra', kind: 'photo', credit: '(c) Ioannis Magouras, some rights reserved (CC BY), uploaded by Ioannis Magouras / iNaturalist · CC BY' },
+  'banded-krait': { file: 'banded-krait', kind: 'photo', credit: '(c) 藜梓柠, some rights reserved (CC BY-NC), uploaded by 藜梓柠 / iNaturalist · CC BY-NC' },
+  'golden-krait': { file: 'golden-krait', kind: 'photo', credit: '(c) Robinp24, some rights reserved (CC BY-NC), uploaded by Robinp24 / iNaturalist · CC BY-NC' },
+  acutus: { file: 'acutus', kind: 'photo', credit: '(c) 藜梓柠, some rights reserved (CC BY-NC), uploaded by 藜梓柠 / iNaturalist · CC BY-NC' },
+  brevicaudus: { file: 'brevicaudus', kind: 'photo', credit: '(c) Kim, Hyun-tae, some rights reserved (CC BY), uploaded by Kim, Hyun-tae / iNaturalist · CC BY' },
+  bamboo: { file: 'bamboo', kind: 'photo', credit: '(c) ksnaiab_陈天乐, some rights reserved (CC BY-NC), uploaded by ksnaiab_陈天乐 / iNaturalist · CC BY-NC' },
+  python: { file: 'python', kind: 'photo', credit: '由 JIN Pin-Tsen 所上傳的 (c) JIN Pin-Tsen，保留部份權利CC BY-NC / iNaturalist · CC BY-NC' },
+  'king-rat': { file: 'king-rat', kind: 'photo', credit: '(c) mamahunter, some rights reserved (CC BY-NC), uploaded by mamahunter / iNaturalist · CC BY-NC' },
+  'beauty-rat': { file: 'beauty-rat', kind: 'photo', credit: '(c) Dan Schofield, some rights reserved (CC BY), uploaded by Dan Schofield / iNaturalist · CC BY' },
+  'green-snake': { file: 'green-snake', kind: 'photo', credit: '(c) Thomas Brown, some rights reserved (CC BY) / iNaturalist · CC BY' },
+  'sea-krait': { file: 'sea-krait', kind: 'photo', credit: '(c) Sanjaya Kanishka, some rights reserved (CC BY-NC), uploaded by Sanjaya Kanishka / iNaturalist · CC BY-NC' },
+  'black-mamba': { file: 'black-mamba', kind: 'photo', credit: '(c) Wynand Uys, some rights reserved (CC BY), uploaded by Wynand Uys / iNaturalist · CC BY' },
+  'tree-boa': { file: 'tree-boa', kind: 'photo', credit: '(c) Dick Culbert, some rights reserved (CC BY) / iNaturalist · CC BY' },
 }
 
 const MEDIA_BASE = '/media/'
@@ -178,4 +194,4 @@ export function hasAnimalRef(id) {
 export const ANIMAL_REF_IDS = Object.keys(FALLBACK_TABLE)
 
 // 商用前需替换的物种（CC BY-NC 系列）
-export const NON_COMMERCIAL_REF_IDS = ["african-lion","african-wild-dog","american-black-bear","andean-condor","anglerfish-ind","antarctic-fish","antarctic-krill","arctic-fox","arctic-fox-na","arctic-wolf","asian-elephant","atlantic-puffin","bald-eagle","beluga","bengal-tiger","blue-marlin","bottlenose-dolphin","brown-throated-sloth","capybara","cheetah","clownfish","common-chimp","common-octopus","coral-reef-fish","coyote","dingo","dugong","echidna","emperor-penguin","emu","eurasian-beaver","european-brown-bear","european-wolf","frilled-lizard","giant-anteater","giant-clam","giant-squid","giraffe","golden-eagle","gray-whale","gray-wolf-na","great-white-shark","greater-rhea","green-sea-turtle","grizzly-bear","harp-seal","hippopotamus","humpback-ind","humpback-whale-pac","jellyfish-pac","king-penguin","kookaburra","leopard-seal","lionfish","llama","manta-ray","manta-ray-ind","mountain-gorilla","mountain-lion","olive-ridley","ostrich","panda","plains-zebra","platypus","polar-bear","pronghorn","raccoon","red-crowned-crane","red-deer","red-fox","red-kangaroo","red-panda","reef-shark","rhino-black","right-whale","scarlet-macaw","sea-horse","southern-right-whale","spectacled-bear","squirrel-monkey","takin","tasmanian-devil","tibetan-antelope","toco-toucan","tuatara","tuna-bluefin","walrus","wandering-albatross","weddell-seal","whale-shark","wild-boar"]
+export const NON_COMMERCIAL_REF_IDS = ["african-lion","african-wild-dog","american-black-bear","andean-condor","anglerfish-ind","antarctic-fish","antarctic-krill","arctic-fox","arctic-fox-na","arctic-wolf","asian-elephant","atlantic-puffin","bald-eagle","beluga","bengal-tiger","blue-marlin","bottlenose-dolphin","brown-throated-sloth","capybara","cheetah","clownfish","common-chimp","common-octopus","coral-reef-fish","coyote","dingo","dugong","echidna","emperor-penguin","emu","eurasian-beaver","european-brown-bear","european-wolf","frilled-lizard","giant-anteater","giant-clam","giant-squid","giraffe","golden-eagle","gray-whale","gray-wolf-na","great-white-shark","greater-rhea","green-sea-turtle","grizzly-bear","harp-seal","hippopotamus","humpback-ind","humpback-whale-pac","jellyfish-pac","king-penguin","kookaburra","leopard-seal","lionfish","llama","manta-ray","manta-ray-ind","mountain-gorilla","mountain-lion","olive-ridley","ostrich","panda","plains-zebra","platypus","polar-bear","pronghorn","raccoon","red-crowned-crane","red-deer","red-fox","red-kangaroo","red-panda","reef-shark","rhino-black","right-whale","scarlet-macaw","sea-horse","southern-right-whale","spectacled-bear","squirrel-monkey","takin","tasmanian-devil","tibetan-antelope","toco-toucan","tuatara","tuna-bluefin","walrus","wandering-albatross","weddell-seal","whale-shark","wild-boar","king-cobra","banded-krait","golden-krait","acutus","bamboo","python","king-rat","sea-krait"]
