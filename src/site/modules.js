@@ -33,7 +33,7 @@ export const SITE_MODULES = [
     children: [
       { group: '探索', name: '宇宙探索', route: '/cosmos', desc: '程序化天体、轨道运动、镜头飞行' },
       { group: '探索', name: '天气世界', route: '/weatherworld', desc: 'Elemental Serenity：昼夜四季与雨雪雷暴的 3D 自然生境，可切换天气与闪电' },
-      { group: '探索', name: '极端天气', route: '/extremeweather', desc: '近景雷暴、海洋风暴、月夜云海、暴雨洪水、城市防灾与自然生境：一页切换的极端天气合集' },
+      { group: '探索', name: '极端天气', route: '/extremeweather', desc: '近景雷暴、海洋风暴、暴雨洪水、城市防灾与自然生境：一页切换的极端天气合集' },
       { group: '探索', name: '太阳系漫游', route: '/solarsystem', desc: '交互式 3D 太阳系：行星聚焦、比例切换、第一人称漫游' },
       { group: '观测', name: '天文三球仪', route: '/sky', desc: '地日月三球仪：月相、日食、四季、二十四节气' },
       { group: '观测', name: '旋转黑洞', route: '/kerr', desc: '克尔度规下的吸积盘与光线弯曲' }

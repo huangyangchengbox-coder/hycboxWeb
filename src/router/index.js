@@ -93,7 +93,7 @@ const routes = [
         meta: { public: true, immersive: true }
       },
       {
-        // 极端天气 · 自然灾害合集：雷暴/海洋风暴/月夜云海/雨夜/暴雨洪水/自然生境 场景切换
+        // 极端天气 · 自然灾害合集：近景雷暴/海洋风暴/暴雨洪水/城市防灾/自然生境 场景切换
         path: 'extremeweather',
         name: 'extremeweather',
         component: () => import('../views/ExtremeWeatherView.vue'),
