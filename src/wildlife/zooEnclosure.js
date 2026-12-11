@@ -588,23 +588,26 @@ export function buildEnclosure(habitat, P, size = 20) {
   group.add(terrain)
   group.userData.terrain = terrain
   const kinds = terrainPlan(habitat)
+  const polar = habitat.id === 'arctic' || habitat.id === 'antarctica'
   const spots = scatterInside(poly, kinds.length * 2, {
     margin: 2.4,
     minEdge: 0.4,
     maxEdge: 3.4,
     seed: hashSeed(habitat.id)
   })
+  // 极地园区放大后动植物密铺，地形块退成贴边的背景：自身尺寸收小、位置不变，不抢动物的视觉空间
+  const terrainScale = polar ? 0.5 : (isOcean ? 0.9 : 1)
   kinds.forEach((kind, index) => {
     const spot = spots[index % Math.max(spots.length, 1)]
     if (!spot) return
-    terrainPiece(terrain, P, kind, spot.x, spot.z, isOcean ? 0.9 : 1)
+    terrainPiece(terrain, P, kind, spot.x, spot.z, terrainScale)
     // 每种地形立一块名牌（雨林/泰加林较高，牌子相应抬高）
-    const tag = labelSprite(terrainLabel(habitat, kind), habitat.color, 2.5, 0.76)
-    tag.position.set(spot.x, kind === 'jungle' || kind === 'taiga' ? 5.2 : 3.9, spot.z)
+    const tag = labelSprite(terrainLabel(habitat, kind), habitat.color, polar ? 1.9 : 2.5, polar ? 0.58 : 0.76)
+    tag.position.set(spot.x, polar ? 1.6 : (kind === 'jungle' || kind === 'taiga' ? 5.2 : 3.9), spot.z)
     terrain.add(tag)
     // 每种地形再补一块，形成地貌群
     const extra = spots[(index + kinds.length) % Math.max(spots.length, 1)]
-    if (extra && extra !== spot) terrainPiece(terrain, P, kind, extra.x, extra.z, 0.8)
+    if (extra && extra !== spot) terrainPiece(terrain, P, kind, extra.x, extra.z, polar ? 0.4 : 0.8)
   })
 
   const fx = climateParticles(poly, climate)

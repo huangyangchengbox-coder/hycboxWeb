@@ -33,6 +33,18 @@ const ZONE_SCALE = 1.8
 const ZONE_SPAN = ZONE_SIZE * ZONE_SCALE
 // 动物/植物/蛇的间距倍率：比园区放大的倍数再多一点，才叫「分散」
 const SPREAD = ZONE_SCALE * 1.3
+
+/**
+ * 极地园区（北冰洋 / 南极洲）：园区整体放大，动植物按物种复制铺满整片区域。
+ * 原设计每个物种只摆 1 只，极地大片区域留白；这里让每个物种有多个个体，
+ * 连边角都摆到（大区域 / 小边角密度接近即可，不追求真实地理分布）。
+ * 只影响这两个园区，其余园区保持原尺寸与单体数量。
+ */
+const POLAR_IDS = new Set(['arctic', 'antarctica'])
+const POLAR_ZONE_SCALE = 2.35
+const POLAR_COPIES = { animal: 4, plant: 6, insect: 3 }
+// 极地动物适度放大，抵消园区放大后相对变小，让密铺的个体在全景下看得清
+const POLAR_ANIMAL_SCALE = 1.32
 // 生物模型自己的放大倍数：园区变大后同步放大，保证在整片围栏视角下仍看得清
 const ANIMAL_BASE_SCALE = 2.35
 const PLANT_SCALE = 1.7
@@ -393,6 +405,27 @@ function instanceVariation(key, index = 0) {
   }
 }
 
+/**
+ * 把物种列表展开成密铺实例池：每个物种复制 copies 份。
+ * 第一份沿用原始 id（深链 ?animal=xxx 仍能命中），副本用 id#n 保证点击能精确聚焦到那一只。
+ * showLabel 只给每类第一份，避免满屏重复标签；baseId 始终是原始物种 id，供详情/图鉴使用。
+ */
+function fillPool(list, copies = 1) {
+  const pool = []
+  list.forEach((item) => {
+    const n = Math.max(1, copies)
+    for (let c = 0; c < n; c += 1) {
+      pool.push({
+        source: item,
+        id: c === 0 ? item.id : `${item.id}#${c}`,
+        baseId: item.id,
+        showLabel: c === 0
+      })
+    }
+  })
+  return pool
+}
+
 /** 轮廓采样失败时的兜底摆位（网格）。 */
 function fallbackSpot(index, count) {
   const cols = Math.min(Math.max(2, Math.ceil(Math.sqrt(count))), 4)
@@ -622,15 +655,19 @@ export class ZooScene {
     this.scene.add(this.occupants)
 
     for (const habitat of HABITATS) {
+      const polar = POLAR_IDS.has(habitat.id)
+      const zoneScale = polar ? POLAR_ZONE_SCALE : ZONE_SCALE
       const zone = buildEnclosure(habitat, P, ZONE_SIZE)
       zone.position.set(0, 0, 0)
-      zone.scale.setScalar(ZONE_SCALE)
+      zone.scale.setScalar(zoneScale)
       zone.visible = false
       this.scene.add(zone)
 
       // 摆位用的轮廓：和放大后的园区对齐
       const basePoly = zone.userData.poly
-      const poly = basePoly ? basePoly.map(([x, z]) => [x * ZONE_SCALE, z * ZONE_SCALE]) : null
+      const poly = basePoly ? basePoly.map(([x, z]) => [x * zoneScale, z * zoneScale]) : null
+      // 极地密铺：margin 放大得比园区小，让同类个体铺满大区域和边角；间距倍率收窄避免全挤在中心
+      const margin = polar ? 2.3 * ZONE_SCALE : 2.3 * SPREAD
 
       const occupants = []
       const push = (entry) => {
@@ -641,19 +678,23 @@ export class ZooScene {
         if (entry.shadow) this.occupants.add(entry.shadow)
       }
 
-      // 动物：轮廓内撒开，按真实体型决定模型高度
+      // 动物：轮廓内撒开，按真实体型决定模型高度。
+      // 极地园区按物种复制多份（fillPool），让企鹅群/北极熊群铺满放大后的整片区域。
       const isOcean = habitat.kind === 'ocean'
-      const animals = habitat.animals
+      const animalPool = fillPool(habitat.animals, polar ? POLAR_COPIES.animal : 1)
       const animalSpots = poly
-        ? scatterInside(poly, animals.length, {
-          margin: 2.3 * SPREAD, minEdge: 1.9 * ZONE_SCALE, seed: hashSeed(habitat.id)
+        ? scatterInside(poly, animalPool.length, {
+          margin,
+          minEdge: polar ? 1.2 * ZONE_SCALE : 1.9 * ZONE_SCALE,
+          seed: hashSeed(habitat.id)
         })
         : []
-      animals.forEach((animal, index) => {
+      animalPool.forEach((slot, index) => {
+        const animal = slot.source
         const targetHeight = animalSceneHeight(animal, isOcean)
         const variation = instanceVariation(animal.id, index)
         const mesh = critter(animal.shape, animal.color, animal.id, targetHeight)
-        const baseScale = ANIMAL_BASE_SCALE * variation.scale
+        const baseScale = ANIMAL_BASE_SCALE * (polar ? POLAR_ANIMAL_SCALE : 1) * variation.scale
         mesh.scale.setScalar(baseScale)
         // 翼展型模型极扁：标签、阴影、点击热区都要按真实厚度算，
         // 否则标签会飘到半空、热区球心高到点不中。
@@ -662,7 +703,7 @@ export class ZooScene {
         const isSpan = mesh.userData.fitSpan === true
         const worldSpan = targetHeight * baseScale
         const worldHeight = isSpan ? worldSpan / (mesh.userData.aspect || 2) : worldSpan
-        const spot = animalSpots[index] || fallbackSpot(index, animals.length)
+        const spot = animalSpots[index] || fallbackSpot(index, animalPool.length)
         // 海洋动物略微下沉，更像在水里游动
         mesh.position.set(spot.x, isOcean ? 0.45 : 0.16, spot.z)
         mesh.rotation.y = 0.35 + variation.phase * 0.16
@@ -683,11 +724,13 @@ export class ZooScene {
           new THREE.MeshBasicMaterial({ visible: false })
         )
         hit.position.set(spot.x, hitY, spot.z)
-        hit.userData = { kind: 'zooanimal', id: animal.id }
+        hit.userData = { kind: 'zooanimal', id: slot.id, baseId: slot.baseId }
         push({
-          id: animal.id,
+          id: slot.id,
+          baseId: slot.baseId,
+          showLabel: slot.showLabel,
           kind: 'animal',
-          meta: { type: 'animal', ...animal, habitatId: habitat.id, habitatName: habitat.name },
+          meta: { type: 'animal', ...animal, id: slot.baseId, habitatId: habitat.id, habitatName: habitat.name },
           mesh,
           hit,
           shadow,
@@ -703,14 +746,17 @@ export class ZooScene {
 
       // 园区昆虫：飞行的（蝴蝶/蜻蜓/蜜蜂）悬空盘旋，爬行的（甲虫/瓢虫/毛毛虫/蚱蜢/蚂蚁）贴地活动。
       // 复用 animal 的点击 / 详情 / 标签路径，只在 meta 上带 insect 标记区分动画。
-      const insects = insectsForZone(habitat.id, habitat.name)
+      const insectPool = fillPool(insectsForZone(habitat.id, habitat.name), polar ? POLAR_COPIES.insect : 1)
       const insectSpots = poly
-        ? scatterInside(poly, Math.max(insects.length, 1), {
-          margin: 2.6 * SPREAD, minEdge: 2.2 * ZONE_SCALE, maxEdge: 7.4 * ZONE_SCALE,
+        ? scatterInside(poly, Math.max(insectPool.length, 1), {
+          margin: polar ? 2.6 * ZONE_SCALE : 2.6 * SPREAD,
+          minEdge: polar ? 1.6 * ZONE_SCALE : 2.2 * ZONE_SCALE,
+          maxEdge: polar ? Infinity : 7.4 * ZONE_SCALE,
           seed: hashSeed(habitat.id) + 911
         })
         : []
-      insects.forEach((item, index) => {
+      insectPool.forEach((slot, index) => {
+        const item = slot.source
         const mesh = critter(item.shape, item.color, item.id, 1.0)
         const flying = item.insect === 'fly'
         const variation = instanceVariation(item.id, index)
@@ -719,7 +765,7 @@ export class ZooScene {
         // 蚂蚁模型扁长（体长约为高度的 3.5 倍），同样高度下比别的虫显大，单独再压一档。
         const scale = (flying ? 0.45 : item.id === 'ant' ? 0.18 : 0.35) * variation.scale
         mesh.scale.setScalar(scale)
-        const spot = insectSpots[index] || fallbackSpot(index + 2, insects.length + 2)
+        const spot = insectSpots[index] || fallbackSpot(index + 2, insectPool.length + 2)
 
         // 行为道具：让昆虫「在做对应的事」——蜜蜂/蝴蝶有花丛可采，
         // 蚂蚁把食物碎屑搬回巢，毛毛虫/瓢虫趴在叶子上，蚱蜢在草丛，甲虫在倒木，蜘蛛在网心。
@@ -755,7 +801,7 @@ export class ZooScene {
           new THREE.MeshBasicMaterial({ visible: false })
         )
         hit.position.set(spot.x, hitY, spot.z)
-        hit.userData = { kind: 'zooinsect', id: item.id }
+        hit.userData = { kind: 'zooinsect', id: slot.id, baseId: slot.baseId }
 
         // 蚂蚁搬家：洞口 ↔ 食物堆之间往返，参照 ant_move_sonnet.html。
         // 放在 hit 之后建，蚁群才能把命中球一起接管（蚂蚁在动，固定命中点会点不中）。
@@ -764,9 +810,11 @@ export class ZooScene {
           : null
 
         push({
-          id: item.id,
+          id: slot.id,
+          baseId: slot.baseId,
+          showLabel: slot.showLabel,
           kind: 'animal',
-          meta: { type: 'animal', ...item, habitatId: habitat.id, habitatName: habitat.name },
+          meta: { type: 'animal', ...item, id: slot.baseId, habitatId: habitat.id, habitatName: habitat.name },
           mesh,
           hit,
           shadow,
@@ -793,13 +841,21 @@ export class ZooScene {
         })
       })
 
-      // 植物贴着动物摆：树旁边站一两只动物，比各摆各的更像一片生境
-      const plants = PLANTS_BY_REGION[habitat.id] || []
-      plants.forEach((item, index) => {
+      // 植物：普通园区贴着动物摆，树旁站一两只动物更像一片生境；
+      // 极地园区复制多份并独立撒点，和动物一起铺满放大后的整片区域（含边角）。
+      const plantPool = fillPool(PLANTS_BY_REGION[habitat.id] || [], polar ? POLAR_COPIES.plant : 1)
+      const plantSpots = polar && poly
+        ? scatterInside(poly, plantPool.length, {
+          margin: 2.0 * ZONE_SCALE, minEdge: 0.9 * ZONE_SCALE, seed: hashSeed(habitat.id) + 311
+        })
+        : []
+      plantPool.forEach((slot, index) => {
+        const item = slot.source
         const mesh = plantModel(item.form, item.color)
         mesh.scale.setScalar(PLANT_SCALE)
-        const spot = plantSpotFor(poly, animalSpots, item, index, plants.length)
-          || fallbackSpot(index, plants.length)
+        const spot = (polar && plantSpots[index])
+          || plantSpotFor(poly, animalSpots, item, index, plantPool.length)
+          || fallbackSpot(index, plantPool.length)
         mesh.position.set(spot.x, 0.14, spot.z)
         mesh.rotation.y = index * 0.9
         const hit = new THREE.Mesh(
@@ -807,11 +863,13 @@ export class ZooScene {
           new THREE.MeshBasicMaterial({ visible: false })
         )
         hit.position.set(spot.x, 1.0 * PLANT_SCALE, spot.z)
-        hit.userData = { kind: 'zooplant', id: item.id }
+        hit.userData = { kind: 'zooplant', id: slot.id, baseId: slot.baseId }
         push({
-          id: item.id,
+          id: slot.id,
+          baseId: slot.baseId,
+          showLabel: slot.showLabel,
           kind: 'plant',
-          meta: { type: 'plant', ...item, habitatId: habitat.id, habitatName: habitat.name },
+          meta: { type: 'plant', ...item, id: slot.baseId, habitatId: habitat.id, habitatName: habitat.name },
           mesh,
           hit,
           zone,
@@ -989,6 +1047,11 @@ export class ZooScene {
     const k = aspect < 1.5 ? Math.min(2.8, 1.5 / Math.max(0.32, aspect)) : 1
     const target = CAM.fit.target.clone()
     const pos = CAM.fit.pos.clone().sub(target).multiplyScalar(k).add(target)
+    // 极地园区整体放大过，机位同步后移，让整片围栏和铺满的动植物都进画面
+    if (POLAR_IDS.has(this.zoneId)) {
+      const zoom = POLAR_ZONE_SCALE / ZONE_SCALE
+      pos.sub(target).multiplyScalar(zoom).add(target)
+    }
     this._fitAspect = aspect
     return { pos, target }
   }
@@ -1340,6 +1403,8 @@ export class ZooScene {
     const candidates = []
     for (const entry of this.entries) {
       if (!entry.mesh.visible) continue
+      // 极地密铺副本：每类只标第一只，避免同一物种十几个重复标签糊满画面；被点中的副本例外
+      if (entry.showLabel === false && entry.id !== this.focusedId) continue
       if (entry.kind === 'snake' && !showSnakeLabels) continue
       // 全景视角下，特别小的动物先不标名字，聚焦或选中再显示
       if (this.mode !== 'focus' && entry.kind === 'animal' && entry.labelOffset && entry.labelOffset < 0.85) continue
