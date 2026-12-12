@@ -544,6 +544,7 @@ function buildSnake(cfg){
   const cosT=[],sinT=[];
   for(let j=0;j<=RS;j++){const th=j/RS*Math.PI*2;cosT.push(Math.cos(th));sinT.push(Math.sin(th));}
   const T=V3(0,0,0),side=V3(0,0,1),nrm=V3(0,0,0),negN=V3(0,0,0),tv=V3(0,0,0);
+  const hv=V3(0,0,0),hup=V3(0,0,0),hside=V3(0,0,0);
   const mtx=new THREE.Matrix4();
   const headW=0.125*hs*cfg.wide*0.82,headH=0.085*hs*0.95;
   const hd=cfg.hood;
@@ -587,8 +588,17 @@ function buildSnake(cfg){
         norA[k]=nx/l;norA[k+1]=ny/l;norA[k+2]=nz/l;
       }
       if(i===N){
-        negN.copy(nrm).negate();
-        mtx.makeBasis(T,negN,side);
+        /* 头部姿态：+X 朝前（吻端）、+Y 朝上（头顶）。
+         * 旧版直接拿平行输运出来的 side/nrm 建基，盘绕姿态（coil）下沿螺旋路径
+         * 累积的滚转会让头顶偏离竖直——五步蛇会横躺、响尾蛇会歪斜。
+         * 改为用世界上方向正交化求头顶，滚转不再累积。 */
+        hv.copy(T);
+        hup.copy(UP).addScaledVector(hv,-UP.dot(hv));
+        if(hup.lengthSq()<1e-4){hup.copy(nrm).negate();}
+        else{hup.normalize();}
+        hside.crossVectors(hv,hup).normalize();
+        hup.crossVectors(hside,hv).normalize();
+        mtx.makeBasis(hv,hup,hside);
         head.group.quaternion.setFromRotationMatrix(mtx);
         head.group.position.copy(p);
         head.group.rotateY(0.12*Math.sin(t*0.6+cfg.phase));
