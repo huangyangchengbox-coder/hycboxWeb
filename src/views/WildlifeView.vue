@@ -1,8 +1,17 @@
 <template>
   <div class="wild" :class="{ 'zoo-mode': zooMode }">
-    <canvas ref="canvasRef" class="wild-canvas" v-show="!zooMode"></canvas>
+    <canvas ref="canvasRef" class="wild-canvas" v-show="!zooMode && section !== 'snakes'"></canvas>
     <canvas ref="zooCanvasRef" class="wild-canvas" v-show="zooMode"></canvas>
+    <iframe
+      v-if="section === 'snakes'"
+      class="snake-compare-frame"
+      :class="{ 'with-dossier': snakeDossierOpen }"
+      :src="snakeCompareUrl"
+      title="眼镜王蛇 vs 眼镜蛇 3D 对比"
+      allow="fullscreen"
+    />
     <WorldMenu>
+      <button v-if="section === 'snakes'" type="button" class="wm-link ghost" @click="snakeDossierOpen = !snakeDossierOpen">{{ snakeDossierOpen ? '全屏对比' : '看全部蛇图鉴' }}</button>
       <button v-if="zooMode" type="button" class="wm-link ghost" @click="showZooOverview">看全园区</button>
       <button v-else type="button" class="wm-link ghost" @click="openSection('world')">{{ section === 'world' ? '重置地球' : '返回地球' }}</button>
       <button v-if="returnTo" type="button" class="wm-link ghost" @click="backToRegion">← 返回{{ regionName(returnTo) }}</button>
@@ -10,7 +19,7 @@
       <button type="button" class="wm-link ghost" @click="toggleMotion">{{ reduced ? '恢复动效' : '减少动效' }}</button>
     </WorldMenu>
 
-    <header class="wild-top">
+    <header class="wild-top" v-if="section !== 'snakes'">
       <div>
         <div class="kicker">WILDLIFE WORLD</div>
         <h1>{{ title }}</h1>
@@ -114,7 +123,7 @@
       </button>
     </div>
 
-    <aside v-if="moduleSection && !dossierCollapsed" class="dossier">
+    <aside v-if="showDossier && moduleSection && !dossierCollapsed" class="dossier">
       <button type="button" class="dossier-toggle" @click="dossierCollapsed = true" aria-label="收起信息面板">›</button>
       <template v-if="section === 'migration'">
         <div class="en">MIGRATION</div>
@@ -242,10 +251,10 @@
         </template>
       </template>
     </aside>
-    <aside v-else-if="moduleSection && dossierCollapsed" class="dossier collapsed">
+    <aside v-else-if="showDossier && moduleSection && dossierCollapsed" class="dossier collapsed">
       <button type="button" class="dossier-toggle" @click="dossierCollapsed = false" aria-label="展开信息面板">‹</button>
     </aside>
-    <aside v-else-if="panel && !dossierCollapsed" class="dossier">
+    <aside v-else-if="showDossier && panel && !dossierCollapsed" class="dossier">
       <button type="button" class="dossier-toggle" @click="dossierCollapsed = true" aria-label="收起信息面板">›</button>
       <template v-if="panel.type === 'animal'">
         <div class="portrait" aria-hidden="true">{{ animalEmoji(panel) }}</div>
@@ -467,11 +476,11 @@
         <p v-if="panel.sectionName">{{ panel.sectionName }} · 示意模型</p>
       </template>
     </aside>
-    <aside v-else-if="panel && dossierCollapsed" class="dossier collapsed">
+    <aside v-else-if="showDossier && panel && dossierCollapsed" class="dossier collapsed">
       <button type="button" class="dossier-toggle" @click="dossierCollapsed = false" aria-label="展开信息面板">‹</button>
     </aside>
 
-    <div class="dock">
+    <div class="dock" v-if="section !== 'snakes'">
       <label>时刻 {{ hour }} 时<input v-model.number="hour" type="range" min="0" max="23" step="1" @input="onHour" /></label>
       <select v-model="weather" @change="onWeather">
         <option value="sunny">晴</option>
@@ -503,6 +512,9 @@ import { LANDMARKS } from '../wildlife/landmarks.js'
 import { animalEmoji } from '../wildlife/animalEmoji.js'
 import { animalRef } from '../wildlife/animalRefs.js'
 import { INSECTS_BY_REGION } from '../wildlife/insects.js'
+
+// 蛇族图鉴主画面直接用原样接入的 3D 对比页（three 0.160，与原 HTML 一致）
+const snakeCompareUrl = `${import.meta.env.BASE_URL}cobracompare/index.html`
 
 const habitats = HABITATS
 const continents = computed(() => habitats.filter((h) => h.kind === 'continent'))
@@ -548,6 +560,10 @@ const weather = ref('sunny')
 const month = ref(6)
 const freeRoam = ref(false)
 const dossierCollapsed = ref(false)
+// 蛇族图鉴：默认全宽展示 3D 对比页；打开此开关才显示右侧图鉴面板（看其它 12 种蛇）
+const snakeDossierOpen = ref(false)
+// 蛇图鉴未打开图鉴开关时，隐藏所有 dossier，让对比页全宽
+const showDossier = computed(() => section.value !== 'snakes' || snakeDossierOpen.value)
 const stage = ref(0)
 const foodFocus = ref('lion')
 const snakeTab = ref('atlas')
@@ -1152,6 +1168,22 @@ onUnmounted(() => {
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+/* 蛇族图鉴主画面：原样接入的 3D 对比页，铺满主区域、右侧给信息面板留位 */
+.snake-compare-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #141b17;
+  z-index: 1;
+}
+.snake-compare-frame.with-dossier { width: calc(100% - 332px); }
+@media (max-width: 820px) {
+  .snake-compare-frame.with-dossier { width: 100%; }
 }
 
 .wild-top,
