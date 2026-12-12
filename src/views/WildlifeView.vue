@@ -7,7 +7,7 @@
       class="snake-compare-frame"
       :class="{ 'with-dossier': snakeDossierOpen }"
       :src="snakeCompareUrl"
-      title="眼镜王蛇 vs 眼镜蛇 3D 对比"
+      title="蛇类大集合 · 10 种蛇 3D 总览"
       allow="fullscreen"
     />
     <WorldMenu>
@@ -36,7 +36,7 @@
       <option v-for="item in navSections" :key="item.id" :value="item.id">{{ item.name }}</option>
     </select>
 
-    <nav class="wild-nav">
+    <nav class="wild-nav" v-if="section !== 'snakes'">
       <div class="nav-group-label">🌍 七大洲</div>
       <button
         v-for="item in continents"
@@ -146,7 +146,7 @@
         <div class="en">SNAKES</div>
         <h2>蛇族图鉴</h2>
         <p>形态是参数化示意，不是照片，也不能当野外鉴定。本页不教如何靠近或捕捉蛇。</p>
-        <router-link class="solid link-btn" to="/cobracompare">眼镜王蛇 vs 眼镜蛇 · 3D 对比 →</router-link>
+        <router-link class="solid link-btn" to="/snakeall">蛇类大集合 · 10 种蛇 3D 总览 →</router-link>
         <div class="chips">
           <button v-for="item in snakeTabs" :key="item.id" type="button" class="chip-btn" :class="{ on: snakeTab === item.id }" @click="snakeTab = item.id">{{ item.name }}</button>
         </div>
@@ -513,8 +513,8 @@ import { animalEmoji } from '../wildlife/animalEmoji.js'
 import { animalRef } from '../wildlife/animalRefs.js'
 import { INSECTS_BY_REGION } from '../wildlife/insects.js'
 
-// 蛇族图鉴主画面直接用原样接入的 3D 对比页（three 0.160，与原 HTML 一致）
-const snakeCompareUrl = `${import.meta.env.BASE_URL}cobracompare/index.html`
+// 蛇族图鉴主画面直接用原样接入的「蛇类大集合」页（10 种蛇，three 0.160 与原 HTML 一致）
+const snakeCompareUrl = `${import.meta.env.BASE_URL}snakeall/index.html`
 
 const habitats = HABITATS
 const continents = computed(() => habitats.filter((h) => h.kind === 'continent'))
@@ -1173,10 +1173,10 @@ onUnmounted(() => {
 /* 蛇族图鉴主画面：原样接入的 3D 对比页，铺满主区域、右侧给信息面板留位 */
 .snake-compare-frame {
   position: absolute;
-  top: 0;
+  top: 48px;
   left: 0;
   width: 100%;
-  height: 100%;
+  height: calc(100% - 48px);
   border: 0;
   background: #141b17;
   z-index: 1;

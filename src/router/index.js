@@ -44,6 +44,13 @@ const routes = [
         meta: { public: true, immersive: true }
       },
       {
+        // 蛇类大集合：10 种常见蛇的 3D 总览（原样接入独立 HTML）
+        path: 'snakeall',
+        name: 'snakeall',
+        component: () => import('../views/SnakeAllView.vue'),
+        meta: { public: true, immersive: true }
+      },
+      {
         // 眼镜蛇对比：眼镜王蛇 vs 舟山眼镜蛇的 3D 对照场景（原样接入独立 HTML）
         path: 'cobracompare',
         name: 'cobracompare',
