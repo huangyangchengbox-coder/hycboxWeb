@@ -260,21 +260,22 @@ function posePoints(pose, length) {
   }
   if (pose === 'reared') {
     // 眼镜蛇防御姿态：后段贴地盘成 C 形，前段从盘心竖直昂起。
-    // 末端切线接近竖直（+Y），头在 buildAtlasSnake 里单独前屈，让兜帽盘面正对观察者。
-    // 旧版让末端切线朝 +Z 才能正对镜头，代价是上身斜趴、蛇身横躺，方向很拧巴。
-    const count = 18, rise = 0.62
+    // 竖起高度用固定值而非体长，体长差异只体现在盘绕圈的粗细上——
+    // 否则眼镜王蛇 length=4.2 会竖到近 2 个单位，头直接顶出展示画面。
+    const count = 18, rise = 0.6
+    const stand = 1.15
     for (let i = 0; i < count; i += 1) {
       const t = i / (count - 1)
       if (t <= rise) {
         // 贴地盘绕：大半圈 C 形，半径向盘心收拢
         const s = t / rise
         const a = Math.PI * 0.1 + s * Math.PI * 1.85
-        const rad = length * 0.27 - s * length * 0.15
+        const rad = length * 0.22 - s * length * 0.12
         pts.push(new V(Math.cos(a) * rad, 0.14, -0.24 + Math.sin(a) * rad * 0.72))
       } else {
-        // 竖直昂起：从盘心升起、略带前倾弧度，末端朝上（头再单独前屈正对镜头）
+        // 竖直昂起：从盘心升起，略朝镜头前倾，末端到固定高度
         const s = (t - rise) / (1 - rise)
-        pts.push(new V(length * 0.03 + Math.sin(s * Math.PI) * 0.14, 0.14 + s * length * 0.4, 0.3 + s * 0.22))
+        pts.push(new V(Math.sin(s * Math.PI) * 0.1, 0.14 + s * stand, 0.28 + s * 0.16))
       }
     }
     return pts
@@ -366,6 +367,37 @@ function makeTongue(r, mat) {
 }
 
 /**
+ * 兜帽壳：一个横向撑开、正面鼓起的椭球壳，替代旧的平面 CircleGeometry 圆盘。
+ * U 环绕、V 从盘心到盘缘；贴图复用 hoodTexture 的方形画布：盘心 (0.5, 0.5)。
+ * 鼓起量 bulge 让正面像真实兜帽那样朝观察者凸出，斜视也能看出厚度与立体感。
+ */
+function hoodShell(RX, RY, bulge) {
+  const rings = 12, segs = 48
+  const pos = [], uv = [], idx = []
+  for (let i = 0; i <= rings; i += 1) {
+    const v = i / rings                       // 0 盘心 → 1 盘缘
+    const rr = Math.sin(v * Math.PI / 2)      // 盘心 0 → 盘缘 1，球面分布
+    const z = Math.cos(v * Math.PI / 2) * bulge // 盘心最凸，盘缘回到 0
+    for (let j = 0; j <= segs; j += 1) {
+      const a = j / segs * Math.PI * 2
+      pos.push(Math.cos(a) * RX * rr, Math.sin(a) * RY * rr, z)
+      // 贴图盘心 (0.5,0.5)，盘缘落在半径 0.5 的圆上
+      uv.push(0.5 + Math.cos(a) * rr * 0.5, 0.5 + Math.sin(a) * rr * 0.5)
+    }
+  }
+  for (let i = 0; i < rings; i += 1) for (let j = 0; j < segs; j += 1) {
+    const a = i * (segs + 1) + j, b = (i + 1) * (segs + 1) + j
+    idx.push(a, b, a + 1, b, b + 1, a + 1)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
+}
+
+/**
  * 兜帽贴图：眼镜斑（舟山眼镜蛇）/ 倒 V 纹（眼镜王蛇）。
  *
  * 坐标约定：兜帽盘的正中心在贴图 (S/2, S/2)，canvas 上方 = 盘面上方。
@@ -390,9 +422,9 @@ function hoodTexture(style, skin) {
      * 画法：先描一道更粗的深色，再压一道细的奶白色，奶白环内外都有深色描边，
      * 镜片内部保持兜帽底色 —— 这样才读得出是「眼镜」，而不是两个白点。 */
     const cy = S * 0.68
-    const lx = S * 0.195
-    const rx = S * 0.145
-    const ry = S * 0.155
+    const lx = S * 0.20
+    const rx = S * 0.175   // 横向拉宽
+    const ry = S * 0.112   // 纵向压扁：镜片呈横向椭圆，更像一副眼镜
     const rings = (color, width) => {
       ctx.strokeStyle = color
       ctx.lineWidth = width
@@ -446,6 +478,7 @@ function hoodTexture(style, skin) {
 export function buildAtlasSnake(spec) {
   // 眼镜蛇竖起上身，兜帽正对观察者，眼镜斑/倒 V 才成为一眼可认的特征
   const pose = spec.hood ? 'reared' : (spec.pose || 'slither')
+  const reared = pose === 'reared'
   const length = spec.visualLength || 3
   const r = spec.radius || 0.09
   const curve = new THREE.CatmullRomCurve3(posePoints(pose, length))
@@ -475,17 +508,14 @@ export function buildAtlasSnake(spec) {
   const head = new THREE.Group()
   head.position.copy(hp).addScaledVector(ht, r * 0.9)
   head.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(hf.side, hf.top, ht))
-  // 防御姿态下末端切线朝上，直接套用会让头仰天、兜帽盘面朝天。
-  // 把头绕 side 轴前屈，让头的 +Z 指向镜头正前方（水平），兜帽盘面随之竖直正对观察者。
-  if (pose === 'reared') {
-    const faceForward = new V(0, 0, 1)
-    const headQuat = new THREE.Quaternion().setFromRotationMatrix(
-      new THREE.Matrix4().makeBasis(hf.side, hf.top, ht)
-    )
-    const currentForward = new V(0, 0, 1).applyQuaternion(headQuat)
-    const turn = new THREE.Quaternion().setFromUnitVectors(currentForward, faceForward)
-    headQuat.premultiply(turn)
-    head.quaternion.copy(headQuat)
+  if (reared) {
+    // 防御姿态：整个头+兜帽用世界坐标固定朝向，绝不再跟曲线切线走。
+    // 旧算法 setFromUnitVectors 只把 +Z 转到镜头，roll 是任意的，兜帽斑纹会歪；
+    // 而且末端切线接近竖直，头会被带得仰天。这里直接让头的 +Z 水平朝镜头、+Y 朝天，
+    // 眼镜斑/倒 V 才端正，兜帽盘面才竖直正对观察者。
+    head.quaternion.identity()
+    // 头在竖起的上身顶端，略朝镜头前伸，压住兜帽上缘
+    head.position.set(hp.x, hp.y, hp.z + r * 0.2)
   }
   group.add(head)
 
@@ -533,26 +563,22 @@ export function buildAtlasSnake(spec) {
   let hood = null
   if (spec.hood) {
     hood = new THREE.Group()
-    // 兜帽退到头后方，并且沿盘面再往下一截：
-    // 真实眼镜蛇的头长在兜帽的**上缘**，宽大的部分是头下方的颈部。
-    // 如果兜帽盘心正对头，头会盖掉花纹的正中，眼镜斑只剩两个「C」。
-    // 盘沿局部 +Y 下移约 1.5r 后，头正好投影在贴图 0.22S 处，下方 0.45S 以后全是空的。
-    // 用头的局部轴定位，保证兜帽永远在「头后方 + 头下方」，与姿态无关。
-    // 旧版用世界切线 ht/hf.top，竖直姿态下 ht 朝上，兜帽会退到头顶上方、方向错乱。
-    const hoodBack = new V(0, 0, -1).applyQuaternion(head.quaternion) // 头后方
-    const hoodDown = new V(0, -1, 0).applyQuaternion(head.quaternion) // 头下方
-    hood.position.copy(head.position)
-      .addScaledVector(hoodBack, r * 0.45)
-      .addScaledVector(hoodDown, r * 1.35)
-    hood.quaternion.copy(head.quaternion)
-    const HR = r * 3.1
-    const plate = new THREE.Mesh(new THREE.CircleGeometry(HR, 48),
-      new THREE.MeshStandardMaterial({ map: hoodTexture(style, skin), side: THREE.DoubleSide, roughness: 0.6 }))
-    plate.scale.set(1.12, 0.92, 1)
-    const back = new THREE.Mesh(new THREE.CircleGeometry(HR * 0.98, 48),
-      new THREE.MeshStandardMaterial({ color: skin.side, side: THREE.DoubleSide, roughness: 0.7 }))
-    back.position.z = -0.02
-    hood.add(plate, back)
+    // 兜帽盘心放在头后下方：真实眼镜蛇的头长在兜帽上缘，宽大的颈盾在头下面。
+    // 盘心下移约 1.35r 后，头正好投影在贴图 0.22S，0.45S 以下留给花纹。
+    // reared 姿态下头已固定正对镜头，这里也用世界坐标固定，兜帽竖直、不歪。
+    hood.position.copy(head.position).add(new V(0, -r * 1.35, -r * 0.45))
+    const HR = r * 3.3                 // 盘半径
+    const RX = HR * 1.12, RY = HR * 0.94
+    const bulge = HR * 0.34            // 正面鼓起量：立体兜帽的关键
+    const front = new THREE.Mesh(hoodShell(RX, RY, bulge),
+      new THREE.MeshStandardMaterial({ map: hoodTexture(style, skin), side: THREE.DoubleSide, roughness: 0.62 }))
+    // 背面内衬：更扁的鼓壳翻过来盖住兜帽后面，斜视时是有厚度的颈盾而不是纸片
+    const backGeo = hoodShell(RX * 0.97, RY * 0.97, bulge * 0.6)
+    const back = new THREE.Mesh(backGeo,
+      new THREE.MeshStandardMaterial({ color: skin.side, side: THREE.DoubleSide, roughness: 0.72 }))
+    back.rotation.y = Math.PI
+    back.position.z = -bulge * 0.12
+    hood.add(front, back)
     group.add(hood)
   }
 
