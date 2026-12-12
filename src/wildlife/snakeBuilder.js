@@ -56,8 +56,9 @@ const FANG_BY_ID = {
  * 花纹不再是同一张纯色贴图换色，而是按物种画（环/菱/斑/网/鞍/纵线）。
  */
 const SKIN = {
-  'king-cobra': { dorsal: '#4e4021', side: '#6d5a34', belly: '#d9c89a', head: '#584723', headBelly: '#d9c89a', eyeLine: '#e6d7a8' },
-  'naja-atra': { dorsal: '#33291b', side: '#4a3b2a', belly: '#e8dcc0', head: '#3d3120', headBelly: '#e8dcc0', eyeLine: '#f0e2c4' },
+  // 参考对比页：王蛇浅褐偏米黄（base≈#665c33），舟山近黑褐（base≈#241d1a）
+  'king-cobra': { dorsal: '#5b502c', side: '#6f6038', belly: '#e6dcb0', head: '#6b5c34', headBelly: '#e6dcb0', eyeLine: '#f0e3b4' },
+  'naja-atra': { dorsal: '#241d1a', side: '#332a24', belly: '#ded3b4', head: '#2c231d', headBelly: '#ded3b4', eyeLine: '#f0e2c4' },
   'banded-krait': { dorsal: '#111', side: '#1b1b1b', belly: '#f4f4f4', head: '#141414', headBelly: '#e8e8e8', eyeLine: '#050505' },
   'golden-krait': { dorsal: '#111', side: '#1a1a1a', belly: '#e2b23a', head: '#141414', headBelly: '#e2b23a', eyeLine: '#050505' },
   acutus: { dorsal: '#745638', side: '#8a6a45', belly: '#e8dcc0', head: '#7d6040', headBelly: '#e6d9b8', eyeLine: '#2e2010' },
@@ -202,12 +203,24 @@ function patternTexture(pattern, spec, skin) {
       }
     })
   } else if (pattern === 'hood') {
-    // 眼镜蛇：背上细横斑
+    // 参考对比页：王蛇一身明显深褐横带；舟山近黑身带细浅横纹。
+    // 王蛇横带画满整圈（含体侧），眼镜蛇横纹只画上背、更细。
     topClip(ctx, W, H, () => {
-      const n = 9, step = W / n
-      ctx.fillStyle = ink
-      for (let i = 0; i < n; i += 1) ctx.fillRect(i * step + step * 0.25, 0, step * 0.16, H * 0.62)
+      const king = spec.id === 'king-cobra'
+      const n = king ? 9 : 22
+      const step = W / n
+      const bw = king ? step * 0.5 : step * 0.18
+      // 王蛇：深色横带（比浅褐底色深）；舟山：近黑身上清晰的浅灰细横纹
+      ctx.fillStyle = king ? mix(skin.dorsal, '#2a1c0c', 0.55) : mix(ink, skin.dorsal, 0.3)
+      for (let i = 0; i < n; i += 1) ctx.fillRect(i * step + step * 0.16, 0, bw, H * 0.62)
     })
+    // 王蛇横带延伸到体侧（腹面留白）
+    if (spec.id === 'king-cobra') {
+      ctx.save(); ctx.globalAlpha = 0.6; ctx.fillStyle = mix(skin.dorsal, '#2a1c0c', 0.55)
+      const n = 9, step = W / n
+      for (let i = 0; i < n; i += 1) ctx.fillRect(i * step + step * 0.16, H * 0.62, step * 0.5, H * 0.14)
+      ctx.restore()
+    }
   } else if (pattern === 'stripe') {
     // 竹叶青：体侧一条浅色纵线（画横线绕成纵纹）
     ctx.fillStyle = ink
@@ -445,26 +458,22 @@ function hoodTexture(style, skin) {
     rings(ink, S * 0.075)
     rings(cream, S * 0.045)
   } else {
-    /* 眼镜王蛇：兜帽上一列浅色倒 V（∧，尖端朝头），越往下越宽、越淡。
-     * 旧版画成了 V（尖端朝下），方向是反的。 */
+    /* 眼镜王蛇：兜帽背面没有「眼镜」斑，只有和身体连贯的深褐横带。
+     * 参考对比页明确：王蛇兜帽窄长、素色带横带，靠这个和舟山的双圈斑区分。 */
+    const bandDark = mix(skin.dorsal, '#2a1c0c', 0.5)  // 与身体横带一致的深褐
+    // 横带布满整个圆盘（含靠近头的上半），否则兜帽颈段会露出一大块素色
     const rows = [
-      { apex: 0.47, halfW: 0.175, drop: 0.105, w: 0.075, a: 1.0 },
-      { apex: 0.615, halfW: 0.235, drop: 0.125, w: 0.068, a: 0.85 },
-      { apex: 0.75, halfW: 0.255, drop: 0.125, w: 0.058, a: 0.62 }
+      { y: 0.24, h: 0.05 }, { y: 0.37, h: 0.055 },
+      { y: 0.50, h: 0.058 }, { y: 0.63, h: 0.058 },
+      { y: 0.76, h: 0.055 }, { y: 0.89, h: 0.05 }
     ]
-    ctx.lineJoin = 'round'
-    ctx.lineCap = 'round'
+    ctx.save()
+    ctx.beginPath(); ctx.arc(cx, S / 2, S / 2 - 12, 0, Math.PI * 2); ctx.clip()
     rows.forEach((row) => {
-      ctx.globalAlpha = row.a
-      ctx.strokeStyle = cream
-      ctx.lineWidth = S * row.w
-      ctx.beginPath()
-      ctx.moveTo(cx - S * row.halfW, S * (row.apex + row.drop))
-      ctx.lineTo(cx, S * row.apex)
-      ctx.lineTo(cx + S * row.halfW, S * (row.apex + row.drop))
-      ctx.stroke()
+      ctx.fillStyle = bandDark
+      ctx.fillRect(0, S * row.y - S * row.h / 2, S, S * row.h)
     })
-    ctx.globalAlpha = 1
+    ctx.restore()
   }
 
   // 兜帽外缘一圈浅色描边，让盘的轮廓从深色身体上分出来
@@ -567,15 +576,19 @@ export function buildAtlasSnake(spec) {
     // 盘心下移约 1.35r 后，头正好投影在贴图 0.22S，0.45S 以下留给花纹。
     // reared 姿态下头已固定正对镜头，这里也用世界坐标固定，兜帽竖直、不歪。
     hood.position.copy(head.position).add(new V(0, -r * 1.35, -r * 0.45))
+    // 参考对比页：王蛇兜帽窄长如盾（hoodM≈1.9），舟山宽圆饱满（hoodM≈3.1）
+    const king = spec.id === 'king-cobra'
     const HR = r * 3.3                 // 盘半径
-    const RX = HR * 1.12, RY = HR * 0.94
+    const RX = HR * (king ? 0.92 : 1.16)   // 横向半宽：王蛇比舟山窄，但仍是有宽度的盾
+    const RY = HR * (king ? 1.08 : 0.96)   // 纵向半高：王蛇略拉长，呈盾形
     const bulge = HR * 0.34            // 正面鼓起量：立体兜帽的关键
     const front = new THREE.Mesh(hoodShell(RX, RY, bulge),
       new THREE.MeshStandardMaterial({ map: hoodTexture(style, skin), side: THREE.DoubleSide, roughness: 0.62 }))
-    // 背面内衬：更扁的鼓壳翻过来盖住兜帽后面，斜视时是有厚度的颈盾而不是纸片
+    // 背面内衬：更扁的鼓壳翻过来盖住兜帽后面，斜视时是有厚度的颈盾而不是纸片。
+    // 两面都用同一张兜帽贴图：眼镜斑/横带正反都可见（参考页眼镜斑正画在背面）。
     const backGeo = hoodShell(RX * 0.97, RY * 0.97, bulge * 0.6)
     const back = new THREE.Mesh(backGeo,
-      new THREE.MeshStandardMaterial({ color: skin.side, side: THREE.DoubleSide, roughness: 0.72 }))
+      new THREE.MeshStandardMaterial({ map: hoodTexture(style, skin), side: THREE.DoubleSide, roughness: 0.7 }))
     back.rotation.y = Math.PI
     back.position.z = -bulge * 0.12
     hood.add(front, back)
