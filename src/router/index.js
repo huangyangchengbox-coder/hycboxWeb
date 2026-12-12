@@ -44,6 +44,13 @@ const routes = [
         meta: { public: true, immersive: true }
       },
       {
+        // 眼镜蛇对比：眼镜王蛇 vs 舟山眼镜蛇的 3D 对照场景（原样接入独立 HTML）
+        path: 'cobracompare',
+        name: 'cobracompare',
+        component: () => import('../views/CobraCompareView.vue'),
+        meta: { public: true, immersive: true }
+      },
+      {
         // 昆虫世界：从动物世界园区点击昆虫进入的独立微距场景
         path: 'insectworld',
         name: 'insectworld',

@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>眼镜王蛇 vs 眼镜蛇 · 3D 对比</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;overflow:hidden;background:#141b17;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#e8efe6}
+  #c{position:fixed;inset:0;display:block}
+  .vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.45) 100%)}
+  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;letter-spacing:2px;background:#141b17;z-index:50;transition:opacity .6s}
+  header{position:fixed;top:14px;left:18px;pointer-events:none;z-index:5}
+  header h1{font-size:22px;letter-spacing:2px;text-shadow:0 2px 10px #000}
+  header h1 span{color:#e8c85a}
+  header p{font-size:12px;opacity:.7;margin-top:4px}
+  .tag{position:fixed;left:0;top:0;transform:translate(-50%,-100%);padding:6px 12px;border-radius:10px;background:rgba(10,16,12,.72);border:1px solid rgba(232,200,90,.5);font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer;z-index:4;backdrop-filter:blur(4px);text-align:center;transition:background .2s}
+  .tag:hover{background:rgba(60,70,30,.85)}
+  .tag small{display:block;font-weight:400;font-size:10px;opacity:.7;font-style:italic}
+  .ctrl{position:fixed;left:18px;bottom:18px;z-index:6;display:flex;flex-direction:column;gap:10px;background:rgba(10,16,12,.72);border:1px solid rgba(255,255,255,.12);padding:12px 14px;border-radius:14px;backdrop-filter:blur(6px);max-width:calc(100vw - 36px)}
+  .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .row label{font-size:12px;opacity:.65;min-width:44px}
+  button{background:rgba(255,255,255,.08);color:#e8efe6;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:5px 11px;font-size:13px;cursor:pointer;transition:all .15s}
+  button:hover{background:rgba(232,200,90,.25)}
+  button.on{background:#e8c85a;color:#1b1f10;border-color:#e8c85a;font-weight:700}
+  input[type=range]{accent-color:#e8c85a;width:130px}
+  #panel{position:fixed;top:14px;right:14px;width:370px;max-height:calc(100vh - 28px);overflow:auto;z-index:6;background:rgba(10,16,12,.8);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px 16px;backdrop-filter:blur(8px);font-size:13px;line-height:1.55;transition:transform .3s}
+  #panel.hide{transform:translateX(calc(100% + 30px))}
+  #panel h2{font-size:15px;margin-bottom:8px;color:#e8c85a}
+  #panel table{width:100%;border-collapse:collapse;margin-bottom:10px}
+  #panel th,#panel td{padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.09);vertical-align:top;text-align:left}
+  #panel th{font-size:12px}
+  #panel td:first-child{white-space:nowrap;opacity:.65;font-size:12px;width:56px}
+  .k{color:#d9c26a}.c{color:#8fc7e8}
+  .bars .b{margin:4px 0;font-size:12px}
+  .bars .bar{height:10px;border-radius:5px;margin-top:2px}
+  .tips{background:rgba(232,200,90,.1);border-left:3px solid #e8c85a;padding:8px 10px;border-radius:6px;margin:8px 0}
+  .tips li{margin-left:16px}
+  .note{font-size:11px;opacity:.55;margin-top:6px}
+  #toggle{position:fixed;top:14px;right:14px;z-index:7;display:none}
+  #panel.hide ~ #toggle{display:block}
+  #closeP{position:absolute;top:10px;right:12px;padding:2px 8px}
+  @media(max-width:820px){
+    #panel{top:auto;bottom:0;right:0;left:0;width:auto;max-height:42vh;border-radius:14px 14px 0 0}
+    #panel.hide{transform:translateY(110%)}
+    .ctrl{bottom:auto;top:62px;left:8px;padding:8px}
+    #toggle{top:auto;bottom:12px}
+  }
+</style>
+<script type="importmap">
+{"imports":{
+ "three":"../extreme/vendor/three-184/three.module.min.js",
+ "three/addons/":"../extreme/vendor/three-184/jsm/"
+}}
+</script>
+</head>
+<body>
+<div id="loading">正在生成 3D 蛇……</div>
+<canvas id="c"></canvas>
+<div class="vignette"></div>
+
+<header>
+  <h1><span>眼镜王蛇</span> vs <span style="color:#8fc7e8">眼镜蛇</span></h1>
+  <p>拖动旋转 · 滚轮缩放 · 右键平移 · 点击蛇名聚焦</p>
+</header>
+
+<div class="tag" id="tag-king">眼镜王蛇<small>Ophiophagus hannah</small></div>
+<div class="tag" id="tag-cobra">眼镜蛇（舟山眼镜蛇）<small>Naja atra</small></div>
+
+<div class="ctrl">
+  <div class="row"><label>聚焦</label>
+    <button data-focus="both" class="on">并排对比</button>
+    <button data-focus="king">眼镜王蛇</button>
+    <button data-focus="cobra">眼镜蛇</button>
+  </div>
+  <div class="row"><label>视角</label>
+    <button data-view="iso" class="on">斜视</button>
+    <button data-view="front">正面</button>
+    <button data-view="side">侧面</button>
+    <button data-view="back">背面</button>
+    <button data-view="top">俯视</button>
+  </div>
+  <div class="row"><label>兜帽</label>
+    <input type="range" id="hood" min="0" max="1" step="0.01" value="1">
+    <button id="auto">自动旋转</button>
+  </div>
+</div>
+
+<div id="panel">
+  <button id="closeP">✕</button>
+  <h2>🐍 关键区别</h2>
+  <table>
+    <tr><th></th><th class="k">眼镜王蛇</th><th class="c">眼镜蛇*</th></tr>
+    <tr><td>学名</td><td><i>Ophiophagus hannah</i></td><td><i>Naja atra</i></td></tr>
+    <tr><td>分类</td><td>眼镜王蛇属（“食蛇者”）</td><td>眼镜蛇属</td></tr>
+    <tr><td>体长</td><td>常见 3–4 m，最长 5 m 以上，<b>世界最长毒蛇</b></td><td>约 1–2 m</td></tr>
+    <tr><td>兜帽</td><td>窄而长，呈细长盾形</td><td>宽而圆，展开更饱满</td></tr>
+    <tr><td>背面花纹</td><td><b>无“眼镜”斑</b>；身上有淡色 V 形横带</td><td><b>兜帽背面有白色“双圈眼镜”斑</b></td></tr>
+    <tr><td>头顶</td><td>枕部有一对明显的大枕鳞</td><td>无这对大枕鳞</td></tr>
+    <tr><td>食物</td><td>主要吃蛇（含毒蛇），也吃蜥蜴</td><td>鼠、蛙、鸟、蛋，也吃蛇</td></tr>
+    <tr><td>繁殖</td><td>雌蛇用落叶<b>筑巢</b>并守护卵</td><td>产卵于隐蔽处，不筑巢</td></tr>
+    <tr><td>声音</td><td>低沉如犬吠的“咆哮”</td><td>较尖的嘶嘶声</td></tr>
+    <tr><td>毒液</td><td>神经毒为主，排毒量大</td><td>神经毒 + 细胞毒（伤口易坏死）</td></tr>
+    <tr><td>分布</td><td>南亚、东南亚、中国南部</td><td>中国东南部、台湾、香港、越南北部等</td></tr>
+  </table>
+
+  <div class="bars">
+    <div class="b">体长对比（典型成体）
+      <div class="bar" style="width:75%;background:linear-gradient(90deg,#9a8a3c,#e8c85a)"></div>
+      <small class="k">眼镜王蛇 ≈ 3.5–4 m</small>
+      <div class="bar" style="width:30%;background:linear-gradient(90deg,#3d6a85,#8fc7e8)"></div>
+      <small class="c">眼镜蛇 ≈ 1.5 m</small>
+    </div>
+  </div>
+
+  <div class="tips">
+    <b>速记口诀</b>
+    <ul>
+      <li>个头：特别大、特别长 → 眼镜王蛇</li>
+      <li>背面：有“眼镜”圈 → 眼镜蛇；没有 → 眼镜王蛇</li>
+      <li>头后：一对大鳞片 → 眼镜王蛇</li>
+      <li>食性：专吃蛇 → 眼镜王蛇</li>
+    </ul>
+  </div>
+  <p class="note">* “眼镜蛇”泛指眼镜蛇属，此处以中国常见的舟山眼镜蛇为例。<br>
+  模型为程序化生成的示意图，非精确解剖。两者均剧毒，野外请勿靠近。<br>
+  提示：试试把视角切到“背面”，并拖动“兜帽”滑条。</p>
+</div>
+<button id="toggle">对比表</button>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ---------- 工具 ---------- */
+const ss=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
+const mix=(a,b,t)=>a+(b-a)*t;
+const SRGB=THREE.SRGBColorSpace;
+
+/* ---------- 渲染器 / 场景 ---------- */
+const canvas=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.05;
+
+const scene=new THREE.Scene();
+const BG=0x1a2420;
+scene.background=new THREE.Color(BG);
+scene.fog=new THREE.Fog(BG,28,75);
+
+const camera=new THREE.PerspectiveCamera(40,innerWidth/innerHeight,0.1,200);
+const controls=new OrbitControls(camera,canvas);
+controls.enableDamping=true;
+controls.dampingFactor=0.07;
+controls.maxPolarAngle=Math.PI*0.495;
+controls.minDistance=3;
+controls.maxDistance=45;
+controls.autoRotateSpeed=1.4;
+
+/* 灯光 */
+scene.add(new THREE.HemisphereLight(0xbfd8ff,0x3a3020,0.85));
+const sun=new THREE.DirectionalLight(0xfff0d2,2.6);
+sun.position.set(7,14,9);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+const sc=sun.shadow.camera;sc.left=-17;sc.right=17;sc.top=17;sc.bottom=-17;sc.near=1;sc.far=50;
+sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;
+scene.add(sun);
+const rim=new THREE.DirectionalLight(0x8fb8ff,0.9);
+rim.position.set(-10,6,-8);scene.add(rim);
+
+/* ---------- 地面与环境 ---------- */
+(function buildGround(){
+  const c=document.createElement('canvas');c.width=c.height=256;
+  const x=c.getContext('2d');
+  x.fillStyle='#3a4630';x.fillRect(0,0,256,256);
+  for(let i=0;i<2600;i++){
+    const l=20+Math.random()*30;
+    x.fillStyle=`hsla(${70+Math.random()*50},${25+Math.random()*20}%,${l}%,${.15+Math.random()*.35})`;
+    x.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*3,1+Math.random()*3);
+  }
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(26,26);t.colorSpace=SRGB;t.anisotropy=8;
+  const g=new THREE.Mesh(new THREE.CircleGeometry(90,64),new THREE.MeshStandardMaterial({map:t,roughness:1}));
+  g.rotation.x=-Math.PI/2;g.receiveShadow=true;scene.add(g);
+})();
+const free=(x,z)=>!(Math.abs(z)<7.5&&x>-15&&x<7);
+(function buildProps(){
+  const rockMat=new THREE.MeshStandardMaterial({color:0x55554c,roughness:1,flatShading:true});
+  for(let k=0;k<18;k++){
+    let x,z,tries=0;
+    do{const a=Math.random()*Math.PI*2,r=9+Math.random()*18;x=Math.cos(a)*r;z=Math.sin(a)*r;tries++;}while(!free(x,z)&&tries<30);
+    const s=0.4+Math.random()*1.1;
+    const m=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),rockMat);
+    m.scale.y=0.6;m.position.set(x,s*0.35,z);m.rotation.set(Math.random(),Math.random()*6,Math.random());
+    m.castShadow=m.receiveShadow=true;scene.add(m);
+  }
+  const geo=new THREE.ConeGeometry(0.07,1,4);geo.translate(0,0.5,0);
+  const cnt=900;
+  const im=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial({roughness:1}),cnt);
+  const d=new THREE.Object3D(),col=new THREE.Color();
+  let n=0;
+  while(n<cnt){
+    const a=Math.random()*Math.PI*2,r=7+Math.random()*38;
+    const x=Math.cos(a)*r,z=Math.sin(a)*r;
+    if(!free(x,z))continue;
+    d.position.set(x,0,z);d.rotation.set((Math.random()-.5)*.4,Math.random()*6,(Math.random()-.5)*.4);
+    d.scale.set(1,0.4+Math.random()*1.3,1);d.updateMatrix();
+    im.setMatrixAt(n,d.matrix);
+    col.setHSL(0.22+Math.random()*0.1,0.45,0.18+Math.random()*0.15);im.setColorAt(n,col);n++;
+  }
+  im.receiveShadow=true;scene.add(im);
+})();
+
+/* ---------- 鳞片纹理 ---------- */
+const scaleTex=(()=>{
+  const c=document.createElement('canvas');c.width=c.height=128;
+  const x=c.getContext('2d');
+  x.fillStyle='#777';x.fillRect(0,0,128,128);
+  const S=32;
+  for(let row=-1;row<=4;row++){
+    for(let col=-1;col<=4;col++){
+      const cx=(col+((row&1)?0.5:0))*S+S/2,cy=row*S+S/2;
+      const g=x.createRadialGradient(cx-3,cy-4,2,cx,cy,S*0.62);
+      g.addColorStop(0,'#ffffff');g.addColorStop(0.65,'#d4d4d4');g.addColorStop(1,'#6e6e6e');
+      x.fillStyle=g;x.beginPath();x.ellipse(cx,cy,S*0.56,S*0.62,0,0,Math.PI*2);x.fill();
+    }
+  }
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;
+  return t;
+})();
+
+/* ---------- 物种参数 ---------- */
+const SPECIES={
+  king:{
+    id:'king',z:3.6,scale:1.45,r0:0.135,groundLen:6.8,waves:1.8,amp:0.45,phase:0,
+    hoodM:1.9,hood:[0.3,0.8,1.2,2.2],hs:1.15,taper:4.5,
+    base:[0.40,0.36,0.20],headCol:[0.42,0.38,0.22],
+    band:[0.82,0.76,0.5],bandA:0.9,bandGap:0.46,bandW:0.08,chevron:0.16,
+    belly:[0.9,0.85,0.64],spec:false,occ:true,rough:0.6,ru:4,sl:0.05
+  },
+  cobra:{
+    id:'cobra',z:-3.6,scale:1.0,r0:0.13,groundLen:4.8,waves:1.4,amp:0.4,phase:2.1,
+    hoodM:3.1,hood:[0.25,0.7,1.0,2.0],hs:1.0,taper:3.2,
+    base:[0.14,0.115,0.10],headCol:[0.17,0.14,0.12],
+    band:[0.6,0.56,0.48],bandA:0.5,bandGap:0.8,bandW:0.07,chevron:0,
+    belly:[0.87,0.8,0.66],spec:true,occ:false,rough:0.38,ru:5,sl:0.045
+  }
+};
+
+/* ---------- 头部 ---------- */
+function buildHead(cfg){
+  const hs=cfg.hs,g=new THREE.Group();
+  const headTex=scaleTex.clone();headTex.needsUpdate=true;headTex.repeat.set(8,4);
+  const skinCol=new THREE.Color().setRGB(...cfg.headCol,SRGB);
+  const skin=new THREE.MeshStandardMaterial({color:skinCol,roughness:cfg.rough,map:headTex,bumpMap:headTex,bumpScale:1.5});
+  const jaw=new THREE.MeshStandardMaterial({color:new THREE.Color().setRGB(...cfg.belly,SRGB),roughness:0.6});
+  const dark=new THREE.MeshStandardMaterial({color:skinCol.clone().multiplyScalar(0.45),roughness:0.7});
+  const eye=new THREE.MeshStandardMaterial({color:0xd9a520,roughness:0.2,emissive:0x3a2800});
+  const pup=new THREE.MeshStandardMaterial({color:0x050505,roughness:0.1});
+  const plate=new THREE.MeshStandardMaterial({color:skinCol.clone().multiplyScalar(1.5),roughness:0.5});
+  const sph=new THREE.SphereGeometry(1,32,20);
+  const ell=(mat,sx,sy,sz,x,y,z)=>{
+    const m=new THREE.Mesh(sph,mat);
+    m.scale.set(sx*hs,sy*hs,sz*hs);m.position.set(x*hs,y*hs,z*hs);
+    m.castShadow=true;g.add(m);return m;
+  };
+  ell(skin,.2,.085,.125,.02,0,0);
+  ell(skin,.21,.065,.088,.2,-.005,0);
+  ell(jaw,.27,.04,.088,.13,-.052,0);
+  for(const s of[-1,1]){
+    ell(eye,.032,.032,.032,.17,.03,s*.082);
+    ell(pup,.016,.02,.016,.17,.03,s*.108);
+    ell(dark,.06,.012,.035,.16,.057,s*.072);
+    ell(pup,.008,.008,.008,.37,.015,s*.03);
+    if(cfg.occ)ell(plate,.055,.012,.045,-.1,.062,s*.042);
+  }
+  /* 舌头 */
+  const tongue=new THREE.Group();
+  const tm=new THREE.MeshStandardMaterial({color:0x150508,roughness:0.5});
+  const mk=(l,x,z,ry)=>{
+    const m=new THREE.Mesh(new THREE.BoxGeometry(l,0.009,0.009),tm);
+    m.position.set(x,0,z);m.rotation.y=ry;tongue.add(m);
+  };
+  mk(0.14,0.07,0,0);
+  mk(0.08,0.17,0.02,0.4);mk(0.08,0.17,-0.02,-0.4);
+  tongue.position.set(0.41*hs,-0.035*hs,0);
+  tongue.scale.setScalar(hs);
+  g.add(tongue);
+  return {group:g,tongue};
+}
+
+/* ---------- 蛇身 ---------- */
+function buildSnake(cfg){
+  const N=480,R=48;
+  const group=new THREE.Group();
+  const vc=(N+1)*(R+1);
+  const posA=new Float32Array(vc*3),norA=new Float32Array(vc*3),uvA=new Float32Array(vc*2),colA=new Float32Array(vc*3);
+  const idx=[];
+  for(let i=0;i<N;i++)for(let j=0;j<R;j++){
+    const a=i*(R+1)+j,b=a+R+1,c=a+1,d=b+1;
+    idx.push(a,c,b,b,c,d);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setIndex(idx);
+  geo.setAttribute('position',new THREE.BufferAttribute(posA,3));
+  geo.setAttribute('normal',new THREE.BufferAttribute(norA,3));
+  geo.setAttribute('uv',new THREE.BufferAttribute(uvA,2));
+  geo.setAttribute('color',new THREE.BufferAttribute(colA,3));
+  const mat=new THREE.MeshStandardMaterial({
+    vertexColors:true,map:scaleTex,bumpMap:scaleTex,bumpScale:2.5,roughness:cfg.rough,metalness:0.05
+  });
+  const mesh=new THREE.Mesh(geo,mat);
+  mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
+  group.add(mesh);
+
+  const head=buildHead(cfg);
+  group.add(head.group);
+  group.scale.setScalar(cfg.scale);
+  group.position.z=cfg.z;
+
+  const cosT=[],sinT=[];
+  for(let j=0;j<=R;j++){const th=j/R*Math.PI*2;cosT.push(Math.cos(th));sinT.push(Math.sin(th));}
+  const Zv=new THREE.Vector3(0,0,1),T=new THREE.Vector3(),side=new THREE.Vector3(),nrm=new THREE.Vector3();
+  const mtx=new THREE.Matrix4(),negN=new THREE.Vector3();
+  let painted=false;
+
+  function controlPoints(t){
+    const P=[],Lg=cfg.groundLen,G=18;
+    for(let i=0;i<=G;i++){
+      const u=i/G;
+      const x=-Lg+(Lg-1.3)*u;
+      const env=(1-ss(0.7,1,u))*(0.75+0.25*(1-u));
+      const z=cfg.amp*env*Math.sin(Math.PI*2*cfg.waves*u-t*0.9+cfg.phase);
+      const y=0.04+cfg.r0*Math.min(1,0.25+u*2);
+      P.push(new THREE.Vector3(x,y,z));
+    }
+    const sw=Math.sin(t*0.8+cfg.phase),sw2=Math.sin(t*1.3+cfg.phase*2);
+    const rise=[[-0.6,0.15,0],[-0.1,0.3,0],[0.2,0.85,0.02],[0.25,1.5,0.05],[0.1,2.1,0],[0.1,2.6,0],[0.35,2.95,0],[0.8,3.0,0]];
+    rise.forEach((p,k)=>{
+      const f=k/7;
+      P.push(new THREE.Vector3(p[0]+0.06*sw2*f,p[1],p[2]+0.2*sw*f*f));
+    });
+    return P;
+  }
+
+  function update(t,hoodAmt){
+    const curve=new THREE.CatmullRomCurve3(controlPoints(t),false,'centripetal');
+    curve.arcLengthDivisions=600;
+    const total=curve.getLength();
+    const pts=curve.getSpacedPoints(N);
+    const [h0,h1,h2,h3]=cfg.hood;
+    const hs=cfg.hs;
+    const headW=0.125*hs,headH=0.085*hs;
+
+    for(let i=0;i<=N;i++){
+      T.subVectors(pts[Math.min(i+1,N)],pts[Math.max(i-1,0)]).normalize();
+      side.copy(Zv).addScaledVector(T,-Zv.dot(T)).normalize();
+      nrm.crossVectors(T,side);
+      const a=i*total/N,d=total-a;
+      const taper=0.04+0.96*Math.pow(ss(0,cfg.taper,a),0.7);
+      const rb=cfg.r0*taper*(1+0.18*Math.sin(Math.PI*Math.min(1,a/total)));
+      const hb=1-ss(0,0.55,d);
+      const wB=mix(rb,headW,hb),hB=mix(rb*0.92,headH,hb);
+      const bump=ss(h0,h1,d)*(1-ss(h2,h3,d))*hoodAmt;
+      const w=wB*(1+(cfg.hoodM-1)*bump);
+      const h=hB*(1-0.32*bump);
+      const p=pts[i];
+      for(let j=0;j<=R;j++){
+        const c=cosT[j],s=sinT[j],k=(i*(R+1)+j)*3;
+        posA[k]=p.x+side.x*w*c+nrm.x*h*s;
+        posA[k+1]=p.y+side.y*w*c+nrm.y*h*s;
+        posA[k+2]=p.z+side.z*w*c+nrm.z*h*s;
+        let nx=side.x*(c/w)+nrm.x*(s/h),ny=side.y*(c/w)+nrm.y*(s/h),nz=side.z*(c/w)+nrm.z*(s/h);
+        const l=Math.hypot(nx,ny,nz)||1;
+        norA[k]=nx/l;norA[k+1]=ny/l;norA[k+2]=nz/l;
+      }
+      if(i===N){
+        negN.copy(nrm).negate();
+        mtx.makeBasis(T,negN,side);
+        head.group.quaternion.setFromRotationMatrix(mtx);
+        head.group.position.copy(p);
+        head.group.rotateY(0.12*Math.sin(t*0.6+cfg.phase));
+        head.group.rotateZ(-0.05+0.04*Math.sin(t*0.9));
+      }
+    }
+    geo.attributes.position.needsUpdate=true;
+    geo.attributes.normal.needsUpdate=true;
+    if(!painted){paint(total);painted=true;}
+    const fl=Math.max(0,Math.sin(t*3.1+cfg.phase*3));
+    const f4=Math.pow(fl,6);
+    head.tongue.visible=f4>0.03;
+    head.tongue.scale.x=Math.max(0.01,f4)*hs;
+  }
+
+  function paint(total){
+    const tmp=new THREE.Color();
+    for(let i=0;i<=N;i++){
+      const a=i*total/N,d=total-a;
+      for(let j=0;j<=R;j++){
+        const cs=cosT[j],sn=sinT[j],th=j/R*Math.PI*2;
+        let r=cfg.base[0],g=cfg.base[1],b=cfg.base[2];
+        /* 横带 */
+        const gap=cfg.bandGap;
+        const ph=a-cfg.chevron*(1-Math.abs(cs));
+        const m=((ph%gap)+gap)%gap,dist=Math.min(m,gap-m);
+        const bs=(1-ss(cfg.bandW*0.5,cfg.bandW*0.5+0.025,dist))*ss(0.7,1.3,d)*cfg.bandA;
+        r=mix(r,cfg.band[0],bs);g=mix(g,cfg.band[1],bs);b=mix(b,cfg.band[2],bs);
+        /* 腹部 */
+        const bel=ss(0.15,0.55,sn);
+        r=mix(r,cfg.belly[0],bel);g=mix(g,cfg.belly[1],bel);b=mix(b,cfg.belly[2],bel);
+        /* 眼镜斑 */
+        if(cfg.spec){
+          let sp=0;
+          for(const sg of[-1,1]){
+            const qx=(cs-sg*0.42)/0.36,qy=(d-1.0)/0.17;
+            const rr=Math.hypot(qx,qy);
+            sp=Math.max(sp,ss(0.55,0.72,rr)*(1-ss(0.95,1.1,rr)));
+          }
+          /* 两圈下方的汇合线 */
+          const lineW=ss(0.045,0.0,Math.abs(cs)-mix(0.15,0.0,ss(1.2,1.9,d)));
+          sp=Math.max(sp,lineW*ss(1.15,1.25,d)*(1-ss(1.8,1.95,d))*0.9);
+          sp*=ss(0.05,0.35,-sn);
+          r=mix(r,0.92,sp*0.95);g=mix(g,0.89,sp*0.95);b=mix(b,0.8,sp*0.95);
+        }
+        const nz=0.94+0.06*Math.sin(a*9.1+th*3)*Math.sin(a*3.7-th*2);
+        tmp.setRGB(r*nz,g*nz,b*nz,SRGB);
+        const k=(i*(R+1)+j);
+        colA[k*3]=tmp.r;colA[k*3+1]=tmp.g;colA[k*3+2]=tmp.b;
+        uvA[k*2]=j/R*cfg.ru;
+        uvA[k*2+1]=a/(4*cfg.sl);
+      }
+    }
+    geo.attributes.color.needsUpdate=true;
+    geo.attributes.uv.needsUpdate=true;
+  }
+  return {group,head:head.group,update,cfg};
+}
+
+const king=buildSnake(SPECIES.king);
+const cobra=buildSnake(SPECIES.cobra);
+scene.add(king.group,cobra.group);
+const snakes=[king,cobra];
+
+/* ---------- 相机预设与过渡 ---------- */
+const DIRS={iso:[1,0.32,0.6],front:[1,0.28,0],side:[0,0.22,1],back:[-1,0.3,0],top:[0.001,1,0.0]};
+const FOCUS={
+  both:{t:[0,2.2,0],d:15},
+  king:{t:[0,2.4,3.6],d:11},
+  cobra:{t:[0,1.9,-3.6],d:8.5}
+};
+const state={view:'iso',focus:'both',hood:1,hoodCur:1};
+let tween=null;
+function applyView(instant){
+  const f=FOCUS[state.focus];
+  const tgt=new THREE.Vector3(...f.t);
+  if(state.view==='side')tgt.x-=2.5;
+  if(state.view==='back')tgt.x-=1.0;
+  let dist=f.d*(state.view==='top'?1.15:1);
+  const dir=new THREE.Vector3(...DIRS[state.view]).normalize();
+  const pos=tgt.clone().addScaledVector(dir,dist);
+  if(instant){camera.position.copy(pos);controls.target.copy(tgt);controls.update();return;}
+  tween={t:0,fp:camera.position.clone(),ft:controls.target.clone(),tp:pos,tt:tgt};
+}
+applyView(true);
+
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
+  state.view=b.dataset.view;
+  document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('on',x===b));
+  applyView();
+});
+function setFocus(f){
+  state.focus=f;
+  document.querySelectorAll('[data-focus]').forEach(x=>x.classList.toggle('on',x.dataset.focus===f));
+  applyView();
+}
+document.querySelectorAll('[data-focus]').forEach(b=>b.onclick=()=>setFocus(b.dataset.focus));
+document.getElementById('tag-king').onclick=()=>setFocus(state.focus==='king'?'both':'king');
+document.getElementById('tag-cobra').onclick=()=>setFocus(state.focus==='cobra'?'both':'cobra');
+document.getElementById('hood').oninput=e=>state.hood=+e.target.value;
+const autoBtn=document.getElementById('auto');
+autoBtn.onclick=()=>{controls.autoRotate=!controls.autoRotate;autoBtn.classList.toggle('on',controls.autoRotate);};
+const panel=document.getElementById('panel');
+document.getElementById('closeP').onclick=()=>panel.classList.add('hide');
+document.getElementById('toggle').onclick=()=>panel.classList.remove('hide');
+if(innerWidth<820)panel.classList.add('hide');
+canvas.addEventListener('pointerdown',()=>{tween=null;});
+
+/* ---------- 标签 ---------- */
+const tags=[
+  {el:document.getElementById('tag-king'),s:king},
+  {el:document.getElementById('tag-cobra'),s:cobra}
+];
+const _v=new THREE.Vector3();
+function updateTags(){
+  for(const t of tags){
+    t.s.head.getWorldPosition(_v);
+    _v.y+=0.9*t.s.cfg.scale;
+    _v.project(camera);
+    const vis=_v.z<1;
+    t.el.style.display=vis?'block':'none';
+    t.el.style.left=((_v.x*0.5+0.5)*innerWidth)+'px';
+    t.el.style.top=((-_v.y*0.5+0.5)*innerHeight)+'px';
+  }
+}
+
+/* ---------- 动画循环 ---------- */
+const clock=new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05),t=clock.elapsedTime;
+  state.hoodCur+=(state.hood-state.hoodCur)*Math.min(1,dt*6);
+  const breathe=1+0.025*Math.sin(t*1.6);
+  for(const s of snakes)s.update(t,Math.min(1,state.hoodCur*breathe));
+  if(tween){
+    tween.t+=dt/1.1;
+    const k=Math.min(1,tween.t),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+    camera.position.lerpVectors(tween.fp,tween.tp,e);
+    controls.target.lerpVectors(tween.ft,tween.tt,e);
+    if(k>=1)tween=null;
+  }
+  controls.update();
+  renderer.render(scene,camera);
+  updateTags();
+}
+animate();
+const ld=document.getElementById('loading');
+ld.style.opacity=0;setTimeout(()=>ld.remove(),700);
+
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>

@@ -137,6 +137,7 @@
         <div class="en">SNAKES</div>
         <h2>蛇族图鉴</h2>
         <p>形态是参数化示意，不是照片，也不能当野外鉴定。本页不教如何靠近或捕捉蛇。</p>
+        <router-link class="solid link-btn" to="/cobracompare">眼镜王蛇 vs 眼镜蛇 · 3D 对比 →</router-link>
         <div class="chips">
           <button v-for="item in snakeTabs" :key="item.id" type="button" class="chip-btn" :class="{ on: snakeTab === item.id }" @click="snakeTab = item.id">{{ item.name }}</button>
         </div>
@@ -1898,6 +1899,11 @@ onUnmounted(() => {
 .solid {
   background: rgba(212, 180, 131, 0.22);
   border-color: rgba(212, 180, 131, 0.5);
+}
+.link-btn {
+  display: inline-block;
+  margin: 0 0 0.5rem;
+  font-size: 0.82rem;
 }
 
 .gallery {
