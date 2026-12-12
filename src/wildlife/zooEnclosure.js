@@ -372,6 +372,17 @@ export function terrainPlan(habitat) {
 }
 
 /** 单个地形块。 */
+// 地形块的占地半径（园区局部坐标，scale=1）：高而占地大的地形要让动物避开，
+// 否则撒点撒进山体内部，动物会只露个头甚至整个埋掉。扁平的沙丘/平原/湖泊不需要避让。
+const TERRAIN_FOOTPRINT = {
+  peak: 3.0,
+  jungle: 3.2,
+  taiga: 3.0,
+  icefield: 2.9,
+  seafloor: 2.6,
+  canyon: 2.8
+}
+
 function terrainPiece(group, P, kind, x, z, scale = 1) {
   if (kind === 'peak') {
     const height = 2.8 * scale
@@ -597,18 +608,31 @@ export function buildEnclosure(habitat, P, size = 20) {
   })
   // 极地园区放大后动植物密铺，地形块退成贴边的背景：自身尺寸收小、位置不变，不抢动物的视觉空间
   const terrainScale = polar ? 0.5 : (isOcean ? 0.9 : 1)
+  // 记录占地的地形块，交给 ZooScene 撒点时避开（局部坐标，调用方再乘园区缩放）
+  const blocks = []
+  const recordBlock = (kind, spot, scale) => {
+    const r = TERRAIN_FOOTPRINT[kind]
+    if (!r) return
+    blocks.push({ x: spot.x, z: spot.z, r: r * scale })
+  }
   kinds.forEach((kind, index) => {
     const spot = spots[index % Math.max(spots.length, 1)]
     if (!spot) return
     terrainPiece(terrain, P, kind, spot.x, spot.z, terrainScale)
+    recordBlock(kind, spot, terrainScale)
     // 每种地形立一块名牌（雨林/泰加林较高，牌子相应抬高）
     const tag = labelSprite(terrainLabel(habitat, kind), habitat.color, polar ? 1.9 : 2.5, polar ? 0.58 : 0.76)
     tag.position.set(spot.x, polar ? 1.6 : (kind === 'jungle' || kind === 'taiga' ? 5.2 : 3.9), spot.z)
     terrain.add(tag)
     // 每种地形再补一块，形成地貌群
     const extra = spots[(index + kinds.length) % Math.max(spots.length, 1)]
-    if (extra && extra !== spot) terrainPiece(terrain, P, kind, extra.x, extra.z, polar ? 0.4 : 0.8)
+    if (extra && extra !== spot) {
+      const extraScale = polar ? 0.4 : 0.8
+      terrainPiece(terrain, P, kind, extra.x, extra.z, extraScale)
+      recordBlock(kind, extra, extraScale)
+    }
   })
+  group.userData.terrainBlocks = blocks
 
   const fx = climateParticles(poly, climate)
   if (fx) {

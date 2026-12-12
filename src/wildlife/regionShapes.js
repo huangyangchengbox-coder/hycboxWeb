@@ -270,7 +270,9 @@ export function distanceToEdge(x, z, poly) {
  * 返回 [{ x, z }]，均落在多边形内，并按到中心的距离从近到远排序。
  */
 export function scatterInside(poly, count, options = {}) {
-  const { margin = 1.4, seed = 1, minEdge = 0, maxEdge = Infinity } = options
+  const { margin = 1.4, seed = 1, minEdge = 0, maxEdge = Infinity, avoid = [] } = options
+  // 避让圆：山体、树林这类占地的地形块，动物不能站进去（否则会埋在山里只露个头）
+  const blocked = (x, z) => avoid.some((c) => Math.hypot(c.x - x, c.z - z) < c.r)
   const xs = poly.map((p) => p[0])
   const zs = poly.map((p) => p[1])
   const minX = Math.min(...xs)
@@ -296,6 +298,7 @@ export function scatterInside(poly, count, options = {}) {
     if (!pointInPolygon(x, z, poly)) continue
     const edge = distanceToEdge(x, z, poly)
     if (edge < minEdge || edge > maxEdge) continue
+    if (blocked(x, z)) continue
     if (picks.some((p) => Math.hypot(p.x - x, p.z - z) < margin)) continue
     picks.push({ x, z })
   }
@@ -310,6 +313,7 @@ export function scatterInside(poly, count, options = {}) {
       if (!pointInPolygon(x, z, poly)) continue
       const edge = distanceToEdge(x, z, poly)
       if (edge < minEdge || edge > maxEdge) continue
+      if (blocked(x, z)) continue
       if (picks.some((p) => Math.hypot(p.x - x, p.z - z) < margin * 0.5)) continue
       picks.push({ x, z })
     }

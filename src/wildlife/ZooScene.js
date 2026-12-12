@@ -454,6 +454,41 @@ function fallbackSpot(index, count) {
 }
 
 /**
+ * 地形避让圆：园区里的山体/树林按园区缩放换算到撒点坐标系，
+ * 再加一点身体余量，避免动物贴着山脚被岩石挡住半个身子。
+ */
+function terrainAvoid(zone, zoneScale, clearance = 0.9) {
+  const blocks = zone?.userData?.terrainBlocks || []
+  return blocks.map((b) => ({
+    x: b.x * zoneScale,
+    z: b.z * zoneScale,
+    r: b.r * zoneScale + clearance
+  }))
+}
+
+/**
+ * 兜底摆位/贴动物摆的植物也可能落进地形里，把点沿半径推到圆外。
+ * 推出后若跑到轮廓外，就保留原位（宁可贴山也别掉出园区）。
+ */
+function pushOutOfTerrain(spot, avoid, poly) {
+  if (!spot || !avoid.length) return spot
+  const out = { ...spot }
+  for (let round = 0; round < 4; round += 1) {
+    const hit = avoid.find((c) => Math.hypot(c.x - out.x, c.z - out.z) < c.r)
+    if (!hit) break
+    const dx = out.x - hit.x
+    const dz = out.z - hit.z
+    const len = Math.hypot(dx, dz) || 1
+    const nx = hit.x + (dx / len) * (hit.r + 0.05)
+    const nz = hit.z + (dz / len) * (hit.r + 0.05)
+    if (poly && !pointInPolygon(nx, nz, poly)) break
+    out.x = nx
+    out.z = nz
+  }
+  return out
+}
+
+/**
  * 植物挨着某只动物摆：一棵树旁边站一两只动物，比「动物区 + 植物区」更像一片生境。
  * 找不到合适位置（出界或贴边）就返回 null，交给网格兜底。
  */
@@ -689,6 +724,8 @@ export class ZooScene {
       // 极地密铺：margin 放大得比园区小，让同类个体铺满大区域和边角；间距倍率收窄避免全挤在中心
       // 北冰洋的动物要更分散：撒点最小间距再放大 1.5 倍
       const margin = (arctic || antarctica) ? 2.3 * ZONE_SCALE * 1.5 : polar ? 2.3 * ZONE_SCALE : 2.3 * SPREAD
+      // 山体/树林的避让圆：撒动物、昆虫时不能站进地形块内部（否则孟加拉虎会埋进喜马拉雅山里）
+      const avoid = terrainAvoid(zone, zoneScale)
 
       const occupants = []
       const push = (entry) => {
@@ -707,8 +744,9 @@ export class ZooScene {
         ? scatterInside(poly, animalPool.length, {
           margin,
           minEdge: polar ? 1.2 * ZONE_SCALE : 1.9 * ZONE_SCALE,
+          avoid,
           seed: hashSeed(habitat.id)
-        })
+        }).map((spot) => pushOutOfTerrain(spot, avoid, poly))
         : []
       animalPool.forEach((slot, index) => {
         const animal = slot.source
@@ -773,8 +811,9 @@ export class ZooScene {
           margin: polar ? 2.6 * ZONE_SCALE : 2.6 * SPREAD,
           minEdge: polar ? 1.6 * ZONE_SCALE : 2.2 * ZONE_SCALE,
           maxEdge: polar ? Infinity : 7.4 * ZONE_SCALE,
+          avoid,
           seed: hashSeed(habitat.id) + 911
-        })
+        }).map((spot) => pushOutOfTerrain(spot, avoid, poly))
         : []
       insectPool.forEach((slot, index) => {
         const item = slot.source
@@ -875,9 +914,9 @@ export class ZooScene {
         const item = slot.source
         const mesh = plantModel(item.form, item.color)
         mesh.scale.setScalar(plantScale)
-        const spot = (polar && plantSpots[index])
+        const spot = pushOutOfTerrain((polar && plantSpots[index])
           || plantSpotFor(poly, animalSpots, item, index, plantPool.length)
-          || fallbackSpot(index, plantPool.length)
+          || fallbackSpot(index, plantPool.length), avoid, poly)
         mesh.position.set(spot.x, 0.14, spot.z)
         mesh.rotation.y = index * 0.9
         const hit = new THREE.Mesh(
