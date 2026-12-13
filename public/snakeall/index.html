@@ -183,6 +183,15 @@ const VS_TABLE=`<h3>眼镜王蛇 vs 眼镜蛇</h3>
 <tr><td>食物</td><td>主要吃蛇</td><td>鼠、蛙、鸟、蛋</td></tr>
 <tr><td>繁殖</td><td>筑巢守卵</td><td>不筑巢</td></tr>
 </table>`;
+const VS_KRAIT=`<h3>金环蛇 vs 银环蛇</h3>
+<table class="vs">
+<tr><td></td><td>金环蛇</td><td>银环蛇</td></tr>
+<tr><td>环纹</td><td>金黑等宽，黄环鲜明</td><td>黑白相间，白环较窄</td></tr>
+<tr><td>体型</td><td>较粗，1.5–2 m</td><td>较细，0.8–1.5 m</td></tr>
+<tr><td>背部</td><td>脊鳞扩大呈六角形</td><td>背脊隆起，脊鳞不扩大</td></tr>
+<tr><td>尾</td><td>尾端钝圆</td><td>尾端细尖</td></tr>
+<tr><td>毒性</td><td>剧毒，神经毒</td><td>剧毒，神经毒</td></tr>
+</table>`;
 
 const SP_RAW=[
 /* 0 眼镜王蛇 */
@@ -347,12 +356,108 @@ const SP_RAW=[
    c=mc(c,[.88,.8,.58],ss(0.47,0.52,v)*(1-ss(0.54,0.57,v)));
    c=mc(c,[.33,.2,.09],ss(0.54,0.58,v));
    c=mc(c,[.93,.88,.76],ss(2.3,2.7,aa));
+   return c;}},
+/* 10 金环蛇 */
+{id:'golden-krait',name:'金环蛇',latin:'Bungarus fasciatus',tag:'剧毒',cls:'v2',typ:1.8,
+ len:'约 1.5–2 m',region:'中国西南、华南及东南亚',habitat:'平原、丘陵、水田与溪边',diet:'主要吃其他蛇、蜥蜴',
+ traits:['黑底上等距的金黄宽环，环纹清晰','头小、椭圆，与颈部分界不明显','夜行性，性情温和，白天多藏匿','毒液以神经毒为主，被咬初期疼痛可能很轻'],
+ tip:'金环与黑环等宽、环纹整齐是它的标志。被咬疼痛可能不明显，但神经毒危险，务必立即就医。',
+ vs:'krait',
+ L:3.9,r:0.095,scale:1.0,vd:7.4,amp:0.065,waves:1.8,phase:2.6,bulge:0.1,neck:0.82,tailLen:1.2,tmin:0.05,rise:1,
+ wide:0.95,headMul:0.8,eyeCol:0x1a1008,eyeS:0.65,headCol:[.06,.06,.07],jaw:[.93,.75,.24],rough:0.3,sr:3.0,
+ pattern:(a,d,T,aa)=>{
+   const gap=0.44,dist=Math.abs(frac(a/gap)-0.5)*gap;
+   const w=1-ss(0.085,0.115,dist);
+   let c=mc([.04,.04,.05],[.93,.73,.17],w*ss(0.5,1.1,d));
+   c=mc(c,[.95,.83,.36],ss(2.25,2.6,aa));
+   return c;}},
+/* 11 短尾蝮 */
+{id:'brevicaudus',name:'短尾蝮',latin:'Gloydius brevicaudus',tag:'有毒',cls:'v1',typ:0.6,
+ len:'约 40–70 cm',region:'中国东部、中部，少见于西北',habitat:'平原、丘陵、田埂、石缝',diet:'鼠、蛙、蜥蜴',
+ traits:['体粗短，灰褐或土黄，两行深色圆斑','头呈三角形，有颊窝（热感应）','尾部短钝，故名“短尾”','竖瞳，卵胎生'],
+ tip:'分布广、数量多，常伏在草丛石缝，被咬以血循毒为主，局部肿痛明显，须尽快就医。',
+ pose:'coil',turns:1.7,Rc:3.5,sn:2.0,r:0.12,scale:0.8,vd:5.6,phase:2.1,bulge:0.18,neck:0.6,tailLen:1.1,tmin:0.4,rise:0.85,
+ wide:1.55,headMul:1.0,slit:true,eyeCol:0xc8942a,eyeS:1.0,headCol:[.46,.38,.28],jaw:[.88,.82,.68],rough:0.55,sr:2.3,
+ pattern:(a,d,T,aa)=>{
+   const gap=0.5,x=(frac(a/gap)-0.5)*gap,v=Math.abs(x)/(gap*0.5)+aa/1.3;
+   let c=[.5,.42,.29];
+   c=mc(c,[.2,.15,.1],1-ss(0.62,0.78,v));
+   c=mc(c,[.32,.23,.15],ss(1.0,1.45,v)*0.5);
+   c=mc(c,[.89,.84,.71],ss(2.3,2.6,aa));
+   return c;}},
+/* 12 黑眉锦蛇 */
+{id:'beauty-rat',name:'黑眉锦蛇',latin:'Elaphe taeniura',tag:'无毒',cls:'v0',typ:1.8,
+ len:'约 1.5–2 m',region:'中国大部分地区，也见于东南亚',habitat:'农田、村舍、林缘，常入民居',diet:'鼠、鸟、鸟蛋',
+ traits:['眼后有一条明显黑纹，像一道“黑眉”','黄褐底色，体后段有黑色梯状斑','体型修长，善攀爬，常上房梁捕鼠','无毒，靠缠绕制服猎物'],
+ tip:'常见的灭鼠益蛇，进入民居多为找鼠。无毒但咬合力强、性躁，受惊会竖起前身威吓，请勿惊扰。',
+ L:5.4,r:0.1,vd:8.2,amp:0.075,waves:1.7,phase:3.2,bulge:0.1,neck:0.8,tailLen:1.5,tmin:0.05,rise:1.15,
+ wide:0.95,headMul:0.9,eyeCol:0x6b4a1a,eyeS:1.1,headCol:[.76,.66,.44],jaw:[.95,.9,.74],rough:0.4,sr:3.4,
+ pattern:(a,d,T,aa)=>{
+   const gap=0.4,x=(frac(a/gap)-0.5)*gap;
+   const k=Math.min(1,aa/1.4);
+   const hw=gap*(0.06+0.24*k);
+   const sad=(1-ss(hw-0.03,hw+0.02,Math.abs(x)))*(1-ss(1.9,2.15,aa));
+   let c=mc([.8,.7,.46],[.13,.1,.08],sad*.9);
+   c=mc(c,[.96,.91,.74],ss(2.3,2.65,aa));
+   return c;}},
+/* 13 翠青蛇 */
+{id:'green-snake',name:'翠青蛇',latin:'Ptyas major',tag:'无毒',cls:'v0',typ:0.9,
+ len:'约 70–110 cm',region:'中国南方、华东及台湾',habitat:'林缘、灌丛、溪边，也在庭园活动',diet:'蚯蚓、昆虫、蛙',
+ traits:['通体鲜绿或青绿，无任何条纹斑块','头椭圆，眼大、瞳孔圆形','没有颊窝，与有毒的竹叶青不同','行动敏捷，善攀爬'],
+ tip:'翠青蛇无毒、竹叶青有毒，两者都可能是绿色，不能靠颜色判断毒性。看见绿色小蛇一律保持距离。',
+ L:3.2,r:0.068,scale:1.0,vd:6.4,amp:0.085,waves:2.1,phase:0.9,bulge:0.1,neck:0.82,tailLen:1.3,tmin:0.05,rise:1.1,
+ wide:0.85,headMul:0.85,eyeCol:0xb8860b,eyeS:1.3,headCol:[.16,.58,.34],jaw:[.86,.96,.82],rough:0.38,sr:2.6,
+ pattern:(a,d,T,aa)=>{
+   let c=[.19,.6,.35];
+   c=mc(c,[.11,.45,.24],1-ss(0,1.3,aa));
+   c=mc(c,[.86,.96,.82],ss(2.3,2.6,aa));
+   return c;}},
+/* 14 青环海蛇 */
+{id:'sea-krait',name:'青环海蛇',latin:'Hydrophis cyanocinctus',tag:'剧毒',cls:'v2',typ:1.8,
+ len:'约 1.5–2 m',region:'中国近海，南海沿岸多见',habitat:'浅海、河口，终生生活在水中',diet:'鱼类、鳗类',
+ traits:['尾侧扁成桨状，利于游泳','蓝灰底色上有完整的深色环纹','鼻孔朝上，阀膜可防止进水','毒液以神经毒为主，极少主动咬人'],
+ tip:'海边戏水或作业遇到不要捕捉、不要捞起。即便性情温和，神经毒咬伤也可能致命，须立即就医。',
+ L:4.0,r:0.085,scale:1.0,vd:7.6,amp:0.1,waves:2.6,phase:1.4,bulge:0.1,neck:0.68,tailLen:1.0,tmin:0.05,rise:1,paddle:true,
+ wide:0.85,headMul:0.8,eyeCol:0x0a1416,eyeS:0.8,headCol:[.1,.24,.28],jaw:[.82,.92,.88],rough:0.35,sr:3.0,
+ pattern:(a,d,T,aa)=>{
+   const gap=0.34,dist=Math.abs(frac(a/gap)-0.5)*gap;
+   const w=1-ss(0.035,0.055,dist);
+   let c=mc([.09,.2,.24],[.78,.9,.86],w*ss(0.4,1.0,d));
+   c=mc(c,[.85,.93,.88],ss(2.3,2.6,aa));
+   return c;}},
+/* 15 黑曼巴 */
+{id:'black-mamba',name:'黑曼巴',latin:'Dendroaspis polylepis',tag:'剧毒',cls:'v2',typ:2.5,
+ len:'约 2–3 m，最长超 4 m',region:'非洲东部、南部（中国无野生种群）',habitat:'稀树草原、灌丛、岩地',diet:'鸟、小型哺乳动物',
+ traits:['体色灰褐或橄榄灰，“黑色”指的是口腔内部','头窄长，眼大，瞳孔圆形','行动极快，受惊会昂起前身并张口','毒液以神经毒为主，未治疗时危险性极高'],
+ tip:'非洲速度极快的剧毒蛇，不是中国的物种。野外遇到立即远离，切勿逗留或挑衅。',
+ L:5.2,r:0.085,scale:1.0,vd:8.4,amp:0.07,waves:1.9,phase:4.0,bulge:0.08,neck:0.74,tailLen:1.6,tmin:0.04,rise:1.35,
+ wide:0.8,headMul:0.9,eyeCol:0x8a4a1e,eyeS:1.15,headCol:[.36,.38,.32],jaw:[.09,.09,.08],rough:0.42,sr:3.6,
+ pattern:(a,d,T,aa)=>{
+   let c=[.36,.38,.32];
+   const g=vnoise(a*7,aa*4);
+   c=mc(c,[.2,.22,.18],ss(0.45,0.7,g)*0.5);
+   c=mc(c,[.58,.6,.52],ss(2.3,2.65,aa));
+   return c;}},
+/* 16 翡翠树蚺 */
+{id:'tree-boa',name:'翡翠树蚺',latin:'Corallus caninus',tag:'无毒',cls:'v0',typ:1.8,
+ len:'约 1.5–2 m',region:'南美热带雨林（中国无野生种群）',habitat:'树上，常盘绕在枝杈',diet:'鸟、小型哺乳动物',
+ traits:['通体翠绿，背上有一列白色锯齿状斑','头大，唇缘有热感应窝','尾具缠绕性，善于攀爬','无毒，靠缠绕制服猎物'],
+ tip:'新热带界的树栖蚺，绿色配白斑，不是中国的物种。模型为示意，体型已做压缩。',
+ pose:'coil',turns:1.6,Rc:3.4,sn:2.1,r:0.13,scale:0.85,vd:6.2,phase:2.8,bulge:0.18,neck:0.7,tailLen:1.4,tmin:0.06,rise:0.7,
+ wide:1.2,headMul:0.95,slit:true,eyeCol:0xd8b03a,eyeS:1.05,headCol:[.09,.5,.24],jaw:[.88,.98,.9],rough:0.45,sr:2.8,
+ pattern:(a,d,T,aa)=>{
+   const gap=0.52,x=(frac(a/gap)-0.5)*gap;
+   const k=Math.min(1,aa/1.4);
+   const hw=gap*(0.05+0.28*k);
+   const tri=(1-ss(hw-0.03,hw+0.02,Math.abs(x)))*(1-ss(1.8,2.1,aa));
+   let c=mc([.08,.48,.22],[.94,1,.95],tri);
+   c=mc(c,[.86,.97,.88],ss(2.3,2.65,aa));
    return c;}}
 ];
 const SP=SP_RAW.map(c=>Object.assign({},DEF,c));
 
 /* ================= 布局（环形 / 网格） ================= */
-const CELL=11.6,GAPA=1.4;
+const CELL=11.6,GAPA=1.4,GRID_COLS=5,GRID_ROWS=Math.ceil(SP.length/GRID_COLS);
 let totW=0;SP.forEach(c=>totW+=2*c.sr+GAPA);
 const RING=totW/(2*Math.PI);
 const LAY={ring:[],grid:[]};
@@ -361,8 +466,8 @@ const LAY={ring:[],grid:[]};
   SP.forEach((c,i)=>{
     const w=2*c.sr+GAPA,phi=(acc+w/2)/RING;acc+=w;
     LAY.ring.push({x:Math.cos(phi)*RING,z:Math.sin(phi)*RING,rot:-(phi+Math.PI/2),rd:V3(Math.cos(phi),0,Math.sin(phi))});
-    const col=i%5,row=Math.floor(i/5);
-    LAY.grid.push({x:(col-2)*CELL,z:(row-0.5)*CELL,rot:0,rd:V3(0,0,1)});
+    const col=i%GRID_COLS,row=Math.floor(i/GRID_COLS);
+    LAY.grid.push({x:(col-(GRID_COLS-1)/2)*CELL,z:(row-(GRID_ROWS-1)/2)*CELL,rot:0,rd:V3(0,0,1)});
   });
 })();
 const freeAt=(x,z)=>{
@@ -493,6 +598,18 @@ function buildSnake(cfg){
     spine=new THREE.Mesh(sg,new THREE.MeshStandardMaterial({color:0x3b2a1a,roughness:0.5}));
     spine.castShadow=true;inner.add(spine);
   }
+  /* 桨状尾（青环海蛇）：尾端侧扁成桨，薄在一侧、纵向高 */
+  let paddle=null;
+  if(cfg.paddle){
+    paddle=new THREE.Group();
+    const pm=new THREE.MeshStandardMaterial({color:new THREE.Color().setRGB(cfg.headCol[0],cfg.headCol[1],cfg.headCol[2],SRGB),roughness:0.55});
+    const q=r/0.085;
+    const blade=new THREE.Mesh(sph1,pm);
+    blade.scale.set(0.22*q,0.5*q,0.06*q);
+    blade.position.x=0.3*q;
+    blade.castShadow=true;paddle.add(blade);
+    inner.add(paddle);
+  }
 
   /* 路径参数 */
   let sS=0,G=0;
@@ -614,9 +731,10 @@ function buildSnake(cfg){
     head.tongue.visible=f4>0.03;
     head.tongue.scale.x=Math.max(0.01,f4)*hs;
 
-    if(rattle||spine){
+    if(rattle||spine||paddle){
       tv.subVectors(pts[0],pts[1]).normalize();
       if(spine){spine.position.copy(pts[0]);spine.quaternion.setFromUnitVectors(XAX,tv);}
+      if(paddle){paddle.position.copy(pts[0]);paddle.quaternion.setFromUnitVectors(XAX,tv);}
       if(rattle){
         rattle.position.copy(pts[0]);
         rattle.quaternion.setFromUnitVectors(XAX,tv);
@@ -734,7 +852,7 @@ const lastHp=V3(0,0,0),_hp=V3(0,0,0),_d=V3(0,0,0);
 
 function overviewDist(){
   const k=Math.max(1,1.5/camera.aspect);
-  return (layout==='ring'?RING*3.6:58)*k;
+  return (layout==='ring'?RING*3.6:Math.max(58,GRID_ROWS*CELL*1.7))*k;
 }
 function go(instant){
   let tgt,pos,fi=-1;
@@ -845,7 +963,7 @@ function renderPanel(i){
     <h3>识别特征</h3>
     <ul>${c.traits.map(t=>`<li>${t}</li>`).join('')}</ul>
     <div class="tips">⚠ ${c.tip}</div>
-    ${c.vs?VS_TABLE:''}
+    ${c.vs==='krait'?VS_KRAIT:(c.vs?VS_TABLE:'')}
     <p class="note">试试“头部特写”，观察瞳孔、颊窝和头形的差别。${c.hood?'拖动左侧“兜帽”滑条可收拢/展开兜帽，从背面看眼镜斑。':''}</p>`;
   document.getElementById('backAll').onclick=()=>select(-1);
 }
