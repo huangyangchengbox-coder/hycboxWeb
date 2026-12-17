@@ -201,6 +201,14 @@ const routes = [
         meta: { public: true, immersive: true }
       },
       {
+        // 动效官网首屏：animejs.com 首页滚动动画（去官网菜单/广告，外层用 WorldMenu）
+        path: 'anime-home',
+        name: 'anime-home',
+        component: () => import('../views/ExhibitView.vue'),
+        props: { file: 'exhibits/anime-site/index.html', title: '动效官网首屏' },
+        meta: { public: true, immersive: true }
+      },
+      {
         path: 'terrain',
         name: 'terrain',
         component: () => import('../views/ExhibitView.vue'),
