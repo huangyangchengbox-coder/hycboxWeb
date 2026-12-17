@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>动效实验室 · Anime.js 官方示例</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:#0b0f16;color:#e8eef6;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  body{min-height:100vh;padding:28px clamp(16px,4vw,60px) 60px}
+  a{color:inherit}
+  .top{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;padding-bottom:22px;border-bottom:1px solid #ffffff1a}
+  .top h1{font-size:30px;letter-spacing:1px}
+  .top h1 b{color:#7ee0ff}
+  .top p{font-size:13px;color:#9fb0c6;max-width:640px;line-height:1.6}
+  .back{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid #ffffff2b;border-radius:10px;font-size:13px;text-decoration:none;background:#141b26;transition:.2s}
+  .back:hover{background:#1e2a3c;border-color:#7ee0ff88}
+  .count{margin-left:auto;font-size:13px;color:#7ee0ff}
+  .sec{margin-top:30px}
+  .sec-h{display:flex;align-items:baseline;gap:12px;margin-bottom:14px}
+  .sec-h h2{font-size:18px;color:#f2f6ff}
+  .sec-h span{font-size:12px;color:#8395ad}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+  .card{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border:1px solid #ffffff1c;border-radius:12px;background:linear-gradient(145deg,#121927,#0e1420);text-decoration:none;transition:transform .18s,border-color .18s,background .18s}
+  .card:hover{transform:translateY(-3px);border-color:#7ee0ff88;background:linear-gradient(145deg,#17223a,#0f1726)}
+  .card-t{font-size:15px;font-weight:700;color:#eaf3ff}
+  .card-d{font-size:12px;color:#9fb0c6;line-height:1.5}
+  .card-p{font-size:11px;color:#5f7390;font-family:ui-monospace,Menlo,Consolas,monospace;margin-top:2px}
+  .foot{margin-top:34px;padding-top:18px;border-top:1px solid #ffffff1a;font-size:12px;color:#6f829c;line-height:1.7}
+</style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      <h1>动效<b>实验室</b></h1>
+      <p>Anime.js v5 官方示例合集 · 文字打乱、SVG 描边、错落网格、自动布局、滚动联动、拖拽与 Three.js 适配器。全部离线运行，点击卡片进入对应示例，右上角可返回。</p>
+    </div>
+    <a class="back" href="../../lab">← 返回实验室</a>
+    <span class="count">36 个示例</span>
+  </div>
+    <section class="sec">
+      <div class="sec-h"><h2>纹理与粒子</h2><span>additive 混合、萤火虫、50K 星群</span></div>
+      <div class="grid">
+      <a class="card" href="additive-creature/index.html">
+        <span class="card-t">Additive creature</span>
+        <span class="card-d">additive 混合下的生物形态律动</span>
+        <span class="card-p">additive-creature</span>
+      </a>
+      <a class="card" href="additive-fireflies/index.html">
+        <span class="card-t">Additive fireflies</span>
+        <span class="card-d">萤火虫群落的加色发光</span>
+        <span class="card-p">additive-fireflies</span>
+      </a>
+      <a class="card" href="canvas-2d/index.html">
+        <span class="card-t">Canvas 2d animation</span>
+        <span class="card-d">Canvas 2D 上下文逐帧动画</span>
+        <span class="card-p">canvas-2d</span>
+      </a>
+      <a class="card" href="timeline-50K-stars/index.html">
+        <span class="card-t">Timeline 50K stars</span>
+        <span class="card-d">时间轴驱动五万星点</span>
+        <span class="card-p">timeline-50K-stars</span>
+      </a>
+      <a class="card" href="timeline-refresh-starlings/index.html">
+        <span class="card-t">Timeline refresh starlings</span>
+        <span class="card-d">时间轴刷新与椋鸟群</span>
+        <span class="card-p">timeline-refresh-starlings</span>
+      </a>
+      <a class="card" href="timeline-seamless-loop/index.html">
+        <span class="card-t">Timeline seamless loop</span>
+        <span class="card-d">无缝循环时间轴</span>
+        <span class="card-p">timeline-seamless-loop</span>
+      </a>
+      <a class="card" href="timeline-stress-test/index.html">
+        <span class="card-t">Timeline stress test</span>
+        <span class="card-d">时间轴压力测试</span>
+        <span class="card-p">timeline-stress-test</span>
+      </a>
+      </div>
+    </section>
+    <section class="sec">
+      <div class="sec-h"><h2>文字动效</h2><span>打乱、切分、悬停、打字机</span></div>
+      <div class="grid">
+      <a class="card" href="irregular-playback-typewriter/index.html">
+        <span class="card-t">Typewriter</span>
+        <span class="card-d">不规则节奏的打字机效果</span>
+        <span class="card-p">irregular-playback-typewriter</span>
+      </a>
+      <a class="card" href="text/hover-effects/index.html">
+        <span class="card-t">Text / Hover effects</span>
+        <span class="card-d">文字悬停特效</span>
+        <span class="card-p">text/hover-effects</span>
+      </a>
+      <a class="card" href="text/scramble/index.html">
+        <span class="card-t">Text / Scramble</span>
+        <span class="card-d">字符打乱还原</span>
+        <span class="card-p">text/scramble</span>
+      </a>
+      <a class="card" href="text/scramble-tl/index.html">
+        <span class="card-t">Text / Scramble TL</span>
+        <span class="card-d">时间轴编排的打乱文字</span>
+        <span class="card-p">text/scramble-tl</span>
+      </a>
+      <a class="card" href="text/split-effects/index.html">
+        <span class="card-t">Text / Split effects</span>
+        <span class="card-d">按行/词/字切分动画</span>
+        <span class="card-p">text/split-effects</span>
+      </a>
+      <a class="card" href="text/split-playground/index.html">
+        <span class="card-t">Text / Split playground</span>
+        <span class="card-d">文字切分参数试验场</span>
+        <span class="card-p">text/split-playground</span>
+      </a>
+      </div>
+    </section>
+    <section class="sec">
+      <div class="sec-h"><h2>错落与网格</h2><span>stagger 与延迟的艺术</span></div>
+      <div class="grid">
+      <a class="card" href="advanced-grid-staggering/index.html">
+        <span class="card-t">Advanced grid staggering</span>
+        <span class="card-d">二维网格的进阶错落动画</span>
+        <span class="card-p">advanced-grid-staggering</span>
+      </a>
+      <a class="card" href="clock-playback-controls/index.html">
+        <span class="card-t">Clock playback controls</span>
+        <span class="card-d">时钟播放、暂停与速率控制</span>
+        <span class="card-p">clock-playback-controls</span>
+      </a>
+      <a class="card" href="layered-css-transforms/index.html">
+        <span class="card-t">Layered CSS transforms</span>
+        <span class="card-d">多层 CSS 变换的纵深合成</span>
+        <span class="card-p">layered-css-transforms</span>
+      </a>
+      <a class="card" href="stagger/index.html">
+        <span class="card-t">Stagger Grid</span>
+        <span class="card-d">经典错落网格</span>
+        <span class="card-p">stagger</span>
+      </a>
+      </div>
+    </section>
+    <section class="sec">
+      <div class="sec-h"><h2>SVG 与路径</h2><span>描边、形变、图表</span></div>
+      <div class="grid">
+      <a class="card" href="animatable-follow-cursor/index.html">
+        <span class="card-t">Animatable follow cursor</span>
+        <span class="card-d">Anime.js 官方示例</span>
+        <span class="card-p">animatable-follow-cursor</span>
+      </a>
+      <a class="card" href="svg-graph/index.html">
+        <span class="card-t">SVG Graph</span>
+        <span class="card-d">SVG 图表数据动画</span>
+        <span class="card-p">svg-graph</span>
+      </a>
+      <a class="card" href="svg-line-drawing/index.html">
+        <span class="card-t">SVG line drawing</span>
+        <span class="card-d">SVG 路径描边绘制</span>
+        <span class="card-p">svg-line-drawing</span>
+      </a>
+      </div>
+    </section>
+    <section class="sec">
+      <div class="sec-h"><h2>自动布局</h2><span>display/grid/flex 变化自动过渡</span></div>
+      <div class="grid">
+      <a class="card" href="auto-layout/accordion/index.html">
+        <span class="card-t">Auto layout / Accordion</span>
+        <span class="card-d">手风琴展开折叠</span>
+        <span class="card-p">auto-layout/accordion</span>
+      </a>
+      <a class="card" href="auto-layout/cards/index.html">
+        <span class="card-t">Auto layout / Cards</span>
+        <span class="card-d">卡片列表与网格切换</span>
+        <span class="card-p">auto-layout/cards</span>
+      </a>
+      <a class="card" href="auto-layout/code/index.html">
+        <span class="card-t">Auto layout / Code</span>
+        <span class="card-d">代码块布局过渡</span>
+        <span class="card-p">auto-layout/code</span>
+      </a>
+      <a class="card" href="auto-layout/grid-columns/index.html">
+        <span class="card-t">Auto layout / Grid columns</span>
+        <span class="card-d">网格列数变化过渡</span>
+        <span class="card-p">auto-layout/grid-columns</span>
+      </a>
+      <a class="card" href="auto-layout/nav/index.html">
+        <span class="card-t">Auto layout / Nav</span>
+        <span class="card-d">导航布局自动过渡</span>
+        <span class="card-p">auto-layout/nav</span>
+      </a>
+      <a class="card" href="auto-layout/onscroll/index.html">
+        <span class="card-t">Auto layout / onScroll</span>
+        <span class="card-d">布局随滚动变化</span>
+        <span class="card-p">auto-layout/onscroll</span>
+      </a>
+      <a class="card" href="auto-layout/periodic-table/index.html">
+        <span class="card-t">Auto layout</span>
+        <span class="card-d">元素周期表布局动画</span>
+        <span class="card-p">auto-layout/periodic-table</span>
+      </a>
+      <a class="card" href="auto-layout/planets/index.html">
+        <span class="card-t">Auto layout / Planets</span>
+        <span class="card-d">行星排列布局过渡</span>
+        <span class="card-p">auto-layout/planets</span>
+      </a>
+      <a class="card" href="auto-layout/todo-list/index.html">
+        <span class="card-t">Auto layout / Todo list</span>
+        <span class="card-d">待办清单增删过渡</span>
+        <span class="card-p">auto-layout/todo-list</span>
+      </a>
+      </div>
+    </section>
+    <section class="sec">
+      <div class="sec-h"><h2>滚动联动</h2><span>onScroll 触发与同步</span></div>
+      <div class="grid">
+      <a class="card" href="onscroll-responsive-scope/index.html">
+        <span class="card-t">onScroll responsive scope</span>
+        <span class="card-d">随滚动与屏幕方向响应的 scope</span>
+        <span class="card-p">onscroll-responsive-scope</span>
+      </a>
+      <a class="card" href="onscroll-sticky/index.html">
+        <span class="card-t">onScroll sticky</span>
+        <span class="card-d">滚动触发的吸附卡片</span>
+        <span class="card-p">onscroll-sticky</span>
+      </a>
+      </div>
+    </section>
+    <section class="sec">
+      <div class="sec-h"><h2>拖拽交互</h2><span>draggable 轮播与拖动场</span></div>
+      <div class="grid">
+      <a class="card" href="draggable-infinite-auto-carousel/index.html">
+        <span class="card-t">Draggable infinite auto carousel</span>
+        <span class="card-d">可拖拽的无限自动轮播</span>
+        <span class="card-p">draggable-infinite-auto-carousel</span>
+      </a>
+      <a class="card" href="draggable-mouse-scroll-snap-carousel/index.html">
+        <span class="card-t">Draggable mouse scroll snap carousel</span>
+        <span class="card-d">滚轮吸附式拖拽轮播</span>
+        <span class="card-p">draggable-mouse-scroll-snap-carousel</span>
+      </a>
+      <a class="card" href="draggable-playground/index.html">
+        <span class="card-t">Draggable playground</span>
+        <span class="card-d">拖拽参数试验场</span>
+        <span class="card-p">draggable-playground</span>
+      </a>
+      </div>
+    </section>
+    <section class="sec">
+      <div class="sec-h"><h2>3D 适配器</h2><span>Three.js 材质与实例动画</span></div>
+      <div class="grid">
+      <a class="card" href="threejs/transforms/index.html">
+        <span class="card-t">three.js transforms</span>
+        <span class="card-d">Three.js 网格、材质与实例化变换</span>
+        <span class="card-p">threejs/transforms</span>
+      </a>
+      </div>
+    </section>
+    <section class="sec">
+      <div class="sec-h"><h2>标志动画</h2><span>官方 Logo 演绎</span></div>
+      <div class="grid">
+      <a class="card" href="animejs-v4-logo-animation/index.html">
+        <span class="card-t">Logo animation V4</span>
+        <span class="card-d">官方 Logo 的分层演绎</span>
+        <span class="card-p">animejs-v4-logo-animation</span>
+      </a>
+      </div>
+    </section>
+  <div class="foot">
+    来源：anime.js 官方仓库（MIT License，© Julian Garnier）。示例使用本地打包的 anime.js v5.1.0 与 three.js r184，无需外网。<br>
+    部分示例含滚动/拖拽交互，进入后请按需滚动或拖动查看效果。
+  </div>
+</body>
+</html>

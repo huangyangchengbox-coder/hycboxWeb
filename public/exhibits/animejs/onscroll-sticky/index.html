@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html>
+<head>
+<!-- ANIME_LAB_INJECTED -->
+<script type="importmap">
+{
+  "imports": {
+    "animejs": "../vendor/modules/index.js",
+    "animejs/adapters/three": "../vendor/modules/adapters/three/index.js",
+    "animejs/adapters": "../vendor/modules/adapters/registry.js",
+    "three": "../vendor/three-184/three.module.min.js",
+    "three/tsl": "../vendor/three-184/three.module.min.js",
+    "three/addons/": "../vendor/three-184/jsm/"
+  }
+}
+</script>
+<script type="module">
+  // 返回示例列表的浮标（样式内联，避免依赖示例自身的 CSS）
+  const a = document.createElement('a');
+  a.textContent = '← 示例列表';
+  a.href = '../index.html';
+  a.style.cssText = 'position:fixed;top:12px;right:14px;z-index:9999;padding:7px 12px;border:1px solid #fff5;border-radius:8px;background:#0d1119e6;color:#e8efe6;font:600 13px/1.2 system-ui,sans-serif;text-decoration:none;backdrop-filter:blur(6px)';
+  a.onmouseenter = () => a.style.background = '#2a3550';
+  a.onmouseleave = () => a.style.background = '#0d1119e6';
+  const mount = () => { if (!a.isConnected && document.body) document.body.appendChild(a); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });
+  else mount();
+</script>
+
+  <title>onScroll sticky / Anime.js</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <link href="../assets/css/styles.css" rel="stylesheet">
+    <style>
+    .sticky-container {
+      align-items: flex-start;
+      height: 400lvh;
+    }
+
+    .sticky-content {
+      perspective: 1000px;
+      perspective-origin: 50%;
+      transform-style: preserve-3d;
+      position: sticky;
+      top: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100lvh;
+      width: 100%;
+    }
+    section {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 100%;
+      min-height: 100lvh;
+      border-top: 1px dotted var(--red);
+      border-bottom: 1px dotted var(--red);
+    }
+
+    section.spacer {
+      min-height: 50lvh;
+    }
+
+    h2 {
+      font-family: ui-monospace, monospace;
+      font-size: min(5vw, 24px);
+      max-width: 1000px;
+    }
+
+    .section-content {
+      transform-style: preserve-3d;
+      display: flex;
+      width: 100%;
+      height: 100lvh;
+      justify-content: center;
+    }
+
+    .stack {
+      --w: 22.5vh;
+      --h: 30vh;
+      position: relative;
+      flex-grow: 0;
+      flex-shrink: 0;
+      transform-style: preserve-3d;
+      width: calc(var(--w) * 1);
+      height: calc(var(--h) * 1);
+      will-change: transform;
+    }
+
+    .card {
+      transform-style: preserve-3d;
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 1rem;
+      transform-origin: 50% 105% 0px;
+      box-shadow: 0 .125em .75em 1px rgba(0,0,0,.05),
+                  0 0 .125em 1px rgba(0,0,0,.1);
+    }
+
+    .card > div {
+      transform-style: preserve-3d;
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background-position: center;
+      border-radius: inherit;
+    }
+
+    .back {
+      z-index: 0;
+      background-image: url(card-back.svg);
+      transform: rotateY(180deg);
+      background-color: var(--white-1);
+    }
+
+    .front {
+      z-index: 1;
+      backface-visibility: hidden;
+      background-image: url(card.svg);
+      background-color: var(--white-1);
+      background-size: 89%;
+      background-repeat: no-repeat;
+    }
+  </style>
+</head>
+<body class="grid">
+  <section class="spacer"></section>
+  <section class="sticky-container">
+    <div class="sticky-content">
+      <div class="stack">
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+        <div class="card"><div class="front"></div><div class="back"></div></div>
+      </div>
+    </div>
+  </section>
+  <section class="spacer"></section>
+  <script type="module" src="./index.js"></script>
+</body>
+</html>

@@ -116,7 +116,8 @@ export const SITE_MODULES = [
       { group: '学科实验室', name: '物理实验室', route: '/lab?lab=physics', desc: '重力、抛体运动、电磁场、波动、光学和轨道运动' },
       { group: '学科实验室', name: '化学实验室', route: '/lab?lab=chem', desc: '3D 分子结构、原子模型、化学反应式和元素周期表' },
       { group: '学科实验室', name: '人体实验室', route: '/lab?lab=body', desc: '肌肉、骨骼、心脏、呼吸系统和人体运动机制' },
-      { group: '学科实验室', name: '自然实验室', route: '/lab?lab=nature', desc: '行星运行、食物链、生态系统、动物分布和自然演化' }
+      { group: '学科实验室', name: '自然实验室', route: '/lab?lab=nature', desc: '行星运行、食物链、生态系统、动物分布和自然演化' },
+      { group: '动效实验', name: '动效实验室', route: '/anime-lab', desc: 'Anime.js v5 官方示例合集：文字打乱、SVG 描边、错落网格、自动布局、滚动联动、拖拽与 Three.js，36 个示例离线可运行' }
     ]
   }
 ]

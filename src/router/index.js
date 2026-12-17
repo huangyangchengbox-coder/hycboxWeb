@@ -193,6 +193,14 @@ const routes = [
         meta: { public: true, immersive: true }
       },
       {
+        // 动效实验室：Anime.js v5 官方示例合集（36 个独立示例，静态离线运行）
+        path: 'anime-lab',
+        name: 'anime-lab',
+        component: () => import('../views/ExhibitView.vue'),
+        props: { file: 'exhibits/animejs/index.html', title: '动效实验室' },
+        meta: { public: true, immersive: true }
+      },
+      {
         path: 'terrain',
         name: 'terrain',
         component: () => import('../views/ExhibitView.vue'),
