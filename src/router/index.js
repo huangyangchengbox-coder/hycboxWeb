@@ -209,6 +209,13 @@ const routes = [
         meta: { public: true, immersive: true }
       },
       {
+        // 动效模块导航：Anime.js v5 驱动的 7 大模块动漫风导航页
+        path: 'anime-menu',
+        name: 'anime-menu',
+        component: () => import('../views/AnimeMenuView.vue'),
+        meta: { public: true, immersive: true }
+      },
+      {
         path: 'terrain',
         name: 'terrain',
         component: () => import('../views/ExhibitView.vue'),

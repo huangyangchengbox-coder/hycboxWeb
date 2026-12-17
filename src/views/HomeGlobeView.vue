@@ -166,6 +166,7 @@
           <router-link :to="{ path: '/portal', query: { final: '1' } }" class="space-btn portal-entry">🌌 穿越时空</router-link>
           <button type="button" class="space-btn moon-entry" @click="enterMoon">🌙 月球</button>
           <button type="button" class="space-btn" @click="enterSpace">进入太空</button>
+          <router-link to="/anime-menu" class="space-btn anime-nav-entry">🎬 动效导航</router-link>
         </div>
       </template>
       <template v-else-if="inSpace && !insideTarget">
@@ -831,6 +832,18 @@ a.space-btn {
   background: linear-gradient(120deg, rgba(185, 204, 255, 0.3), rgba(120, 150, 220, 0.24));
   border-color: rgba(200, 218, 255, 0.85);
   box-shadow: 0 0 24px rgba(170, 195, 255, 0.3);
+}
+
+.space-btn.anime-nav-entry {
+  background: linear-gradient(120deg, rgba(255, 155, 210, 0.2), rgba(255, 217, 138, 0.16));
+  border-color: rgba(255, 170, 220, 0.55);
+  color: #ffd6f2;
+}
+
+.space-btn.anime-nav-entry:hover {
+  background: linear-gradient(120deg, rgba(255, 155, 210, 0.36), rgba(255, 217, 138, 0.3));
+  border-color: rgba(255, 190, 230, 0.9);
+  box-shadow: 0 0 26px rgba(255, 160, 215, 0.35);
 }
 
 .space-btn.journey-entry {

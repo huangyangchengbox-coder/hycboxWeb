@@ -118,7 +118,8 @@ export const SITE_MODULES = [
       { group: '学科实验室', name: '人体实验室', route: '/lab?lab=body', desc: '肌肉、骨骼、心脏、呼吸系统和人体运动机制' },
       { group: '学科实验室', name: '自然实验室', route: '/lab?lab=nature', desc: '行星运行、食物链、生态系统、动物分布和自然演化' },
       { group: '动效实验', name: '动效实验室', route: '/anime-lab', desc: 'Anime.js v5 官方示例合集：文字打乱、SVG 描边、错落网格、自动布局、滚动联动、拖拽与 Three.js，36 个示例离线可运行' },
-      { group: '动效实验', name: '动效官网首屏', route: '/anime-home', desc: 'animejs.com 官网首页完整滚动视觉：滚动触发的大字打乱、文字切分、SVG 描边与各特性演示，离线运行' }
+      { group: '动效实验', name: '动效官网首屏', route: '/anime-home', desc: 'animejs.com 官网首页完整滚动视觉：滚动触发的大字打乱、文字切分、SVG 描边与各特性演示，离线运行' },
+      { group: '动效实验', name: '动效模块导航', route: '/anime-menu', desc: 'Anime.js 驱动的动漫风模块导航：7 大模块卡片交错飞入、点击展开全部子页面，首页底部「动效导航」直达' }
     ]
   }
 ]
