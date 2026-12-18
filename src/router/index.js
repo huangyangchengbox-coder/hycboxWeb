@@ -209,10 +209,10 @@ const routes = [
         meta: { public: true, immersive: true }
       },
       {
-        // 动效模块导航：Anime.js v5 驱动的 7 大模块动漫风导航页
+        // 动效模块导航：animejs.com 官网全部滚动特效 + 系统模块文案，模块可点击跳转
         path: 'anime-menu',
         name: 'anime-menu',
-        component: () => import('../views/AnimeMenuView.vue'),
+        component: () => import('../views/AnimeNavView.vue'),
         meta: { public: true, immersive: true }
       },
       {
