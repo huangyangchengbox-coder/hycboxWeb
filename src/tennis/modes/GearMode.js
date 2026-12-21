@@ -123,7 +123,8 @@ export class GearMode extends TennisMode {
       accent: 0xd8f34a,
       thickness: 0.02 + (this.gear.headArea - 95) * 0.0009,
       length: 0.685,
-      showSweet: true
+      showSweet: true,
+      detail: 'high'
     })
     const offset = new THREE.Vector3(-0.685 / 2, 0, 0)
     this.racket.group.position.copy(offset)

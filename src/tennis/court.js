@@ -56,7 +56,10 @@ export const SURFACES = {
   }
 }
 
+// 球网纹理模块级缓存：所有球场共享同一张 64×64 CanvasTexture（disposeTree 会跳过 shared 资源）
+let _netTexture = null
 export function netTexture() {
+  if (_netTexture) return _netTexture
   const canvas = document.createElement('canvas')
   canvas.width = 64
   canvas.height = 64
@@ -70,7 +73,118 @@ export function netTexture() {
   tex.wrapS = THREE.RepeatWrapping
   tex.wrapT = THREE.RepeatWrapping
   tex.repeat.set(58, 7)
+  tex.userData.shared = true
+  _netTexture = tex
   return tex
+}
+
+/**
+ * 场地程序化纹理（颜色图 + 凹凸图）模块级缓存。
+ * 颜色图以近白灰度调制材质底色，保留 SURFACES 里的色相；凹凸图用线性色彩空间。
+ */
+const _surfaceTextureCache = new Map()
+
+function buildSurfaceCanvas(id) {
+  const size = 256
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  // 确定性伪随机，避免每次进入场景纹理外观漂移
+  let seed = 1
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647
+    return (seed - 1) / 2147483646
+  }
+  ctx.fillStyle = '#e8e8e8'
+  ctx.fillRect(0, 0, size, size)
+
+  if (id === 'clay') {
+    // 红土：细颗粒噪点 + 浅色砂砾
+    for (let i = 0; i < 9000; i += 1) {
+      const v = 196 + Math.floor(rnd() * 58)
+      ctx.fillStyle = `rgb(${v},${v - 6},${v - 10})`
+      const r = 0.6 + rnd() * 1.8
+      ctx.fillRect(rnd() * size, rnd() * size, r, r)
+    }
+    // 轻微拖痕
+    ctx.strokeStyle = 'rgba(255,240,230,0.10)'
+    ctx.lineWidth = 2
+    for (let i = 0; i < 14; i += 1) {
+      const y = rnd() * size
+      ctx.beginPath()
+      ctx.moveTo(0, y)
+      ctx.bezierCurveTo(size * 0.3, y + rnd() * 8 - 4, size * 0.7, y + rnd() * 8 - 4, size, y)
+      ctx.stroke()
+    }
+  } else if (id === 'grass') {
+    // 草地：割草条纹（沿球场纵向）+ 细密草叶噪点
+    const stripes = 8
+    for (let i = 0; i < stripes; i += 1) {
+      ctx.fillStyle = i % 2 === 0 ? '#e9f0e4' : '#d2dccb'
+      ctx.fillRect((i * size) / stripes, 0, size / stripes + 1, size)
+    }
+    for (let i = 0; i < 7000; i += 1) {
+      const v = 190 + Math.floor(rnd() * 65)
+      ctx.fillStyle = `rgba(${v},${v + 6},${v - 8},0.55)`
+      const x = rnd() * size
+      const y = rnd() * size
+      ctx.fillRect(x, y, 1, 2 + rnd() * 3)
+    }
+  } else if (id === 'carpet') {
+    // 室内地毯：细密经纬织纹
+    for (let i = 0; i < size; i += 2) {
+      const v = 224 + Math.floor(rnd() * 24)
+      ctx.fillStyle = `rgb(${v},${v},${v})`
+      ctx.fillRect(0, i, size, 1)
+      ctx.fillRect(i, 0, 1, size)
+    }
+    for (let i = 0; i < 2600; i += 1) {
+      const v = 200 + Math.floor(rnd() * 44)
+      ctx.fillStyle = `rgba(${v},${v},${v},0.5)`
+      ctx.fillRect(rnd() * size, rnd() * size, 2, 1)
+    }
+  } else {
+    // 硬地：细磨砂颗粒 + 轻微色块
+    for (let i = 0; i < 8000; i += 1) {
+      const v = 214 + Math.floor(rnd() * 38)
+      ctx.fillStyle = `rgba(${v},${v},${v},0.7)`
+      const r = 0.8 + rnd() * 1.6
+      ctx.fillRect(rnd() * size, rnd() * size, r, r)
+    }
+    for (let i = 0; i < 40; i += 1) {
+      const v = 226 + Math.floor(rnd() * 20)
+      ctx.fillStyle = `rgba(${v},${v},${v},0.12)`
+      ctx.beginPath()
+      ctx.arc(rnd() * size, rnd() * size, 10 + rnd() * 26, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+  return canvas
+}
+
+function surfaceTextures(id) {
+  if (_surfaceTextureCache.has(id)) return _surfaceTextureCache.get(id)
+  const canvas = buildSurfaceCanvas(id)
+  const map = new THREE.CanvasTexture(canvas)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.wrapS = THREE.RepeatWrapping
+  map.wrapT = THREE.RepeatWrapping
+  map.repeat.set(4, 8)
+  map.anisotropy = 4
+  map.userData.shared = true
+
+  const bump = new THREE.CanvasTexture(canvas)
+  bump.colorSpace = THREE.NoColorSpace
+  bump.wrapS = THREE.RepeatWrapping
+  bump.wrapT = THREE.RepeatWrapping
+  bump.repeat.set(4, 8)
+  bump.anisotropy = 4
+  bump.userData.shared = true
+
+  const entry = { map, bump }
+  _surfaceTextureCache.set(id, entry)
+  return entry
 }
 
 /** 建一块 1:1 的球场（1 单位 = 1 米），球网在 z = 0，底线在 z = ±11.885。 */
@@ -95,12 +209,32 @@ export function buildCourt({
     return item
   }
 
-  const courtMat = track(new THREE.MeshStandardMaterial({ color: look.court, roughness: look.roughness }))
+  const initialTextures = surfaceTextures(look.id)
+  const courtMat = track(new THREE.MeshStandardMaterial({
+    color: look.court,
+    roughness: look.roughness,
+    map: initialTextures.map,
+    bumpMap: initialTextures.bump,
+    bumpScale: look.id === 'clay' ? 0.035 : look.id === 'grass' ? 0.03 : 0.015
+  }))
   const apronMat = track(new THREE.MeshStandardMaterial({ color: look.apron, roughness: Math.min(1, look.roughness + 0.04) }))
   const outerMat = track(new THREE.MeshStandardMaterial({ color: look.outer, roughness: 0.94 }))
-  const lineMat = track(new THREE.MeshStandardMaterial({ color: 0xf4fff6, roughness: 0.5 }))
+  const lineMat = track(new THREE.MeshStandardMaterial({
+    color: 0xf4fff6,
+    roughness: 0.5,
+    // 白线是贴在场地上的薄盒，开启 polygonOffset 推到前面，避免斜视角 / 远距离与地面闪烁
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2
+  }))
   const postMat = track(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.5 }))
-  const tapeMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 }))
+  const tapeMat = track(new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.45,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1
+  }))
 
   if (outer) {
     const plane = new THREE.Mesh(track(new THREE.PlaneGeometry(72, 86)), outerMat)
@@ -180,7 +314,6 @@ export function buildCourt({
     }
     netGeo.computeVertexNormals()
     const tex = netTexture()
-    disposables.push(tex)
     const netMat = new THREE.MeshStandardMaterial({
       map: tex,
       transparent: true,
@@ -210,8 +343,15 @@ export function buildCourt({
 
   function setSurface(id) {
     const next = SURFACES[id] || SURFACES.hard
+    const textures = surfaceTextures(next.id)
+    if (courtMat.map !== textures.map) {
+      courtMat.map = textures.map
+      courtMat.bumpMap = textures.bump
+      courtMat.needsUpdate = true
+    }
     courtMat.color.setHex(next.court)
     courtMat.roughness = next.roughness
+    courtMat.bumpScale = next.id === 'clay' ? 0.035 : next.id === 'grass' ? 0.03 : 0.015
     apronMat.color.setHex(next.apron)
     outerMat.color.setHex(next.outer)
   }

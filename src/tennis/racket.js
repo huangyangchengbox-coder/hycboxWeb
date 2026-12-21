@@ -147,6 +147,114 @@ function octPrism(rHead, rButt, len, material, track) {
   return mesh
 }
 
+// 吸汗带（overgrip）螺旋缠绕纹理：模块级缓存，只生成一次（shared，不随球拍释放）
+let _gripBump = null
+function gripBumpTexture() {
+  if (_gripBump) return _gripBump
+  const size = 64
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#808080'
+  ctx.fillRect(0, 0, size, size)
+  // 斜向缠绕带：亮带 + 暗缝，模拟手胶一圈压一圈的螺旋
+  const band = 16
+  for (let i = -size; i < size * 2; i += band) {
+    const grad = ctx.createLinearGradient(i, 0, i + band, size)
+    grad.addColorStop(0, '#3a3a3a')
+    grad.addColorStop(0.18, '#d8d8d8')
+    grad.addColorStop(0.72, '#b0b0b0')
+    grad.addColorStop(0.92, '#3a3a3a')
+    grad.addColorStop(1, '#3a3a3a')
+    ctx.fillStyle = grad
+    ctx.beginPath()
+    ctx.moveTo(i, 0)
+    ctx.lineTo(i + band, 0)
+    ctx.lineTo(i + band - size * 0.9, size)
+    ctx.lineTo(i - size * 0.9, size)
+    ctx.closePath()
+    ctx.fill()
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.NoColorSpace
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(1, 3)
+  tex.userData.shared = true
+  _gripBump = tex
+  return tex
+}
+
+// 高细节模式的共享材质（护线管 / 拍线）
+let _sharedDetail = null
+function detailMaterials() {
+  if (!_sharedDetail) {
+    const grommet = new THREE.MeshStandardMaterial({ color: 0x0b1118, roughness: 0.55, metalness: 0.1 })
+    const string = new THREE.MeshStandardMaterial({ color: 0xf7f4e8, roughness: 0.55, metalness: 0.04 })
+    grommet.userData.shared = true
+    string.userData.shared = true
+    _sharedDetail = { grommet, string }
+  }
+  return _sharedDetail
+}
+
+/** 拍线特写：用极细圆柱 InstancedMesh 替代 1px LineSegments，端点加护线管。 */
+function buildDetailedStrings(inner, mains, crosses, hoopGroup, disposables, track) {
+  const pts = stringSegments(inner, mains, crosses)
+  const count = pts.length / 6
+  const { grommet, string } = detailMaterials()
+
+  const geo = track(new THREE.CylinderGeometry(0.00115, 0.00115, 1, 5))
+  const mesh = new THREE.InstancedMesh(geo, string, count)
+  mesh.frustumCulled = false
+  const dummy = new THREE.Object3D()
+  const dir = new THREE.Vector3()
+  const mid = new THREE.Vector3()
+  const yAxis = new THREE.Vector3(0, 1, 0)
+
+  for (let i = 0; i < count; i += 1) {
+    const o = i * 6
+    const ax = pts[o]
+    const ay = pts[o + 1]
+    const bx = pts[o + 3]
+    const by = pts[o + 4]
+    dir.set(bx - ax, by - ay, 0)
+    const len = dir.length() || 1
+    dir.divideScalar(len)
+    mid.set((ax + bx) / 2, (ay + by) / 2, 0)
+    dummy.position.copy(mid)
+    dummy.quaternion.setFromUnitVectors(yAxis, dir)
+    dummy.scale.set(1, len, 1)
+    dummy.updateMatrix()
+    mesh.setMatrixAt(i, dummy.matrix)
+  }
+  mesh.instanceMatrix.needsUpdate = true
+  hoopGroup.add(mesh)
+
+  // 护线管：每个拍线端点在拍框内缘放一个深色小圆柱
+  const grommetGeo = track(new THREE.CylinderGeometry(0.0034, 0.0034, 0.012, 6))
+  const grommets = new THREE.InstancedMesh(grommetGeo, grommet, count * 2)
+  grommets.frustumCulled = false
+  const p = new THREE.Vector3()
+  for (let i = 0; i < count; i += 1) {
+    const o = i * 6
+    for (let k = 0; k < 2; k += 1) {
+      p.set(pts[o + k * 3], pts[o + k * 3 + 1], 0)
+      dir.copy(p).normalize()
+      dummy.position.copy(p)
+      dummy.quaternion.setFromUnitVectors(yAxis, dir)
+      dummy.scale.set(1, 1, 1)
+      dummy.updateMatrix()
+      grommets.setMatrixAt(i * 2 + k, dummy.matrix)
+    }
+  }
+  grommets.instanceMatrix.needsUpdate = true
+  hoopGroup.add(grommets)
+
+  return mesh
+}
+
 /**
  * 参数化球拍（常见现代拍造型）。1 单位 = 1 米，真实拍长约 68–69 cm。
  * headArea 用平方英寸（95–110），pattern 是 [竖线, 横线] 条数。
@@ -160,7 +268,8 @@ export function buildRacket({
   thickness = 0.022,
   length = 0.685,
   showSweet = false,
-  lite = false
+  lite = false,
+  detail = 'normal' // 'low' | 'normal' | 'high'：high 用于拍面特写（更高截面精度 / 实体拍线 / 护线管）
 } = {}) {
   const group = new THREE.Group()
   const disposables = []
@@ -168,6 +277,8 @@ export function buildRacket({
     disposables.push(item)
     return item
   }
+  const high = !lite && detail === 'high'
+  const radial = lite ? 6 : high ? 14 : 8
 
   // 拍头尺寸：长轴沿拍长（X）≈1.17、短轴沿拍宽（Y）≈0.93
   const inches = Math.sqrt(headArea / Math.PI)
@@ -196,11 +307,15 @@ export function buildRacket({
   const gripMat = track(new THREE.MeshStandardMaterial({
     color: 0x2b2f36,
     roughness: 0.86,
-    metalness: 0.02
+    metalness: 0.02,
+    bumpMap: gripBumpTexture(),
+    bumpScale: 0.006
   }))
   // ★ 拍线保持 LineBasicMaterial（LineSegments 只能用 Line 材质），
   // 但 opacity 改回 1（真实拍线不是透明的），颜色用略带米白的真丝色
-  const stringMat = track(new THREE.LineBasicMaterial({ color: 0xf7f4e8, transparent: false }))
+  const stringMat = high
+    ? null
+    : track(new THREE.LineBasicMaterial({ color: 0xf7f4e8, transparent: false }))
 
   // —— 拍柄：底盖 + 八棱握把 + 收口胶带 ——
   const handleLen = Math.min(0.215, Math.max(0.16, length * 0.29))
@@ -222,13 +337,15 @@ export function buildRacket({
   group.add(throatBlock)
 
   const outline = headOutline(halfLen, halfWidth)
-  const { geo: frameGeo, inner } = frameGeometry(outline, halfW, halfD)
+  const { geo: frameGeo, inner } = frameGeometry(outline, halfW, halfD, radial)
   const hoopGroup = new THREE.Group()
   hoopGroup.position.x = hoopCenter
   group.add(hoopGroup)
   hoopGroup.add(new THREE.Mesh(track(frameGeo), frameMat))
 
   const attach = outline[Math.round(((Math.PI - 0.62) / (Math.PI * 2)) * outline.length) % outline.length]
+  const beamStart = new THREE.Vector2(handleLen + 0.028, 0)
+  const beamEnd = new THREE.Vector2(hoopCenter + attach.x, attach.y)
   for (const side of [-1, 1]) {
     group.add(beamBetween(
       new THREE.Vector2(handleLen + 0.028, side * 0.0055),
@@ -241,12 +358,33 @@ export function buildRacket({
     ))
   }
 
+  // —— 喉部过渡曲面：两根喉杆之间靠下位置的圆角横梁，消除"两根直杆硬拼"的割裂感 ——
+  {
+    const tx = THREE.MathUtils.lerp(beamStart.x, beamEnd.x, 0.34)
+    const ty = THREE.MathUtils.lerp(0.0055, attach.y, 0.34)
+    const bridgeCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(tx, -ty, 0),
+      new THREE.Vector3(tx - 0.012, -ty * 0.45, 0),
+      new THREE.Vector3(tx - 0.02, 0, 0),
+      new THREE.Vector3(tx - 0.012, ty * 0.45, 0),
+      new THREE.Vector3(tx, ty, 0)
+    ])
+    const bridgeGeo = track(new THREE.TubeGeometry(bridgeCurve, 18, halfW * 0.72, 8, false))
+    bridgeGeo.scale(1, 1, 1.15)
+    group.add(new THREE.Mesh(bridgeGeo, frameMat))
+  }
+
   // —— 拍线 ——
   const [mains, crosses] = pattern
-  const stringGeo = track(new THREE.BufferGeometry())
-  stringGeo.setAttribute('position', new THREE.Float32BufferAttribute(stringSegments(inner, mains, crosses), 3))
-  const strings = new THREE.LineSegments(stringGeo, stringMat)
-  hoopGroup.add(strings)
+  let strings
+  if (high) {
+    strings = buildDetailedStrings(inner, mains, crosses, hoopGroup, disposables, track)
+  } else {
+    const stringGeo = track(new THREE.BufferGeometry())
+    stringGeo.setAttribute('position', new THREE.Float32BufferAttribute(stringSegments(inner, mains, crosses), 3))
+    strings = new THREE.LineSegments(stringGeo, stringMat)
+    hoopGroup.add(strings)
+  }
 
   // —— 甜区（略偏向拍尖）——
   const sweetOffset = halfLen * 0.06

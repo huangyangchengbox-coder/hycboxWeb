@@ -303,6 +303,23 @@ export class BallForceRig {
     this.group.visible = Boolean(value)
   }
 
+  /**
+   * 标签按相机距离等比缩放：默认远景保持原尺寸，拍面特写（~1.6m）缩小到 0.32 倍，
+   * 避免 "ω 1800rpm" 等长标签在近距离撑满画面。baseScale 由 makeLabel 记录。
+   */
+  setViewScale(camera) {
+    if (!camera) return
+    const dist = camera.position.distanceTo(this.ballPos)
+    const k = Math.max(0.32, Math.min(1, dist / 6))
+    for (const arrow of Object.values(this.arrows())) this.#scaleLabel(arrow.label, k)
+    this.#scaleLabel(this.omegaLabel, k)
+  }
+
+  #scaleLabel(sprite, k) {
+    const base = sprite.userData.baseScale
+    if (base) sprite.scale.set(base.x * k, base.y * k, 1)
+  }
+
   dispose() {
     Object.values(this.arrows()).forEach((arrow) => arrow.dispose())
     this.face.geometry.dispose()

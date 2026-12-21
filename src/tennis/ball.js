@@ -93,6 +93,39 @@ function getSeamBumpTexture() {
   return _seamBumpCache
 }
 
+// 缝线几何体缓存：只依赖半径，多个球 / 多次切模式复用（shared，不随单个球释放）
+const _seamGeoCache = new Map()
+
+/**
+ * 标准网球单条闭合缝线：球面上按纬度摆动 2 个周期的闭合曲线（把球面分成两个全等瓣）。
+ * 采样后生成 CatmullRom 闭合曲线，再用 TubeGeometry 贴合球面（略高于表面 0.2%）。
+ */
+function seamGeometry(radius) {
+  const key = radius.toFixed(4)
+  let geo = _seamGeoCache.get(key)
+  if (geo) return geo
+  const samples = 160
+  const pts = []
+  const tilt = 0.62
+  for (let i = 0; i < samples; i += 1) {
+    const t = (i / samples) * Math.PI * 2
+    const lat = Math.sin(t * 2) * tilt
+    const lon = t
+    const cosLat = Math.cos(lat)
+    const r = radius * 1.002
+    pts.push(new THREE.Vector3(
+      r * cosLat * Math.cos(lon),
+      r * Math.sin(lat),
+      r * cosLat * Math.sin(lon)
+    ))
+  }
+  const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal')
+  geo = new THREE.TubeGeometry(curve, 160, radius * 0.034, 8, true)
+  geo.userData.shared = true
+  _seamGeoCache.set(key, geo)
+  return geo
+}
+
 /** 带缝线的网球，返回 { group, mesh, dispose, setColor }。 */
 export function buildBall({ radius = BALL.visualRadius, color = 0xd9ff00, seam = 0xf7ffe6 } = {}) {
   const group = new THREE.Group()
@@ -100,10 +133,14 @@ export function buildBall({ radius = BALL.visualRadius, color = 0xd9ff00, seam =
   // ★ 毛毡 bumpMap（球主体）：共享缓存纹理
   const feltBump = getFeltBumpTexture()
   const geo = new THREE.SphereGeometry(radius, 32, 24)
-  const mat = new THREE.MeshStandardMaterial({
+  // 毛毡质感：MeshPhysicalMaterial + sheen 模拟绒毛逆光泛白
+  const mat = new THREE.MeshPhysicalMaterial({
     color,
     roughness: 0.88,      // 真实毛毡非常粗糙
     metalness: 0,          // 织物，不是金属
+    sheen: 0.6,
+    sheenRoughness: 0.85,
+    sheenColor: new THREE.Color(0xf4ffcc),
     bumpMap: feltBump,
     bumpScale: 0.012
   })
@@ -112,20 +149,18 @@ export function buildBall({ radius = BALL.visualRadius, color = 0xd9ff00, seam =
   mesh.receiveShadow = true
   group.add(mesh)
 
-  // ★ 缝线：更真实的互锁结构（用两条 torus 交叉）：共享缓存纹理
+  // ★ 缝线：单条闭合缝线管，挂在球体 mesh 下随球自转（共享缓存纹理与几何体）
   const seamBump = getSeamBumpTexture()
-  const seamGeo = new THREE.TorusGeometry(radius * 1.02, radius * 0.038, 10, 48)
+  const seamGeo = seamGeometry(radius)
   const seamMat = new THREE.MeshStandardMaterial({
     color: seam,
     roughness: 0.6,
     metalness: 0.1,
     bumpMap: seamBump,
-    bumpScale: 0.008
+    bumpScale: 0.004
   })
   const seamMesh = new THREE.Mesh(seamGeo, seamMat)
-  seamMesh.rotation.y = Math.PI / 2.3
-  seamMesh.rotation.x = Math.PI / 8
-  group.add(seamMesh)
+  mesh.add(seamMesh)
 
   return {
     group,
@@ -137,8 +172,7 @@ export function buildBall({ radius = BALL.visualRadius, color = 0xd9ff00, seam =
     dispose() {
       geo.dispose()
       mat.dispose()
-      // feltBump / seamBump 是模块级共享缓存纹理，不随单个球 dispose
-      seamGeo.dispose()
+      // feltBump / seamBump / seamGeo 是模块级共享缓存，不随单个球 dispose
       seamMat.dispose()
       group.removeFromParent()
     }

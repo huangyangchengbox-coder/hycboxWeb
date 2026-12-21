@@ -34,6 +34,43 @@ Object.values(GLOBAL_MATS).forEach((mat) => {
   mat.userData.shared = true
 })
 
+// ====== 共享几何体池 ======
+// 16 块场地的底板 / 边框 / 白线 / 球网 / 人偶 / 网球都使用相同几何体，
+// 按 key 复用并标记 shared，避免每次 build 重复创建数百个 BufferGeometry。
+const _geoPool = new Map()
+function pooledGeo(key, factory) {
+  let geo = _geoPool.get(key)
+  if (!geo) {
+    geo = factory()
+    geo.userData.shared = true
+    _geoPool.set(key, geo)
+  }
+  return geo
+}
+
+// 人偶的 accent 材质按颜色缓存（同一块场地的选手 / 观众复用同一套材质）
+const _figureMatCache = new Map()
+function figureMats(accent) {
+  let mats = _figureMatCache.get(accent)
+  if (!mats) {
+    const shirtMat = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.65, emissive: accent, emissiveIntensity: 0.04 })
+    const racketMat = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.5, metalness: 0.12 })
+    shirtMat.userData.shared = true
+    racketMat.userData.shared = true
+    mats = { shirtMat, racketMat }
+    _figureMatCache.set(accent, mats)
+  }
+  return mats
+}
+
+// 网球缝线 / 点击盒 / 球网带共享材质
+const SHARED_BALL_SEAM_MAT = new THREE.MeshBasicMaterial({ color: 0xf7ffe6 })
+const SHARED_HITBOX_MAT = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+const SHARED_NET_MAT = new THREE.MeshBasicMaterial({ color: 0xf8fff8, transparent: true, opacity: 0.6 })
+;[SHARED_BALL_SEAM_MAT, SHARED_HITBOX_MAT, SHARED_NET_MAT].forEach((mat) => {
+  mat.userData.shared = true
+})
+
 // Hub 自动环绕相机参数（cameraPresets 与 onEnter 共用，避免交接跳变）
 const HUB_ORBIT = {
   center: { x: 0, y: 0.4, z: 0 },
@@ -121,30 +158,32 @@ function makeLabel(entry, accentCss) {
   return sprite
 }
 
-// ====== 人偶（共享材质 + accent 色的 shirt/racket） ======
+// ====== 人偶（共享材质 + 共享几何体 + accent 色的 shirt/racket） ======
 function makeFigure(accent, seated = false) {
   const group = new THREE.Group()
-  const shirtMat = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.65, emissive: accent, emissiveIntensity: 0.04 })
-  const racketMat = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.5, metalness: 0.12 })
+  const { shirtMat, racketMat } = figureMats(accent)
 
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.78, 0.32), shirtMat)
+  const torso = new THREE.Mesh(pooledGeo('fig-torso', () => new THREE.BoxGeometry(0.52, 0.78, 0.32)), shirtMat)
   torso.position.y = seated ? 1.15 : 1.35
   torso.castShadow = true
   group.add(torso)
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 12), GLOBAL_MATS.skin)
+  const head = new THREE.Mesh(pooledGeo('fig-head', () => new THREE.SphereGeometry(0.23, 16, 12)), GLOBAL_MATS.skin)
   head.position.y = seated ? 1.72 : 1.95
   head.castShadow = true
   group.add(head)
 
-  const hips = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.26, 0.34), GLOBAL_MATS.dark)
+  const hips = new THREE.Mesh(pooledGeo('fig-hips', () => new THREE.BoxGeometry(0.48, 0.26, 0.34)), GLOBAL_MATS.dark)
   hips.position.y = seated ? 0.72 : 0.86
   group.add(hips)
+
+  const armGeo = pooledGeo('fig-arm', () => new THREE.BoxGeometry(0.16, 0.66, 0.16))
+  const legGeo = pooledGeo('fig-leg', () => new THREE.BoxGeometry(0.2, 0.74, 0.2))
 
   function arm(side) {
     const pivot = new THREE.Group()
     pivot.position.set(side * 0.36, (seated ? 1.42 : 1.62), 0)
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.66, 0.16), GLOBAL_MATS.skin)
+    const mesh = new THREE.Mesh(armGeo, GLOBAL_MATS.skin)
     mesh.position.y = -0.33
     mesh.castShadow = true
     pivot.add(mesh)
@@ -155,7 +194,7 @@ function makeFigure(accent, seated = false) {
   function leg(side) {
     const pivot = new THREE.Group()
     pivot.position.set(side * 0.15, 0.76, 0)
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.74, 0.2), GLOBAL_MATS.dark)
+    const mesh = new THREE.Mesh(legGeo, GLOBAL_MATS.dark)
     mesh.position.y = -0.37
     mesh.castShadow = true
     pivot.add(mesh)
@@ -174,10 +213,10 @@ function makeFigure(accent, seated = false) {
   }
 
   const racket = new THREE.Group()
-  const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.035, 8, 24), racketMat)
+  const hoop = new THREE.Mesh(pooledGeo('fig-hoop', () => new THREE.TorusGeometry(0.31, 0.035, 8, 24)), racketMat)
   hoop.position.y = -0.78
   racket.add(hoop)
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.46, 8), GLOBAL_MATS.dark)
+  const handle = new THREE.Mesh(pooledGeo('fig-handle', () => new THREE.CylinderGeometry(0.045, 0.05, 0.46, 8)), GLOBAL_MATS.dark)
   handle.position.y = -0.42
   racket.add(handle)
   armR.add(racket)
@@ -189,14 +228,19 @@ function makeFigure(accent, seated = false) {
 function makeBall(color, radius = 0.16) {
   const group = new THREE.Group()
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.35, emissive: color, emissiveIntensity: 0.16 })
-  const sphere = new THREE.Mesh(new THREE.SphereGeometry(radius, 14, 10), mat)
+  const sphere = new THREE.Mesh(
+    pooledGeo(`hub-ball-${radius}`, () => new THREE.SphereGeometry(radius, 14, 10)),
+    mat
+  )
   sphere.castShadow = true
   group.add(sphere)
-  const seamMat = new THREE.MeshBasicMaterial({ color: 0xf7ffe6 })
-  const seam = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.98, radius * 0.05, 6, 18), seamMat)
+  const seam = new THREE.Mesh(
+    pooledGeo(`hub-seam-${radius}`, () => new THREE.TorusGeometry(radius * 0.98, radius * 0.05, 6, 18)),
+    SHARED_BALL_SEAM_MAT
+  )
   seam.rotation.y = Math.PI / 2.6
   group.add(seam)
-  return { group, mat, seamMat }
+  return { group, mat, seamMat: SHARED_BALL_SEAM_MAT }
 }
 
 // ====== 球拍道具 ======
@@ -383,6 +427,8 @@ export class HubMode extends TennisMode {
   onEnter() {
     super.onEnter()
     this.stage.setSciBackground(true)
+    // 总览模式下 16 块场地都超出阴影相机范围，关闭 2048² 阴影贴图渲染
+    this.stage.setShadows(false)
     this.stage.setOrbit({
       center: new THREE.Vector3(HUB_ORBIT.center.x, HUB_ORBIT.center.y, HUB_ORBIT.center.z),
       radiusX: HUB_ORBIT.radiusX,
@@ -449,7 +495,7 @@ export class HubMode extends TennisMode {
       emissive: accent,
       emissiveIntensity: 0.06
     })
-    const base = new THREE.Mesh(new THREE.BoxGeometry(COURT_W, 0.12, COURT_D), baseMat)
+    const base = new THREE.Mesh(pooledGeo('court-base', () => new THREE.BoxGeometry(COURT_W, 0.12, COURT_D)), baseMat)
     base.receiveShadow = true
     group.add(base)
 
@@ -460,14 +506,17 @@ export class HubMode extends TennisMode {
       opacity: 0.9
     })
     const border = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(COURT_W, 0.14, COURT_D)),
+      pooledGeo('court-border', () => new THREE.EdgesGeometry(new THREE.BoxGeometry(COURT_W, 0.14, COURT_D))),
       borderMat
     )
     group.add(border)
 
-    // 场地内白线（共享材质）
+    // 场地内白线（共享材质 + 按尺寸复用几何体）
     const addLine = (w, d, x, z, y = 0.07) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.012, d), GLOBAL_MATS.line)
+      const mesh = new THREE.Mesh(
+        pooledGeo(`court-line-${w}-${d}`, () => new THREE.BoxGeometry(w, 0.012, d)),
+        GLOBAL_MATS.line
+      )
       mesh.position.set(x, y, z)
       group.add(mesh)
       return mesh
@@ -483,13 +532,13 @@ export class HubMode extends TennisMode {
 
     // 网
     const net = new THREE.Mesh(
-      new THREE.BoxGeometry(COURT_W - 0.3, 0.05, 0.05),
-      new THREE.MeshBasicMaterial({ color: 0xf8fff8, transparent: true, opacity: 0.6 })
+      pooledGeo('court-net', () => new THREE.BoxGeometry(COURT_W - 0.3, 0.05, 0.05)),
+      SHARED_NET_MAT
     )
     net.position.y = 0.52
     group.add(net)
     ;[-1, 1].forEach((side) => {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.6, 8), GLOBAL_MATS.post)
+      const post = new THREE.Mesh(pooledGeo('court-post', () => new THREE.CylinderGeometry(0.045, 0.045, 0.6, 8)), GLOBAL_MATS.post)
       post.position.set(side * (COURT_W / 2 - 0.18), 0.3, 0)
       group.add(post)
     })
@@ -500,11 +549,12 @@ export class HubMode extends TennisMode {
       transparent: true,
       opacity: 0.6
     })
+    const cornerGeo = pooledGeo('court-corner', () => new THREE.SphereGeometry(0.09, 10, 8))
     const corners = []
     ;[
       [1, 1], [1, -1], [-1, 1], [-1, -1]
     ].forEach(([sx, sz]) => {
-      const c = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), cornerMat)
+      const c = new THREE.Mesh(cornerGeo, cornerMat)
       c.position.set(sx * (COURT_W / 2 - 0.05), 0.09, sz * (COURT_D / 2 - 0.05))
       group.add(c)
       corners.push(c)
@@ -512,8 +562,8 @@ export class HubMode extends TennisMode {
 
     // 透明点击盒
     const hit = new THREE.Mesh(
-      new THREE.BoxGeometry(COURT_W, 3.2, COURT_D),
-      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+      pooledGeo('court-hit', () => new THREE.BoxGeometry(COURT_W, 3.2, COURT_D)),
+      SHARED_HITBOX_MAT
     )
     hit.position.y = 1.6
     hit.userData.modeId = entry.mode
@@ -570,7 +620,7 @@ export class HubMode extends TennisMode {
       group.add(ball.group)
       rec.ball = ball
       const ringMat = new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.018, 8, 40), ringMat)
+      const ring = new THREE.Mesh(pooledGeo('hub-ring', () => new THREE.TorusGeometry(0.78, 0.018, 8, 40)), ringMat)
       ring.position.y = 1.05
       ring.rotation.x = Math.PI / 2
       group.add(ring)
@@ -617,7 +667,7 @@ export class HubMode extends TennisMode {
       })
       if (entry.scene === 'grip') {
         const fist = new THREE.Mesh(
-          new THREE.SphereGeometry(0.32, 14, 10),
+          pooledGeo('hub-fist', () => new THREE.SphereGeometry(0.32, 14, 10)),
           GLOBAL_MATS.skin
         )
         fist.position.set(0, 0.72, 0.4)
@@ -941,6 +991,7 @@ export class HubMode extends TennisMode {
     this.unbindPointer()
     this.stage.stopOrbit()
     this.stage.setSciBackground(false)
+    this.stage.setShadows(true)
     super.dispose()
   }
 }

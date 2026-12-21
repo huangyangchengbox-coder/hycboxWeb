@@ -45,6 +45,8 @@ export function makeLabel(text, {
   tex.colorSpace = THREE.SRGBColorSpace
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }))
   sprite.scale.set(width * scale, height * scale, 1)
+  // 原始世界尺寸；视角拉近时按相机距离等比缩小，避免标签撑满画面
+  sprite.userData.baseScale = sprite.scale.clone()
   return sprite
 }
 

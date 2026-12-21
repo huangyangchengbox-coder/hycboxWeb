@@ -37,7 +37,8 @@ export class TennisStage {
     this.controls = new OrbitControls(this.camera, canvas)
     this.controls.enableDamping = true
     this.controls.maxPolarAngle = Math.PI * 0.485
-    this.controls.minDistance = 2.2
+    this._defaultMinDistance = 2.2
+    this.controls.minDistance = this._defaultMinDistance
     this.controls.maxDistance = 62
     this.controls.target.set(0.4, 1.1, -3)
 
@@ -209,6 +210,11 @@ export class TennisStage {
     }
   }
 
+  /** 阴影开关：Hub 总览的 4×4 场地阵列远超阴影相机范围，关闭阴影 pass 省一次 2048² 渲染。 */
+  setShadows(on) {
+    if (this._sun) this._sun.castShadow = Boolean(on)
+  }
+
   // ========= 自动环绕相机（HubMode 微动） =========
   setOrbit(opts) {
     if (!opts) {
@@ -240,6 +246,8 @@ export class TennisStage {
     this.scene.fog = new THREE.FogExp2(this._fogOrigColor.clone(), this._fogOrigDensity)
     this._stars.visible = false
     this.scene.environmentIntensity = 1
+    // 默认恢复高质量阴影；HubMode.onEnter 会按需关闭
+    this.setShadows(true)
     this.mode = mode
     if (mode) {
       this.scene.add(mode.group)
@@ -252,6 +260,13 @@ export class TennisStage {
     const keys = Object.keys(presets)
     if (!keys.length) return
     const preset = presets[name] || presets[keys[0]]
+    // 拍面/握拍等特写机位比默认下限更近；update() 每帧会按 minDistance 把相机推远，
+    // 导致特写无法贴近。按目标距离动态放宽下限（留余量供用户继续推近），
+    // 切回常规机位时恢复默认值。
+    const wanted = preset.pos.distanceTo(preset.target)
+    this.controls.minDistance = wanted < this._defaultMinDistance
+      ? Math.max(0.12, wanted * 0.55)
+      : this._defaultMinDistance
     this.camGoal.copy(preset.pos)
     this.targetGoal.copy(preset.target)
     if (immediate) {
