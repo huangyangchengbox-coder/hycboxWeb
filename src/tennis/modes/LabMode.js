@@ -422,8 +422,13 @@ export class LabMode extends TennisMode {
       this.flash.visible = true
       this.flash.position.copy(this.contactWorld)
       this.flash.quaternion.copy(this.stage.camera.quaternion)
+      // 尺寸按相机到击球点的距离钳制：远景最大 5 倍，近距离视角（拍面特写等）
+      // 最多略大于初始环，避免白色光环被放大到占满画面。
+      const cam = this.stage.camera.position
+      const dist = Math.hypot(cam.x - this.contactWorld.x, cam.y - this.contactWorld.y, cam.z - this.contactWorld.z)
+      const maxScale = clamp(dist * 0.5, 1.15, 5)
       const k = age / 0.22
-      this.flash.scale.setScalar(1 + k * 4)
+      this.flash.scale.setScalar(1 + k * (maxScale - 1))
       this.flash.material.opacity = (1 - k) * 0.5
     } else {
       this.flash.visible = false
