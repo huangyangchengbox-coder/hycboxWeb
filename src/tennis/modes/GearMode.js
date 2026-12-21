@@ -80,14 +80,14 @@ export class GearMode extends TennisMode {
   }
 
   applyOffset() {
-    const rx = this.racket ? this.racket.head.rx : 0.11
-    const ry = this.racket ? this.racket.head.ry : 0.14
+    const rx = this.racket ? this.racket.head.rx : 0.17
+    const ry = this.racket ? this.racket.head.ry : 0.13
     const k = Math.min(1, this.offset / (rx * 1.05))
     const x = rx * 0.9 * k
     const y = ry * 0.86 * k * 0.5
     this.hitMark.position.copy(this.racket.group.localToWorld(new THREE.Vector3(
-      this.racket.hoopCenter + x,
-      this.racket.head.ry * 0.06 + y,
+      this.racket.hoopCenter + this.racket.sweetOffset + x,
+      y,
       0
     )))
     this.hitMark.visible = this.offset > 0.005
@@ -96,8 +96,8 @@ export class GearMode extends TennisMode {
     this.sweetLabel.visible = true
     if (this.racket) {
       const spot = this.racket.group.localToWorld(new THREE.Vector3(
-        this.racket.hoopCenter,
-        this.racket.head.ry * 0.06,
+        this.racket.hoopCenter + this.racket.sweetOffset,
+        0,
         0
       ))
       this.sweetLabel.position.copy(spot).add(new THREE.Vector3(-0.44, 0.06, 0))
@@ -105,7 +105,8 @@ export class GearMode extends TennisMode {
     this.onData?.({
       gear: this.gear,
       offset: this.offset,
-      factor: sweetSpotFactor(this.offset, rx),
+      // 甜区偏移沿拍长方向，按拍头半宽（ry）归一化，与改造前数值一致
+      factor: sweetSpotFactor(this.offset, ry),
       balanceNote: BALANCE_NOTE(this.gear.balance)
     })
   }

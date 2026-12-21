@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { TennisMode } from '../mode.js'
 import { HUB_ENTRIES } from '../catalog.js'
+import { buildRacket } from '../racket.js'
 
 // ====== 布局常量 ======
 const COLS = 4
@@ -201,24 +202,13 @@ function makeBall(color, radius = 0.16) {
 // ====== 球拍道具 ======
 function makeRacketProp(color) {
   const group = new THREE.Group()
-  const frameMat = new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.18 })
-  const gripMat = new THREE.MeshStandardMaterial({ color: 0x17202a, roughness: 0.9 })
-  const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.055, 10, 32), frameMat)
-  hoop.position.y = 1.35
-  group.add(hoop)
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 1.35, 10), gripMat)
-  handle.position.y = 0.55
-  group.add(handle)
-  const pts = []
-  for (let i = -2; i <= 2; i += 1) {
-    pts.push(new THREE.Vector3(i * 0.2, 0.76, 0), new THREE.Vector3(i * 0.2, 1.94, 0))
-    pts.push(new THREE.Vector3(-0.52, 1.35 + i * 0.2, 0), new THREE.Vector3(0.52, 1.35 + i * 0.2, 0))
-  }
-  // ★ clone 会连带复制 userData.shared，导致 disposeTree 跳过释放（每次进 Hub 泄漏 16 个克隆材质）；
-  // 克隆体是场景私有资源，清除共享标记，随场景正常释放
-  const stringMat = GLOBAL_MATS.string.clone()
-  stringMat.userData.shared = false
-  group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), stringMat))
+  // 复用参数化球拍（lite 材质，避免在 Hub 里多编译一套 clearcoat 着色器）
+  const racket = buildRacket({ frameColor: color, accent: color, lite: true })
+  // 竖立摆放：拍身沿 +Y，底盖落在 y = -0.125，整体高约 2.15（与旧道具一致）
+  racket.group.rotation.z = Math.PI / 2
+  racket.group.scale.setScalar(2.15 / 0.685)
+  racket.group.position.y = -0.125
+  group.add(racket.group)
   return group
 }
 
