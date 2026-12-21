@@ -44,9 +44,16 @@ export class TennisStage {
     this.camGoal = new THREE.Vector3()
     this.targetGoal = new THREE.Vector3()
     this.camBlend = 0
+    this._orbitTmp = new THREE.Vector3()
 
     // 自动环绕相机参数（HubMode 专用）
     this.orbit = null // { center: Vector3, radiusX, radiusZ, height, speed, angle }
+
+    // 用户拖动 / 滚轮交互时立即停掉自动环绕，交还控制权给 OrbitControls
+    this._onControlStart = () => {
+      if (this.orbit) this.orbit = null
+    }
+    this.controls.addEventListener('start', this._onControlStart)
 
     // 星点粒子（进入 hub 时启用，退出时隐藏）
     this._stars = this._buildStars()
@@ -69,8 +76,7 @@ export class TennisStage {
   }
 
   buildLights() {
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x3b5e2b, 1.3))
-
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x3b5e2b, 1.3)
     const sun = new THREE.DirectionalLight(0xfff8e7, 2.3)
     sun.position.set(11, 22, 9)
     sun.castShadow = true
@@ -82,22 +88,29 @@ export class TennisStage {
     sun.shadow.camera.near = 1
     sun.shadow.camera.far = 60
     sun.shadow.bias = -0.0006
-    this.scene.add(sun)
 
     const fill = new THREE.DirectionalLight(0xbfe6ff, 0.42)
     fill.position.set(-12, 8, -10)
-    this.scene.add(fill)
 
     // ★ 金属漆水的关键：从侧前方再补一盏软光，让拍框的金属感出来
     const rim = new THREE.DirectionalLight(0xffd8a8, 0.75)
     rim.position.set(-10, 5, -4)
-    this.scene.add(rim)
 
-    // 记录灯光引用，HubMode 会调暗它们以适配深色科幻场景
+    this.scene.add(hemi, sun, fill, rim)
     this._sun = sun
     this._fill = fill
     this._rim = rim
-    this._hemi = this.scene.children.find((c) => c.isHemisphereLight)
+    this._hemi = hemi
+    // 构造时记录一次灯光原始值，setSciLights 恢复时使用（避免重复克隆 / 硬编码漂移）
+    this._lightOriginals = {
+      sunIntensity: sun.intensity,
+      sunColor: sun.color.getHex(),
+      fillIntensity: fill.intensity,
+      rimIntensity: rim.intensity,
+      hemiIntensity: hemi.intensity,
+      hemiColor: hemi.color.getHex(),
+      hemiGroundColor: hemi.groundColor.getHex()
+    }
   }
 
   /** 建立 PMREM 环境贴图，让 MeshStandardMaterial 的 metalness 反射正常工作。 */
@@ -152,16 +165,16 @@ export class TennisStage {
       this._rim.intensity = 0.08
       this._hemi.intensity = 0.45
       this._hemi.color.setHex(0x1b2d4a)
-      this._groundColor = this._hemi.groundColor.clone()
       this._hemi.groundColor.setHex(0x081214)
     } else {
-      this._sun.intensity = 2.3
-      this._sun.color.setHex(0xfff8e7)
-      this._fill.intensity = 0.42
-      this._rim.intensity = 0.75
-      this._hemi.intensity = 1.3
-      this._hemi.color.setHex(0xffffff)
-      if (this._groundColor) this._hemi.groundColor.copy(this._groundColor)
+      const o = this._lightOriginals
+      this._sun.intensity = o.sunIntensity
+      this._sun.color.setHex(o.sunColor)
+      this._fill.intensity = o.fillIntensity
+      this._rim.intensity = o.rimIntensity
+      this._hemi.intensity = o.hemiIntensity
+      this._hemi.color.setHex(o.hemiColor)
+      this._hemi.groundColor.setHex(o.hemiGroundColor)
     }
   }
 
@@ -226,6 +239,7 @@ export class TennisStage {
     this.scene.background = this._bgOrig.clone()
     this.scene.fog = new THREE.FogExp2(this._fogOrigColor.clone(), this._fogOrigDensity)
     this._stars.visible = false
+    this.scene.environmentIntensity = 1
     this.mode = mode
     if (mode) {
       this.scene.add(mode.group)
@@ -270,17 +284,18 @@ export class TennisStage {
 
     this.mode?.update(dt)
 
-    // 自动环绕相机（仅在没有 camBlend 切换时生效；用户拖动 OrbitControls 后不会冲突，因为
-    // 我们只在 camera 与 orbit 预设差距很小时才覆盖位置）
+    // 自动环绕相机（仅在没有 camBlend 切换时生效；用户拖动后 OrbitControls 的 start 事件会把 orbit 置空）
     if (this.orbit && this.camBlend <= 0) {
       this.orbit.angle += dt * this.orbit.speed
       const o = this.orbit
       const newX = o.center.x + Math.cos(o.angle) * o.radiusX
       const newZ = o.center.z + Math.sin(o.angle) * o.radiusZ
       const newY = o.height
-      // 只当用户没怎么拖动 OrbitControls 时才平滑推进
-      this.camera.position.lerp(new THREE.Vector3(newX, newY, newZ), 0.025)
-      this.controls.target.copy(o.center)
+      // dt 归一化的指数平滑（60fps 下≈0.025），不再每帧 new Vector3
+      this._orbitTmp.set(newX, newY, newZ)
+      const k = 1 - Math.exp(-dt * 1.5)
+      this.camera.position.lerp(this._orbitTmp, k)
+      this.controls.target.lerp(o.center, k)
     } else if (this.camBlend > 0) {
       this.camera.position.lerp(this.camGoal, 0.12)
       this.controls.target.lerp(this.targetGoal, 0.12)
@@ -306,7 +321,13 @@ export class TennisStage {
       this._stars.removeFromParent()
       this._stars = null
     }
+    this.controls.removeEventListener('start', this._onControlStart)
     this.controls.dispose()
+    // 释放 PMREM 环境贴图
+    if (this.scene.environment) {
+      this.scene.environment.dispose()
+      this.scene.environment = null
+    }
     this.renderer.dispose()
   }
 }

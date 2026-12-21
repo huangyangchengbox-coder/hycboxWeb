@@ -3223,14 +3223,6 @@ table.data th {
   animation: hubSpin 28s linear infinite;
 }
 
-/* 再加一层四角扫光，强化科技感 */
-.hub-screen {
-  --corner-glow: linear-gradient(135deg, transparent 50%, rgba(216, 243, 74, 0.04) 100%);
-}
-.hub-screen::before {
-  mask-image: radial-gradient(ellipse at 50% 50%, black 40%, transparent 92%);
-}
-
 .hub-head {
   position: absolute;
   left: 50%;

@@ -75,12 +75,30 @@ function buildSeamBumpTexture() {
   return tex
 }
 
+// 模块级纹理缓存：毛毡 / 缝线 bumpMap 只生成一次，所有球共享（避免切模式重建 16 次 canvas 纹理）
+let _feltBumpCache = null
+let _seamBumpCache = null
+function getFeltBumpTexture() {
+  if (!_feltBumpCache) {
+    _feltBumpCache = buildFeltBumpTexture(64)
+    _feltBumpCache.userData.shared = true
+  }
+  return _feltBumpCache
+}
+function getSeamBumpTexture() {
+  if (!_seamBumpCache) {
+    _seamBumpCache = buildSeamBumpTexture()
+    _seamBumpCache.userData.shared = true
+  }
+  return _seamBumpCache
+}
+
 /** 带缝线的网球，返回 { group, mesh, dispose, setColor }。 */
 export function buildBall({ radius = BALL.visualRadius, color = 0xd9ff00, seam = 0xf7ffe6 } = {}) {
   const group = new THREE.Group()
 
-  // ★ 毛毡 bumpMap（球主体）
-  const feltBump = buildFeltBumpTexture(64)
+  // ★ 毛毡 bumpMap（球主体）：共享缓存纹理
+  const feltBump = getFeltBumpTexture()
   const geo = new THREE.SphereGeometry(radius, 32, 24)
   const mat = new THREE.MeshStandardMaterial({
     color,
@@ -94,8 +112,8 @@ export function buildBall({ radius = BALL.visualRadius, color = 0xd9ff00, seam =
   mesh.receiveShadow = true
   group.add(mesh)
 
-  // ★ 缝线：更真实的互锁结构（用两条 torus 交叉）
-  const seamBump = buildSeamBumpTexture()
+  // ★ 缝线：更真实的互锁结构（用两条 torus 交叉）：共享缓存纹理
+  const seamBump = getSeamBumpTexture()
   const seamGeo = new THREE.TorusGeometry(radius * 1.02, radius * 0.038, 10, 48)
   const seamMat = new THREE.MeshStandardMaterial({
     color: seam,
@@ -119,10 +137,9 @@ export function buildBall({ radius = BALL.visualRadius, color = 0xd9ff00, seam =
     dispose() {
       geo.dispose()
       mat.dispose()
-      feltBump.dispose()
+      // feltBump / seamBump 是模块级共享缓存纹理，不随单个球 dispose
       seamGeo.dispose()
       seamMat.dispose()
-      seamBump.dispose()
       group.removeFromParent()
     }
   }

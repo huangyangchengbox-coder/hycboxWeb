@@ -28,6 +28,20 @@ const GLOBAL_MATS = {
   tvFrame: new THREE.MeshStandardMaterial({ color: 0x1b2630, roughness: 0.7 }),
   tvCabinet: new THREE.MeshStandardMaterial({ color: 0x1b2630, roughness: 0.7 })
 }
+// 共享材质不能被任一 HubMode 实例的 disposeTree 释放（否则下次进入要重编译 shader）
+Object.values(GLOBAL_MATS).forEach((mat) => {
+  mat.userData.shared = true
+})
+
+// Hub 自动环绕相机参数（cameraPresets 与 onEnter 共用，避免交接跳变）
+const HUB_ORBIT = {
+  center: { x: 0, y: 0.4, z: 0 },
+  radiusX: 42,
+  radiusZ: 42,
+  height: 34,
+  speed: 0.018,
+  angle: 0.6
+}
 
 function hexOf(value) {
   return Number.parseInt(String(value || '#ffffff').replace('#', ''), 16)
@@ -376,12 +390,12 @@ export class HubMode extends TennisMode {
     super.onEnter()
     this.stage.setSciBackground(true)
     this.stage.setOrbit({
-      center: new THREE.Vector3(0, 0.4, 0),
-      radiusX: 42,
-      radiusZ: 42,
-      height: 34,
-      speed: 0.018, // 缓慢环绕
-      angle: 0.6
+      center: new THREE.Vector3(HUB_ORBIT.center.x, HUB_ORBIT.center.y, HUB_ORBIT.center.z),
+      radiusX: HUB_ORBIT.radiusX,
+      radiusZ: HUB_ORBIT.radiusZ,
+      height: HUB_ORBIT.height,
+      speed: HUB_ORBIT.speed,
+      angle: HUB_ORBIT.angle
     })
   }
 
@@ -634,8 +648,13 @@ export class HubMode extends TennisMode {
   cameraPresets() {
     return {
       hub: {
-        pos: new THREE.Vector3(0, 38, 40),
-        target: new THREE.Vector3(0, 0.4, 0)
+        // 与 HUB_ORBIT 起始角一致，进入 hub 时相机不会跳变
+        pos: new THREE.Vector3(
+          HUB_ORBIT.center.x + Math.cos(HUB_ORBIT.angle) * HUB_ORBIT.radiusX,
+          HUB_ORBIT.height,
+          HUB_ORBIT.center.z + Math.sin(HUB_ORBIT.angle) * HUB_ORBIT.radiusZ
+        ),
+        target: new THREE.Vector3(HUB_ORBIT.center.x, HUB_ORBIT.center.y, HUB_ORBIT.center.z)
       }
     }
   }
@@ -658,8 +677,6 @@ export class HubMode extends TennisMode {
     const targetLabelScale = isHovered ? 1.08 : 1
     rec.label.scale.x += (LABEL_W * targetLabelScale - rec.label.scale.x) * HOVER_LERP
     rec.label.scale.y += (LABEL_H * targetLabelScale - rec.label.scale.y) * HOVER_LERP
-    // 进入/退出过渡时，label 透明度跟随 group
-    rec.label.visible = rec.group.children.includes(rec.label)
 
     if (figure) {
       switch (entry.scene) {
@@ -800,6 +817,8 @@ export class HubMode extends TennisMode {
         const pickedMode = this.pendingPick
         this.pendingPick = ''
         this.pickProgress = 0
+        // 若 onPick 没切走（或未接线），恢复场地 scale，避免永久缩小
+        this.courts.forEach((rec) => rec.group.scale.setScalar(1))
         this.onPick?.(pickedMode)
         return
       }
@@ -872,10 +891,15 @@ export class HubMode extends TennisMode {
     }
 
     this._schedPick = (event) => {
+      // 记录最新一次指针位置：rAF 回调里用最新坐标，避免捕获首个事件导致 hover 停在旧位置
+      this._pendingPointer = event
       if (this._pickRAF != null) return
       this._pickRAF = requestAnimationFrame(() => {
         this._pickRAF = null
-        const modeId = this.pick(event)
+        const ev = this._pendingPointer
+        this._pendingPointer = null
+        if (!ev) return
+        const modeId = this.pick(ev)
         if (modeId !== this._lastPickMode) {
           this._lastPickMode = modeId
           canvas.style.cursor = modeId ? 'pointer' : 'grab'

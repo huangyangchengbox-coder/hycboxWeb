@@ -23,13 +23,8 @@ export class LabMode extends TennisMode {
     this.contactWorld = new THREE.Vector3()
     this.liveSweet = new THREE.Vector3()
     this.contactNormal = new THREE.Vector3(0, 0, 1)
-    // sweetSpot 对齐 shot.contact 的全局校正量，在 applyShot 里算一次
-    this._contactDelta = new THREE.Vector3()
-    // 临时向量，避免每帧 new
-    this._tmpDelta = new THREE.Vector3()
-    // 拍线回弹状态
-    this._pocketRelax = 0
-    this._pocketPeak = 0
+    // 头跟随临时向量（避免每帧 new）
+    this._headTmp = new THREE.Vector3()
     this.forceOn = true
     this.forceProfile = null
     this.stringMu = CONTACT_MODEL.mu
@@ -167,7 +162,7 @@ export class LabMode extends TennisMode {
   sampleFlight(flown) {
     const points = this.flight
     const n = points.length
-    let idx = this._flightIdx || 1
+    let idx = this._flightIdx ?? 1
     // 前扫（时间推进）
     while (idx < n && points[idx].t < flown) idx += 1
     // 后扫（progress 回退到 0 等场景）
@@ -199,10 +194,10 @@ export class LabMode extends TennisMode {
     const step = (swingT - 0.26) / 0.3
     const lunge = step <= 0 ? 0 : step >= 1 ? 0.17 : (step * step * (3 - 2 * step)) * 0.17
 
-    // ★ 全局校正量（来自 applyShot 的 sweetSpot 对齐 shot.contact）
-    // pose.bodyX / lunge 只表达相对位移，校正量是绝对偏移，分开加不耦合
+    // 不再把 shot.contact 差值加到角色根位置：实测偏差 1.0~1.9m（含 y），
+    // 平移整个人会让角色离地 / 滑步并偏离 side/behind 相机预设。
+    // 来球、受力和出球轨迹统一使用实际 sweetSpot 世界坐标（contactWorld / sweetWorld），自洽且不移动角色。
     this.player.group.position.set(shot.place.x + pose.bodyX, settle, shot.place.z + lunge)
-    this.player.group.position.add(this._contactDelta)
     this.player.torsoPivot.rotation.y = pose.torsoY
     this.player.torsoPivot.rotation.x = pose.torsoX + lunge * 0.55
     this.player.rightShoulder.rotation.set(pose.shX, pose.shY, pose.shZ)
@@ -304,11 +299,6 @@ export class LabMode extends TennisMode {
   applyShot(shot, snapCamera) {
     this.shot = shot
     this.ballObj.group.scale.set(1, 1, 1)
-    // ★ P0-4: 先归零校正量，避免残留上一个 shot 的值
-    this._contactDelta.set(0, 0, 0)
-    // ★ P0-5: 归零 pocket 回弹状态
-    this._pocketRelax = 0
-    this._pocketPeak = 0
     // ★ 头跟随 pitch 也要归零（之前只 reset y）
     this.player.head.rotation.set(0, 0, 0)
 
@@ -316,24 +306,6 @@ export class LabMode extends TennisMode {
     this.applyPose(shot.contactAt)
     this.player.group.updateMatrixWorld()
     this.racket.sweetSpot.getWorldPosition(this.contactWorld)
-
-    // ★ 校正 sweetSpot 对齐 shot.contact —— 设计的击球点位置
-    // 注意：applyPose 加完 pose.bodyX + _contactDelta 后，sweetSpot 位置即包含校正量。
-    // 这里 applyShot 开头已把 _contactDelta 归零，所以 contactWorld 是"当前校正下"的真实位置。
-    // 差值 = shot.contact - 当前 contactWorld，就是新的校正量。
-    if (shot.contact) {
-      this._tmpDelta.set(
-        shot.contact.x - this.contactWorld.x,
-        shot.contact.y - this.contactWorld.y,
-        shot.contact.z - this.contactWorld.z
-      )
-      if (this._tmpDelta.lengthSq() > 0.0004) {
-        this._contactDelta.copy(this._tmpDelta)
-        this.player.group.position.add(this._contactDelta)
-        this.player.group.updateMatrixWorld()
-        this.racket.sweetSpot.getWorldPosition(this.contactWorld)
-      }
-    }
 
     // 击球瞬间的拍面法线（局部 +Z），保证指向出球方向（+z 朝球网）
     this.racket.hoopGroup.getWorldQuaternion(this._faceQuat)
@@ -479,7 +451,7 @@ export class LabMode extends TennisMode {
     }
   }
 
-  applyProgress(progress) {
+  applyProgress(progress, dt = 0) {
     const shot = this.shot
     const total = this.clockSeconds()
     const seconds = progress * total
@@ -551,13 +523,14 @@ export class LabMode extends TennisMode {
     const pos = this.ballObj.group.position
     this.shadow.update(pos.x, pos.y, pos.z)
 
-    // ★ 头跟随：yaw（左右）+ pitch（上下）
-    const local = this.player.group.worldToLocal(pos.clone())
-    const targetYaw = clamp(Math.atan2(-local.x, -local.z), -0.55, 0.55)
+    // ★ 头跟随：yaw（左右）+ pitch（上下）；复用临时向量，避免每帧 clone
+    this._headTmp.copy(pos)
+    this.player.group.worldToLocal(this._headTmp)
+    const targetYaw = clamp(Math.atan2(-this._headTmp.x, -this._headTmp.z), -0.55, 0.55)
     // pitch：local.y 越大（球越高）头越仰（负 pitch），local.y 为负时头微低
-    const targetPitch = clamp(-local.y * 0.28, -0.4, 0.18)
-    // 平滑跟随（指数插值，不硬切）
-    const smooth = 0.15
+    const targetPitch = clamp(-this._headTmp.y * 0.28, -0.4, 0.18)
+    // dt 归一化指数平滑（60fps 下≈0.15）；拖动进度条 / 暂停时 dt=0 → 直接贴合
+    const smooth = dt > 0 ? 1 - Math.exp(-dt * 10) : 1
     this.player.head.rotation.y += (targetYaw - this.player.head.rotation.y) * smooth
     this.player.head.rotation.x += (targetPitch - this.player.head.rotation.x) * smooth
 
@@ -580,7 +553,7 @@ export class LabMode extends TennisMode {
     if (!this.playing) return
     this.progress += (dt * this.speed) / this.clockSeconds()
     if (this.progress >= 1) this.progress = 0
-    this.applyProgress(this.progress)
+    this.applyProgress(this.progress, dt)
   }
 
   dispose() {

@@ -24,12 +24,14 @@ export class SpinMode extends TennisMode {
         new THREE.Vector3(0, 0, 0),
         new THREE.Vector3(0, 1, 0)
       ])
+      SpinMode._sharedShaftGeo.userData.shared = true
     }
     return SpinMode._sharedShaftGeo
   }
   static _getHeadGeo() {
     if (!SpinMode._sharedHeadGeo) {
       SpinMode._sharedHeadGeo = new THREE.ConeGeometry(0.035, 0.1, 8)
+      SpinMode._sharedHeadGeo.userData.shared = true
     }
     return SpinMode._sharedHeadGeo
   }
@@ -49,7 +51,8 @@ export class SpinMode extends TennisMode {
     this._vecB = new THREE.Vector3()   // origin（被多个力箭头共用，反复 set）
     this._vecC = new THREE.Vector3()   // crossVectors 结果（magnus）
     this._vecG = new THREE.Vector3()   // ★ 重力箭头（独立槽，避免被 crossVectors 覆盖）
-    this._dir  = new THREE.Vector3(0, 1, 0)   // setArrow 内部的单位基向量
+    this._vecD = new THREE.Vector3()   // ★ 阻力箭头（独立槽，避免被 setArrow 内部 _dir 覆盖）
+    this._dir  = new THREE.Vector3(0, 1, 0)   // 仅 setArrow 内部使用的单位基向量
     this._up   = new THREE.Vector3(0, 1, 0)
     this.build()
     this.rebuild()
@@ -174,7 +177,7 @@ export class SpinMode extends TennisMode {
   sample(lane, t) {
     const points = lane.flight
     const n = points.length
-    let idx = lane._idx || 1
+    let idx = lane._idx ?? 1
     while (idx < n && points[idx].t < t) idx += 1
     while (idx > 1 && points[idx - 1].t >= t) idx -= 1
     if (idx >= n) idx = n - 1
@@ -261,7 +264,8 @@ export class SpinMode extends TennisMode {
         // _vecB : origin
         // _vecG : gravity（★ 独立槽，避免被 crossVectors(_vecC) 覆盖）
         // _vecC : crossVectors 结果（magnus）
-        // _dir  : drag 计算 + setArrow 内部基向量
+        // _vecD : drag（★ 独立槽，避免被 setArrow 内部的 _dir.copy 覆盖）
+        // _dir  : 仅 setArrow 内部单位基向量
         const vel = this._vecA.set(point.vx, point.vy, point.vz)
         const origin = this._vecB.set(point.x, point.y, point.z)
         const speed = Math.max(vel.length(), 1)
@@ -273,7 +277,7 @@ export class SpinMode extends TennisMode {
         const magnusLen2 = cross.lengthSq()
         const magnusLen = magnusLen2 > 1e-8 ? Math.sqrt(magnusLen2) : 0
         if (magnusLen2 > 1e-8) cross.normalize().multiplyScalar(0.5 * speed * 0.16)
-        const drag = this._dir.set(point.vx, point.vy, point.vz).normalize().multiplyScalar(-0.55 * speed * 0.16)
+        const drag = this._vecD.set(point.vx, point.vy, point.vz).normalize().multiplyScalar(-0.55 * speed * 0.16)
         this.setArrow(lane.arrows.gravity, origin, gravity, gLen)
         this.setArrow(lane.arrows.drag, this._vecB.set(point.x, point.y, point.z), drag, 0.55 * speed * 0.16)
         if (magnusLen > 0) {
@@ -324,15 +328,8 @@ export class SpinMode extends TennisMode {
       lane.label.material.map.dispose()
       lane.label.material.dispose()
     })
-    // 最后一个 SpinMode dispose 时，释放共享几何
-    if (SpinMode._sharedShaftGeo) {
-      SpinMode._sharedShaftGeo.dispose()
-      SpinMode._sharedShaftGeo = null
-    }
-    if (SpinMode._sharedHeadGeo) {
-      SpinMode._sharedHeadGeo.dispose()
-      SpinMode._sharedHeadGeo = null
-    }
+    // 类级共享几何（shaft / head）是静态缓存，不随实例 dispose 释放：
+    // 同一帧内新实例可能先构造再 dispose 旧实例，释放会把新实例正在用的 geometry 一起释放。
     this.axis.geometry.dispose()
     this.axis.material.dispose()
     this.court.dispose()
