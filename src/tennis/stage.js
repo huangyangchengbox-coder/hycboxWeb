@@ -27,7 +27,7 @@ export class TennisStage {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
     // 网球解剖的剖面靠裁剪平面实现，必须开这个开关
     this.renderer.localClippingEnabled = true
 

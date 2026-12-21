@@ -191,7 +191,7 @@ export class LifeScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
 
     this.scene.add(new THREE.HemisphereLight(0xbfe6ff, 0x14261c, 1.5))
     const key = new THREE.DirectionalLight(0xfff2d8, 2.1)

@@ -623,7 +623,7 @@ export class ZooScene {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.15
     this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
 
     this.scene = new THREE.Scene()
     // 窄屏全景会把相机拉到 120+ 单位，雾的起止距离要跟着推远，否则整个园区被糊白
