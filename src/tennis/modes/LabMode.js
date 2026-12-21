@@ -23,6 +23,10 @@ export class LabMode extends TennisMode {
     this.contactWorld = new THREE.Vector3()
     this.liveSweet = new THREE.Vector3()
     this.contactNormal = new THREE.Vector3(0, 0, 1)
+    // sweetSpot 对齐 shot.contact 的全局校正量，在 applyShot 里算一次
+    this._contactDelta = new THREE.Vector3()
+    // 临时向量，避免每帧 new
+    this._tmpDelta = new THREE.Vector3()
     this.forceOn = true
     this.forceProfile = null
     this.stringMu = CONTACT_MODEL.mu
@@ -190,7 +194,10 @@ export class LabMode extends TennisMode {
     const step = (swingT - 0.26) / 0.3
     const lunge = step <= 0 ? 0 : step >= 1 ? 0.17 : (step * step * (3 - 2 * step)) * 0.17
 
+    // ★ 全局校正量（来自 applyShot 的 sweetSpot 对齐 shot.contact）
+    // pose.bodyX / lunge 只表达相对位移，校正量是绝对偏移，分开加不耦合
     this.player.group.position.set(shot.place.x + pose.bodyX, settle, shot.place.z + lunge)
+    this.player.group.position.add(this._contactDelta)
     this.player.torsoPivot.rotation.y = pose.torsoY
     this.player.torsoPivot.rotation.x = pose.torsoX + lunge * 0.55
     this.player.rightShoulder.rotation.set(pose.shX, pose.shY, pose.shZ)
@@ -295,6 +302,28 @@ export class LabMode extends TennisMode {
     this.applyPose(shot.contactAt)
     this.player.group.updateMatrixWorld()
     this.racket.sweetSpot.getWorldPosition(this.contactWorld)
+
+    // ★ 校正 sweetSpot 对齐 shot.contact —— 设计的击球点位置
+    if (shot.contact) {
+      // _tmpDelta = shot.contact - contactWorld
+      this._tmpDelta.set(
+        shot.contact.x - this.contactWorld.x,
+        shot.contact.y - this.contactWorld.y,
+        shot.contact.z - this.contactWorld.z
+      )
+      // 差值 < 2cm 时不校正（已经很准了，避免抖动）
+      if (this._tmpDelta.lengthSq() > 0.0004) {
+        this._contactDelta.copy(this._tmpDelta)
+        this.player.group.position.add(this._contactDelta)
+        this.player.group.updateMatrixWorld()
+        this.racket.sweetSpot.getWorldPosition(this.contactWorld)
+      } else {
+        this._contactDelta.set(0, 0, 0)
+      }
+    } else {
+      this._contactDelta.set(0, 0, 0)
+    }
+
     // 击球瞬间的拍面法线（局部 +Z），保证指向出球方向（+z 朝球网）
     this.racket.hoopGroup.getWorldQuaternion(this._faceQuat)
     this.contactNormal.set(0, 0, 1).applyQuaternion(this._faceQuat).normalize()
