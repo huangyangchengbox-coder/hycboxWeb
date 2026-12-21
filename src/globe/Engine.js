@@ -42,6 +42,7 @@ export class Engine {
     this.onMoonChange = null;
     this.focusTargetAnchorId = null;
     this.isDisposed = false;
+    this.isPaused = false;
     this.moonExplore = createMoonExploreState();
     this.handleResize = () => {
       if (!this.canvas.parentElement || !this.renderer) return;
@@ -59,6 +60,9 @@ export class Engine {
     };
     this.animate = () => {
       this.animationId = requestAnimationFrame(this.animate);
+      // 后台标签页或进入太空后：跳过整帧的相机/卫星/后处理计算，画布也不可见。
+      // 保留 rAF 调度本身（开销可忽略），恢复可见时下一帧自动正常渲染。
+      if (this.isPaused || document.hidden) return;
       const moonBusy = updateMoonDive(
         this.moonExplore,
         this.camera,
@@ -652,6 +656,12 @@ export class Engine {
     };
     this.canvas.addEventListener("click", this._onMoonClick);
     this.animate();
+  }
+  pause() {
+    this.isPaused = true;
+  }
+  resume() {
+    this.isPaused = false;
   }
   enterMoon() {
     startMoonDive(

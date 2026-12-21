@@ -115,6 +115,7 @@ export class LabMode extends TennisMode {
       surface: this.surface()
     })
     this.flight = result.points
+    this._resetFlightIdx()
     this.flightTime = Math.max(result.duration, 0.5)
     this.bounceEvents = result.bounces
     this.netPass = result.netY === null ? null : { y: result.netY, t: result.netT }
@@ -153,20 +154,32 @@ export class LabMode extends TennisMode {
     this.events = events
   }
 
+  /** 飞行轨迹增量采样：跨帧只在边界抖动 1~2 步，均摊 O(1)。 */
   sampleFlight(flown) {
     const points = this.flight
-    let i = 1
-    while (i < points.length && points[i].t < flown) i += 1
-    const a = points[Math.max(0, i - 1)]
-    const b = points[i] || a
+    const n = points.length
+    let idx = this._flightIdx || 1
+    // 前扫（时间推进）
+    while (idx < n && points[idx].t < flown) idx += 1
+    // 后扫（progress 回退到 0 等场景）
+    while (idx > 1 && points[idx - 1].t >= flown) idx -= 1
+    if (idx >= n) idx = n - 1
+    this._flightIdx = idx
+    const a = points[Math.max(0, idx - 1)]
+    const b = points[idx] || a
     const span = Math.max(1e-4, b.t - a.t)
     const k = clamp((flown - a.t) / span, 0, 1)
     return {
       x: a.x + (b.x - a.x) * k,
       y: a.y + (b.y - a.y) * k,
       z: a.z + (b.z - a.z) * k,
-      index: Math.max(0, i - 1)
+      index: Math.max(0, idx - 1)
     }
+  }
+
+  /** trajectory 切换时必须复位增量指针，避免 sample 拿到脏 idx。 */
+  _resetFlightIdx() {
+    this._flightIdx = 1
   }
 
   applyPose(swingT) {
@@ -200,7 +213,7 @@ export class LabMode extends TennisMode {
     for (let i = 0; i <= 30; i += 1) {
       const st = start + ((1 - start) * i) / 30
       this.applyPose(st)
-      this.player.group.updateMatrixWorld(true)
+      this.player.group.updateMatrixWorld()
       const p = new THREE.Vector3()
       this.racket.sweetSpot.getWorldPosition(p)
       points.push({ t: st, x: p.x, y: p.y, z: p.z })
@@ -280,7 +293,7 @@ export class LabMode extends TennisMode {
     this.ballObj.group.scale.set(1, 1, 1)
     this.player.group.position.set(shot.place.x, 0, shot.place.z)
     this.applyPose(shot.contactAt)
-    this.player.group.updateMatrixWorld(true)
+    this.player.group.updateMatrixWorld()
     this.racket.sweetSpot.getWorldPosition(this.contactWorld)
     // 击球瞬间的拍面法线（局部 +Z），保证指向出球方向（+z 朝球网）
     this.racket.hoopGroup.getWorldQuaternion(this._faceQuat)
@@ -289,7 +302,7 @@ export class LabMode extends TennisMode {
     const releaseT = Math.min(1, shot.contactAt + 0.09 / shot.duration)
     this.applyPose(releaseT)
     this.player.head.rotation.y = 0
-    this.player.group.updateMatrixWorld(true)
+    this.player.group.updateMatrixWorld()
     this.racket.sweetSpot.getWorldPosition(this.sweetWorld)
     this.computeSwingPath()
     this.solveForce()
@@ -408,9 +421,11 @@ export class LabMode extends TennisMode {
   updateEffects(flown) {
     let slot = 0
     this.rings.reset()
+    // events 已按 t 升序预过滤，age 一旦超过 0.5 后面只会更大，可以提前 break
     for (const ev of this.events) {
       const age = flown - ev.t
-      if (age < 0 || age > 0.5 || slot >= 6) continue
+      if (age > 0.5) break
+      if (age < 0 || slot >= 6) continue
       this.rings.show(slot, {
         x: ev.x,
         y: ev.y,
@@ -436,7 +451,7 @@ export class LabMode extends TennisMode {
     const meet = 0.18
     let flown = 0
     this.forceRig.setVisible(this.forceOn && Math.abs(seconds - contactTime) <= 0.15)
-    this.player.group.updateMatrixWorld(true)
+    this.player.group.updateMatrixWorld()
     this.racket.sweetSpot.getWorldPosition(this.liveSweet)
 
     if (seconds < contactTime - meet) {
@@ -487,12 +502,11 @@ export class LabMode extends TennisMode {
     this.court.deform(this.netHit, this.netHit ? flown - this.netHit.t : -1)
     this.updateEffects(flown)
     this.updateSwingTrace(swingT)
-    this.emit()
+    this.emit(seconds, swingT)
   }
 
-  emit() {
-    const seconds = this.progress * this.clockSeconds()
-    const swingT = Math.min(1, seconds / this.shot.duration)
+  /** applyProgress 已经算好了 seconds 和 swingT，这里只透传避免重复计算。 */
+  emit(seconds, swingT) {
     this.onFrame?.({
       progress: this.progress,
       playing: this.playing,

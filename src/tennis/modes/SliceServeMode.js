@@ -524,7 +524,7 @@ export class SliceServeMode extends TennisMode {
     if (!p?.racket || !C) return
     const contact = this.serveKind === 'flat' ? C.flatContact : C.sliceContact
     p.racket.position.set(0, 0, 0)
-    this.wrapper.updateMatrixWorld(true)
+    this.wrapper.updateMatrixWorld()
     const strings = this._strings || (this._strings = new THREE.Vector3())
     strings.set(0, 0.46, 0)
     p.racket.localToWorld(strings)
@@ -541,7 +541,7 @@ export class SliceServeMode extends TennisMode {
       this.ribbonGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3))
       return
     }
-    this.player.root.updateMatrixWorld(true)
+    this.player.root.updateMatrixWorld()
     const tip = new THREE.Vector3()
     this.player.tipMarker.getWorldPosition(tip)
     const throat = new THREE.Vector3(0, 0.32, 0)

@@ -33,9 +33,8 @@ export class GripMode extends TennisMode {
   }
 
   build() {
-    // 深色展台（离开模式时恢复场地天空色）
-    this.scene.background = new THREE.Color(0x0a1218)
-    this.scene.fog = null
+    // 深色展台（通过 stage 统一管理背景，避免硬编码污染其它 mode）
+    this.stage.setExhibitBackground(true)
 
     const pedestal = new THREE.Mesh(
       new THREE.CylinderGeometry(1.3, 1.42, 0.06, 64),
@@ -351,9 +350,8 @@ export class GripMode extends TennisMode {
     disposeTree(this.hand.group)
     disposeTree(this.offHand.group)
     disposeTree(this.compareGroup)
-    // 恢复场地天空背景，避免污染其它模式
-    this.scene.background = new THREE.Color(0x87ceeb)
-    this.scene.fog = new THREE.FogExp2(0x87ceeb, 0.0072)
+    // 通过 stage 统一恢复默认背景
+    this.stage.setExhibitBackground(false)
     super.dispose()
   }
 }

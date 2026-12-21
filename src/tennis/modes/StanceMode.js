@@ -207,7 +207,6 @@ export class StanceMode extends TennisMode {
     this.player.leftShoulder.rotation.z = -0.3
     this.player.elbow.rotation.y = 0.5
     this.racket.hoopGroup.rotation.set(0, 0, 0)
-    this.racket.setPocket(0)
 
     // 球停在击球点前上方
     const c = this.worldOf(cx, -cz + CONTACT_Z)

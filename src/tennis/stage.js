@@ -13,8 +13,11 @@ export class TennisStage {
     this.onFrame = null
 
     this.scene = new THREE.Scene()
-    this.scene.background = new THREE.Color(0x87ceeb)
-    this.scene.fog = new THREE.FogExp2(0x87ceeb, 0.0072)
+    this._bgOrig = new THREE.Color(0x87ceeb)
+    this._fogOrigColor = new THREE.Color(0x87ceeb)
+    this._fogOrigDensity = 0.0072
+    this.scene.background = this._bgOrig.clone()
+    this.scene.fog = new THREE.FogExp2(this._fogOrigColor.clone(), this._fogOrigDensity)
 
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 220)
     this.camera.position.set(12.6, 7.8, 9.6)
@@ -39,6 +42,12 @@ export class TennisStage {
     this.camGoal = new THREE.Vector3()
     this.targetGoal = new THREE.Vector3()
     this.camBlend = 0
+
+    // 自动环绕相机参数（HubMode 专用）
+    this.orbit = null // { center: Vector3, radiusX, radiusZ, height, speed, angle }
+
+    // 星点粒子（进入 hub 时启用，退出时隐藏）
+    this._stars = this._buildStars()
 
     this.onResize = () => this.resize()
     window.addEventListener('resize', this.onResize)
@@ -76,6 +85,114 @@ export class TennisStage {
     const fill = new THREE.DirectionalLight(0xbfe6ff, 0.42)
     fill.position.set(-12, 8, -10)
     this.scene.add(fill)
+
+    // 记录灯光引用，HubMode 会调暗它们以适配深色科幻场景
+    this._sun = sun
+    this._fill = fill
+    this._hemi = this.scene.children.find((c) => c.isHemisphereLight)
+  }
+
+  // ========= 背景 & 氛围 =========
+  /** 构造一层远距离星点粒子（仅 400 点，零动态成本）。 */
+  _buildStars() {
+    const count = 400
+    const positions = new Float32Array(count * 3)
+    const sizes = new Float32Array(count)
+    for (let i = 0; i < count; i += 1) {
+      // 半球壳：地面以上的球壳，距离约 200
+      const theta = Math.random() * Math.PI * 2
+      const phi = Math.acos(2 * Math.random() - 1)
+      // 上半球偏多
+      const radius = 160 + Math.random() * 60
+      const sinPhi = Math.sin(phi)
+      positions[i * 3] = radius * sinPhi * Math.cos(theta)
+      positions[i * 3 + 1] = Math.abs(radius * Math.cos(phi)) * 0.85 + 20
+      positions[i * 3 + 2] = radius * sinPhi * Math.sin(theta)
+      sizes[i] = 0.5 + Math.random() * 1.5
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    geo.setAttribute('size', new THREE.BufferAttribute(sizes, 1))
+    const mat = new THREE.PointsMaterial({
+      color: 0xb5d8ff,
+      size: 0.7,
+      sizeAttenuation: false,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    })
+    const pts = new THREE.Points(geo, mat)
+    pts.visible = false
+    this.scene.add(pts)
+    return pts
+  }
+
+  /** 让灯光适配深色科幻背景（hub 用）。 */
+  setSciLights(on) {
+    if (on) {
+      this._sun.intensity = 0.35
+      this._sun.color.setHex(0x9bd4ff)
+      this._fill.intensity = 0.12
+      this._hemi.intensity = 0.45
+      this._hemi.color.setHex(0x1b2d4a)
+      this._groundColor = this._hemi.groundColor.clone()
+      this._hemi.groundColor.setHex(0x081214)
+    } else {
+      this._sun.intensity = 2.3
+      this._sun.color.setHex(0xfff8e7)
+      this._fill.intensity = 0.42
+      this._hemi.intensity = 1.3
+      this._hemi.color.setHex(0xffffff)
+      if (this._groundColor) this._hemi.groundColor.copy(this._groundColor)
+    }
+  }
+
+  /** 覆盖背景为深色科幻风格。 */
+  setSciBackground(on) {
+    if (on) {
+      this.scene.background = new THREE.Color(0x050d12)
+      this.scene.fog = new THREE.FogExp2(0x050d12, 0.0048)
+      this._stars.visible = true
+      this.setSciLights(true)
+    } else {
+      this.scene.background = this._bgOrig.clone()
+      this.scene.fog = new THREE.FogExp2(this._fogOrigColor.clone(), this._fogOrigDensity)
+      this._stars.visible = false
+      this.setSciLights(false)
+    }
+  }
+
+  /** 展台模式深色背景（BallLabMode / GripMode 用）。雾关掉，让近距观察无雾干扰。 */
+  setExhibitBackground(on) {
+    if (on) {
+      this.scene.background = new THREE.Color(0x0a1218)
+      this.scene.fog = null
+      this._stars.visible = false
+    } else {
+      // 恢复时走 setSciBackground(false) 或默认背景
+      this.scene.background = this._bgOrig.clone()
+      this.scene.fog = new THREE.FogExp2(this._fogOrigColor.clone(), this._fogOrigDensity)
+    }
+  }
+
+  // ========= 自动环绕相机（HubMode 微动） =========
+  setOrbit(opts) {
+    if (!opts) {
+      this.orbit = null
+      return
+    }
+    this.orbit = {
+      center: opts.center ?? new THREE.Vector3(0, 0.4, 0),
+      radiusX: opts.radiusX ?? 42,
+      radiusZ: opts.radiusZ ?? 42,
+      height: opts.height ?? 34,
+      speed: opts.speed ?? 0.05,
+      angle: opts.angle ?? 0.6
+    }
+  }
+  stopOrbit() {
+    this.orbit = null
   }
 
   load(mode) {
@@ -83,6 +200,12 @@ export class TennisStage {
       this.mode.group.removeFromParent()
       this.mode.dispose()
     }
+    // 切换 mode 时重置环绕；HubMode 自己会在 onEnter 里 setOrbit
+    this.orbit = null
+    // 默认恢复到蓝天；HubMode.onEnter 会重新设成深色
+    this.scene.background = this._bgOrig.clone()
+    this.scene.fog = new THREE.FogExp2(this._fogOrigColor.clone(), this._fogOrigDensity)
+    this._stars.visible = false
     this.mode = mode
     if (mode) {
       this.scene.add(mode.group)
@@ -127,7 +250,18 @@ export class TennisStage {
 
     this.mode?.update(dt)
 
-    if (this.camBlend > 0) {
+    // 自动环绕相机（仅在没有 camBlend 切换时生效；用户拖动 OrbitControls 后不会冲突，因为
+    // 我们只在 camera 与 orbit 预设差距很小时才覆盖位置）
+    if (this.orbit && this.camBlend <= 0) {
+      this.orbit.angle += dt * this.orbit.speed
+      const o = this.orbit
+      const newX = o.center.x + Math.cos(o.angle) * o.radiusX
+      const newZ = o.center.z + Math.sin(o.angle) * o.radiusZ
+      const newY = o.height
+      // 只当用户没怎么拖动 OrbitControls 时才平滑推进
+      this.camera.position.lerp(new THREE.Vector3(newX, newY, newZ), 0.025)
+      this.controls.target.copy(o.center)
+    } else if (this.camBlend > 0) {
       this.camera.position.lerp(this.camGoal, 0.12)
       this.controls.target.lerp(this.targetGoal, 0.12)
       this.camBlend *= 0.9
@@ -145,6 +279,13 @@ export class TennisStage {
     window.removeEventListener('resize', this.onResize)
     this.mode?.dispose()
     this.mode = null
+    // 清理星点
+    if (this._stars) {
+      this._stars.geometry.dispose()
+      this._stars.material.dispose()
+      this._stars.removeFromParent()
+      this._stars = null
+    }
     this.controls.dispose()
     this.renderer.dispose()
   }

@@ -23,9 +23,8 @@ export class BallLabMode extends TennisMode {
   }
 
   build() {
-    // 干净的深色展台
-    this.scene.background = new THREE.Color(0x0a1218)
-    this.scene.fog = null
+    // 干净的深色展台（通过 stage 统一管理背景，避免硬编码污染其它 mode）
+    this.stage.setExhibitBackground(true)
     const R = 0.52
 
     this.pedestal = new THREE.Mesh(
@@ -176,9 +175,8 @@ export class BallLabMode extends TennisMode {
     this.ball.dispose()
     this.pedestal.geometry.dispose()
     this.pedestal.material.dispose()
-    // 恢复场地天空背景，避免污染其它模式
-    this.scene.background = new THREE.Color(0x87ceeb)
-    this.scene.fog = new THREE.FogExp2(0x87ceeb, 0.0072)
+    // 通过 stage 统一恢复默认背景，避免硬编码污染其它 mode
+    this.stage.setExhibitBackground(false)
     super.dispose()
   }
 }

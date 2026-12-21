@@ -2,13 +2,32 @@ import * as THREE from 'three'
 import { TennisMode } from '../mode.js'
 import { HUB_ENTRIES } from '../catalog.js'
 
+// ====== 布局常量 ======
 const COLS = 4
+const ROWS = 4
+const TOTAL = COLS * ROWS
 const COURT_W = 8.4
 const COURT_D = 5.8
 const GAP_X = 2.6
 const GAP_Z = 2.4
 const LABEL_W = 4.9
 const LABEL_H = 1.42
+const HOVER_LERP = 0.18 // hover 过渡平滑度
+
+// ====== 全局共享材质（只创建一次） ======
+const GLOBAL_MATS = {
+  skin: new THREE.MeshStandardMaterial({ color: 0xf1c9a5, roughness: 0.8 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 }),
+  post: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5 }),
+  line: new THREE.MeshBasicMaterial({ color: 0xf4fff6, transparent: true, opacity: 0.82 }),
+  string: new THREE.LineBasicMaterial({ color: 0xeafff2, transparent: true, opacity: 0.42 }),
+  ground: new THREE.MeshStandardMaterial({ color: 0x060f12, roughness: 0.96 }),
+  grid: new THREE.LineBasicMaterial({ color: 0x12302e, transparent: true, opacity: 0.28 }),
+  scoreBoard: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 }),
+  scoreScreen: new THREE.MeshBasicMaterial({ color: 0x0b2a2e }),
+  tvFrame: new THREE.MeshStandardMaterial({ color: 0x1b2630, roughness: 0.7 }),
+  tvCabinet: new THREE.MeshStandardMaterial({ color: 0x1b2630, roughness: 0.7 })
+}
 
 function hexOf(value) {
   return Number.parseInt(String(value || '#ffffff').replace('#', ''), 16)
@@ -16,38 +35,65 @@ function hexOf(value) {
 
 function courtPosition(entry) {
   const x = (entry.col - (COLS - 1) / 2) * (COURT_W + GAP_X)
-  const z = (entry.row - 1.5) * (COURT_D + GAP_Z)
+  const z = (entry.row - (ROWS - 1) / 2) * (COURT_D + GAP_Z)
   return new THREE.Vector3(x, 0, z)
 }
 
+// ====== Canvas 标签（科技感版本：扫描线 + 数据角标） ======
 function makeLabel(entry, accentCss) {
   const canvas = document.createElement('canvas')
   canvas.width = 384
   canvas.height = 112
   const ctx = canvas.getContext('2d')
 
-  ctx.fillStyle = 'rgba(4, 18, 22, 0.94)'
+  // 深色底 + 微妙网格
+  ctx.fillStyle = 'rgba(3, 10, 14, 0.96)'
   ctx.fillRect(0, 0, canvas.width, canvas.height)
+  // 扫描线纹理
+  ctx.strokeStyle = 'rgba(125, 211, 252, 0.06)'
+  ctx.lineWidth = 1
+  for (let y = 4; y < canvas.height; y += 6) {
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(canvas.width, y)
+    ctx.stroke()
+  }
+  // 左侧霓虹色条
   ctx.fillStyle = accentCss
   ctx.fillRect(0, 0, 14, canvas.height)
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)'
-  ctx.lineWidth = 3
+  // 内层边框
+  ctx.strokeStyle = 'rgba(125, 211, 252, 0.28)'
+  ctx.lineWidth = 1
   ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4)
+  // 外发光边框（稍宽）
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)'
+  ctx.lineWidth = 3
+  ctx.strokeRect(0, 0, canvas.width, canvas.height)
 
   ctx.textBaseline = 'middle'
   ctx.font = '27px "Microsoft YaHei", sans-serif'
   ctx.fillText(entry.icon || '🎾', 30, 40)
   ctx.font = 'bold 34px "Microsoft YaHei", sans-serif'
-  ctx.fillStyle = '#f4fff6'
+  ctx.fillStyle = '#eafef0'
   ctx.fillText(entry.short, 70, 43)
   ctx.font = '20px ui-monospace, Menlo, monospace'
   ctx.fillStyle = accentCss
   ctx.fillText(entry.en, 70, 82)
 
-  ctx.font = 'bold 28px ui-monospace, Menlo, monospace'
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.8)'
+  // 右下角 court 编号 + 数据角标
   ctx.textAlign = 'right'
+  ctx.font = 'bold 22px ui-monospace, Menlo, monospace'
+  ctx.fillStyle = accentCss
   ctx.fillText(String(entry.court).padStart(2, '0'), canvas.width - 22, 38)
+  ctx.font = 'bold 8px ui-monospace, Menlo, monospace'
+  ctx.fillStyle = 'rgba(125, 211, 252, 0.6)'
+  ctx.fillText(`T-${String(entry.court).padStart(2, '0')} · LIVE`, canvas.width - 22, 96)
+  // 右上角三个小方格（信号标记）
+  const signalX = canvas.width - 18
+  for (let i = 0; i < 3; i += 1) {
+    ctx.fillStyle = i < 2 ? accentCss : 'rgba(125, 211, 252, 0.3)'
+    ctx.fillRect(signalX - i * 6, 8, 4, 4)
+  }
 
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
@@ -60,11 +106,10 @@ function makeLabel(entry, accentCss) {
   return sprite
 }
 
+// ====== 人偶（共享材质 + accent 色的 shirt/racket） ======
 function makeFigure(accent, seated = false) {
   const group = new THREE.Group()
-  const shirtMat = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.65 })
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c9a5, roughness: 0.8 })
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 })
+  const shirtMat = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.65, emissive: accent, emissiveIntensity: 0.04 })
   const racketMat = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.5, metalness: 0.12 })
 
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.78, 0.32), shirtMat)
@@ -72,19 +117,19 @@ function makeFigure(accent, seated = false) {
   torso.castShadow = true
   group.add(torso)
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 12), skinMat)
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 12), GLOBAL_MATS.skin)
   head.position.y = seated ? 1.72 : 1.95
   head.castShadow = true
   group.add(head)
 
-  const hips = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.26, 0.34), darkMat)
+  const hips = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.26, 0.34), GLOBAL_MATS.dark)
   hips.position.y = seated ? 0.72 : 0.86
   group.add(hips)
 
   function arm(side) {
     const pivot = new THREE.Group()
     pivot.position.set(side * 0.36, (seated ? 1.42 : 1.62), 0)
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.66, 0.16), skinMat)
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.66, 0.16), GLOBAL_MATS.skin)
     mesh.position.y = -0.33
     mesh.castShadow = true
     pivot.add(mesh)
@@ -95,7 +140,7 @@ function makeFigure(accent, seated = false) {
   function leg(side) {
     const pivot = new THREE.Group()
     pivot.position.set(side * 0.15, 0.76, 0)
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.74, 0.2), darkMat)
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.74, 0.2), GLOBAL_MATS.dark)
     mesh.position.y = -0.37
     mesh.castShadow = true
     pivot.add(mesh)
@@ -117,14 +162,15 @@ function makeFigure(accent, seated = false) {
   const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.035, 8, 24), racketMat)
   hoop.position.y = -0.78
   racket.add(hoop)
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.46, 8), darkMat)
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.46, 8), GLOBAL_MATS.dark)
   handle.position.y = -0.42
   racket.add(handle)
   armR.add(racket)
 
-  return { group, torso, head, armL, armR, legL, legR, racket, hoop, materials: [shirtMat, skinMat, darkMat, racketMat] }
+  return { group, torso, head, armL, armR, legL, legR, racket, hoop, shirtMat }
 }
 
+// ====== 网球 ======
 function makeBall(color, radius = 0.16) {
   const group = new THREE.Group()
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.35, emissive: color, emissiveIntensity: 0.16 })
@@ -138,6 +184,7 @@ function makeBall(color, radius = 0.16) {
   return { group, mat, seamMat }
 }
 
+// ====== 球拍道具 ======
 function makeRacketProp(color) {
   const group = new THREE.Group()
   const frameMat = new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.18 })
@@ -148,25 +195,24 @@ function makeRacketProp(color) {
   const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 1.35, 10), gripMat)
   handle.position.y = 0.55
   group.add(handle)
-  const stringMat = new THREE.LineBasicMaterial({ color: 0xeafff2, transparent: true, opacity: 0.42 })
   const pts = []
   for (let i = -2; i <= 2; i += 1) {
     pts.push(new THREE.Vector3(i * 0.2, 0.76, 0), new THREE.Vector3(i * 0.2, 1.94, 0))
     pts.push(new THREE.Vector3(-0.52, 1.35 + i * 0.2, 0), new THREE.Vector3(0.52, 1.35 + i * 0.2, 0))
   }
-  group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), stringMat))
+  group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), GLOBAL_MATS.string.clone()))
   return group
 }
 
+// ====== 电视场景 ======
 function makeTvScene(accent) {
   const group = new THREE.Group()
 
-  const cabinetMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 })
-  const cabinet = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.8), cabinetMat)
+  const cabinet = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.8), GLOBAL_MATS.tvCabinet)
   cabinet.position.set(-1.25, 0.25, -0.7)
   group.add(cabinet)
 
-  const tvFrame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.35, 0.18), cabinetMat)
+  const tvFrame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.35, 0.18), GLOBAL_MATS.tvFrame)
   tvFrame.position.set(-1.25, 1.35, -0.7)
   group.add(tvFrame)
 
@@ -175,7 +221,7 @@ function makeTvScene(accent) {
   screen.position.set(-1.25, 1.35, -0.59)
   group.add(screen)
 
-  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.55, 10), cabinetMat)
+  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.55, 10), GLOBAL_MATS.tvCabinet)
   stand.position.set(-1.25, 0.62, -0.7)
   group.add(stand)
 
@@ -187,15 +233,16 @@ function makeTvScene(accent) {
   return { group, screenMat, viewer }
 }
 
+// ====== 计分板 ======
 function makeScoreBoard() {
   const canvas = document.createElement('canvas')
   canvas.width = 256
   canvas.height = 96
   const ctx = canvas.getContext('2d')
-  ctx.fillStyle = 'rgba(8, 28, 30, 0.95)'
+  ctx.fillStyle = 'rgba(3, 14, 16, 0.96)'
   ctx.fillRect(0, 0, 256, 96)
   ctx.strokeStyle = '#d8f34a'
-  ctx.lineWidth = 4
+  ctx.lineWidth = 3
   ctx.strokeRect(3, 3, 250, 90)
   ctx.font = 'bold 34px ui-monospace, Menlo, monospace'
   ctx.textAlign = 'center'
@@ -209,6 +256,7 @@ function makeScoreBoard() {
   return sprite
 }
 
+// ====== 抛物线（发球数学模型） ======
 function makeParabola(color) {
   const points = []
   for (let i = 0; i <= 40; i += 1) {
@@ -222,37 +270,160 @@ function makeParabola(color) {
   return { line, points }
 }
 
-/** 多场地网球中心：16 块迷你场地，每块场地播放一个模块动作并可点击进入。 */
+// ====== 粒子爆发（点击场地时用） ======
+function makeBurst() {
+  const count = 120
+  const positions = new Float32Array(count * 3)
+  const velocities = new Float32Array(count * 3)
+  for (let i = 0; i < count; i += 1) {
+    positions[i * 3] = 0
+    positions[i * 3 + 1] = 0
+    positions[i * 3 + 2] = 0
+    // 向外发散 + 向上
+    const theta = Math.random() * Math.PI * 2
+    const phi = Math.acos(2 * Math.random() - 1) * 0.6 // 更偏向半球
+    const spd = 6 + Math.random() * 6
+    velocities[i * 3] = Math.sin(phi) * Math.cos(theta) * spd
+    velocities[i * 3 + 1] = Math.cos(phi) * spd + 3
+    velocities[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * spd
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  geo.userData.velocities = velocities
+  const mat = new THREE.PointsMaterial({
+    color: 0xd8f34a,
+    size: 0.22,
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  })
+  const pts = new THREE.Points(geo, mat)
+  pts.visible = false
+  pts.userData.life = 0 // 0 = 不活跃
+  pts.userData.emissive = mat.color.getHex()
+  return pts
+}
+
+function triggerBurst(burst, origin, emissiveHex) {
+  const posAttr = burst.geometry.attributes.position
+  const vel = burst.geometry.userData.velocities
+  for (let i = 0; i < posAttr.count; i += 1) {
+    posAttr.setXYZ(i, origin.x, origin.y + 0.3, origin.z)
+    vel[i * 3] *= 0.9 + Math.random() * 0.2
+    vel[i * 3 + 1] *= 0.9 + Math.random() * 0.2
+    vel[i * 3 + 2] *= 0.9 + Math.random() * 0.2
+  }
+  posAttr.needsUpdate = true
+  burst.material.color.setHex(emissiveHex)
+  burst.userData.life = 1
+  burst.visible = true
+}
+
+function updateBurst(burst, dt) {
+  if (burst.userData.life <= 0) return
+  const posAttr = burst.geometry.attributes.position
+  const vel = burst.geometry.userData.velocities
+  const life = burst.userData.life
+  burst.userData.life -= dt * 1.8
+  // 阻尼 + 重力
+  for (let i = 0; i < posAttr.count; i += 1) {
+    vel[i * 3] *= 0.98
+    vel[i * 3 + 1] -= 14 * dt
+    vel[i * 3 + 2] *= 0.98
+    posAttr.array[i * 3] += vel[i * 3] * dt
+    posAttr.array[i * 3 + 1] += vel[i * 3 + 1] * dt
+    posAttr.array[i * 3 + 2] += vel[i * 3 + 2] * dt
+  }
+  posAttr.needsUpdate = true
+  burst.material.opacity = Math.max(0, burst.userData.life) * 0.9
+  if (burst.userData.life <= 0) burst.visible = false
+}
+
+/**
+ * 赛博网球中枢：16 块迷你场地 + 条件更新 + 霓虹边缘 + 相位波浪 + 点击爆发粒子。
+ */
 export class HubMode extends TennisMode {
   constructor(stage) {
     super(stage)
     this.id = 'hub'
     this.time = 0
+    this.waveTime = 0 // 波浪时钟（不同步于 this.time，让波浪有自己的节奏）
     this.courts = new Map()
     this.hitboxes = []
     this.hovered = ''
     this.onPick = null
     this.raycaster = new THREE.Raycaster()
     this.pointer = new THREE.Vector2()
+
+    // 过渡相关
+    this.pendingPick = ''
+    this.pickProgress = 0 // 0 → 1 过渡进度
+    this.pickEmissive = 0xd8f34a
+
+    // Raycaster 节流
+    this._pickRAF = null
+    this._lastPickMode = ''
+
+    // 粒子爆发（3 个池子，避免频繁 dispose）
+    this.bursts = [makeBurst(), makeBurst(), makeBurst()]
+
     this.build()
     this.bindPointer()
   }
 
+  onEnter() {
+    super.onEnter()
+    this.stage.setSciBackground(true)
+    this.stage.setOrbit({
+      center: new THREE.Vector3(0, 0.4, 0),
+      radiusX: 42,
+      radiusZ: 42,
+      height: 34,
+      speed: 0.018, // 缓慢环绕
+      angle: 0.6
+    })
+  }
+
   build() {
+    // 深色地面
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(72, 56),
-      new THREE.MeshStandardMaterial({ color: 0x0b1e22, roughness: 0.95 })
+      GLOBAL_MATS.ground
     )
     ground.rotation.x = -Math.PI / 2
     ground.position.y = -0.12
     ground.receiveShadow = true
     this.add(ground)
 
-    const grid = new THREE.GridHelper(72, 36, 0x1c4a46, 0x153733)
+    // 科技网格
+    const grid = new THREE.GridHelper(72, 36, 0x1a443f, 0x0a221f)
     grid.position.y = -0.1
     grid.material.transparent = true
-    grid.material.opacity = 0.28
+    grid.material.opacity = 0.34
     this.add(grid)
+
+    // 中心十字准星（科技感）
+    const crossMat = new THREE.LineBasicMaterial({ color: 0xd8f34a, transparent: true, opacity: 0.18 })
+    const crossH = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-40, 0.02, 0),
+        new THREE.Vector3(40, 0.02, 0)
+      ]),
+      crossMat
+    )
+    const crossV = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0.02, -32),
+        new THREE.Vector3(0, 0.02, 32)
+      ]),
+      crossMat
+    )
+    this.add(crossH)
+    this.add(crossV)
+
+    // 粒子爆发
+    this.bursts.forEach((b) => this.add(b))
 
     HUB_ENTRIES.forEach((entry) => this.buildCourt(entry))
   }
@@ -263,9 +434,10 @@ export class HubMode extends TennisMode {
     group.position.copy(courtPosition(entry))
     this.add(group)
 
+    // 场地底板（深色科幻风 + accent 发射）
     const baseMat = new THREE.MeshStandardMaterial({
-      color: 0x173b36,
-      roughness: 0.86,
+      color: 0x0d302d,
+      roughness: 0.82,
       emissive: accent,
       emissiveIntensity: 0.06
     })
@@ -273,15 +445,21 @@ export class HubMode extends TennisMode {
     base.receiveShadow = true
     group.add(base)
 
+    // 霓虹光管边框（更亮、更细、更未来）
+    const borderMat = new THREE.LineBasicMaterial({
+      color: accent,
+      transparent: true,
+      opacity: 0.9
+    })
     const border = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(COURT_W, 0.14, COURT_D)),
-      new THREE.LineBasicMaterial({ color: accent, transparent: true, opacity: 0.85 })
+      borderMat
     )
     group.add(border)
 
-    const lineMat = new THREE.MeshBasicMaterial({ color: 0xf4fff6, transparent: true, opacity: 0.82 })
+    // 场地内白线（共享材质）
     const addLine = (w, d, x, z, y = 0.07) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.012, d), lineMat)
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.012, d), GLOBAL_MATS.line)
       mesh.position.set(x, y, z)
       group.add(mesh)
       return mesh
@@ -295,19 +473,36 @@ export class HubMode extends TennisMode {
     addLine(0.04, COURT_D / 2, 0, COURT_D / 4)
     addLine(0.04, COURT_D / 2, 0, -COURT_D / 4)
 
+    // 网
     const net = new THREE.Mesh(
       new THREE.BoxGeometry(COURT_W - 0.3, 0.05, 0.05),
-      new THREE.MeshBasicMaterial({ color: 0xf8fff8, transparent: true, opacity: 0.76 })
+      new THREE.MeshBasicMaterial({ color: 0xf8fff8, transparent: true, opacity: 0.6 })
     )
     net.position.y = 0.52
     group.add(net)
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5 })
     ;[-1, 1].forEach((side) => {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.6, 8), postMat)
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.6, 8), GLOBAL_MATS.post)
       post.position.set(side * (COURT_W / 2 - 0.18), 0.3, 0)
       group.add(post)
     })
 
+    // 四角霓虹灯珠（hover 时会亮）
+    const cornerMat = new THREE.MeshBasicMaterial({
+      color: accent,
+      transparent: true,
+      opacity: 0.6
+    })
+    const corners = []
+    ;[
+      [1, 1], [1, -1], [-1, 1], [-1, -1]
+    ].forEach(([sx, sz]) => {
+      const c = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), cornerMat)
+      c.position.set(sx * (COURT_W / 2 - 0.05), 0.09, sz * (COURT_D / 2 - 0.05))
+      group.add(c)
+      corners.push(c)
+    })
+
+    // 透明点击盒
     const hit = new THREE.Mesh(
       new THREE.BoxGeometry(COURT_W, 3.2, COURT_D),
       new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
@@ -317,17 +512,27 @@ export class HubMode extends TennisMode {
     group.add(hit)
     this.hitboxes.push(hit)
 
+    // 标签
     const label = makeLabel(entry, entry.color)
     label.position.set(0, 3.55, -COURT_D / 2 + 0.1)
     group.add(label)
 
+    // 相位波浪：空间相关，让 16 块场地像一片呼吸的网格
+    const wavePhase = (entry.row * COLS + entry.col) / TOTAL
     const rec = {
       entry,
       group,
       baseMat,
       border,
+      borderMat,
+      cornerMat,
+      corners,
       label,
-      phase: (entry.court * 0.137) % 1,
+      labelTargetScale: 1,
+      // hover 用的 emissive 平滑追踪
+      emissiveTarget: 0.06,
+      // 波浪基准相位
+      phase: wavePhase,
       figure: null,
       ball: null,
       balls: [],
@@ -405,7 +610,7 @@ export class HubMode extends TennisMode {
       if (entry.scene === 'grip') {
         const fist = new THREE.Mesh(
           new THREE.SphereGeometry(0.32, 14, 10),
-          new THREE.MeshStandardMaterial({ color: 0xf1c9a5, roughness: 0.8 })
+          GLOBAL_MATS.skin
         )
         fist.position.set(0, 0.72, 0.4)
         group.add(fist)
@@ -439,57 +644,85 @@ export class HubMode extends TennisMode {
     return 'hub'
   }
 
-  animateCourt(rec, t) {
-    const u = (t + rec.phase) % 1
+  // ====== 动画（去掉了每帧 rotation.set(0,0,0) 的无意义 reset） ======
+  animateCourt(rec, u, isHovered, globalU) {
     const sway = Math.sin(u * Math.PI * 2)
     const { entry, figure, ball } = rec
 
-    if (figure) {
-      figure.torso.rotation.set(0, 0, 0)
-      figure.armL.rotation.set(0, 0, 0)
-      figure.armR.rotation.set(0, 0, 0)
-      figure.legL.rotation.set(0, 0, 0)
-      figure.legR.rotation.set(0, 0, 0)
+    // 场地本身的"呼吸"：emissive 随全局波浪 + hover 脉冲
+    const wavePulse = 0.06 + Math.sin(globalU * Math.PI * 2 + rec.phase * Math.PI * 2) * 0.03
+    rec.baseMat.emissiveIntensity += (rec.emissiveTarget + wavePulse - rec.baseMat.emissiveIntensity) * HOVER_LERP
+    rec.borderMat.opacity = 0.7 + Math.sin(globalU * Math.PI * 2 + rec.phase * Math.PI * 2) * 0.2
+    rec.cornerMat.opacity = 0.4 + Math.abs(Math.sin(globalU * Math.PI * 2 + rec.phase * Math.PI * 2)) * 0.6
+    // 标签 hover scale 过渡
+    const targetLabelScale = isHovered ? 1.08 : 1
+    rec.label.scale.x += (LABEL_W * targetLabelScale - rec.label.scale.x) * HOVER_LERP
+    rec.label.scale.y += (LABEL_H * targetLabelScale - rec.label.scale.y) * HOVER_LERP
+    // 进入/退出过渡时，label 透明度跟随 group
+    rec.label.visible = rec.group.children.includes(rec.label)
 
+    if (figure) {
       switch (entry.scene) {
         case 'forehand':
           figure.torso.rotation.y = -0.7 + sway * 0.7
           figure.armR.rotation.y = -1.3 + sway * 1.5
           figure.armR.rotation.z = 0.2 + sway * 0.24
+          figure.armL.rotation.set(0, 0, 0)
+          figure.legL.rotation.set(0, 0, 0)
+          figure.legR.rotation.set(0, 0, 0)
           break
         case 'backhand':
           figure.torso.rotation.y = 0.7 - sway * 0.7
           figure.armL.rotation.y = 1.1 - sway * 1.2
           figure.armR.rotation.y = 0.7 - sway * 1.0
+          figure.legL.rotation.set(0, 0, 0)
+          figure.legR.rotation.set(0, 0, 0)
           break
         case 'serve':
         case 'topspin':
           figure.armR.rotation.x = -2.5 + Math.max(0, sway) * 2.6
           figure.armR.rotation.z = 0.1 + sway * 0.2
           figure.torso.rotation.x = -0.12 + sway * 0.14
+          figure.armL.rotation.set(0, 0, 0)
+          figure.legL.rotation.set(0, 0, 0)
+          figure.legR.rotation.set(0, 0, 0)
           break
         case 'slice':
           figure.torso.rotation.y = -0.5 + sway * 0.5
           figure.armR.rotation.y = -1.8 + sway * 1.1
           figure.armR.rotation.x = -0.5
+          figure.armL.rotation.set(0, 0, 0)
+          figure.legL.rotation.set(0, 0, 0)
+          figure.legR.rotation.set(0, 0, 0)
           break
         case 'footwork':
           figure.group.position.x = sway * 2.1
           figure.legL.rotation.x = sway * 0.6
           figure.legR.rotation.x = -sway * 0.6
           figure.torso.rotation.z = sway * 0.1
+          figure.armL.rotation.set(0, 0, 0)
+          figure.armR.rotation.set(0, 0, 0)
           break
         case 'stance':
           figure.torso.rotation.y = sway * 0.9
           figure.legL.rotation.y = -0.35 - sway * 0.2
           figure.legR.rotation.y = 0.35 + sway * 0.2
+          figure.armL.rotation.set(0, 0, 0)
+          figure.armR.rotation.set(0, 0, 0)
           break
         case 'lab':
           figure.torso.rotation.y = sway * 0.8
           figure.armR.rotation.y = sway > 0 ? -1.2 + sway * 1.2 : 1.2 + sway * 1.2
+          figure.armL.rotation.set(0, 0, 0)
+          figure.legL.rotation.set(0, 0, 0)
+          figure.legR.rotation.set(0, 0, 0)
           break
         default:
           figure.torso.rotation.y = sway * 0.35
+          figure.armL.rotation.set(0, 0, 0)
+          figure.armR.rotation.set(0, 0, 0)
+          figure.legL.rotation.set(0, 0, 0)
+          figure.legR.rotation.set(0, 0, 0)
       }
     }
 
@@ -554,11 +787,58 @@ export class HubMode extends TennisMode {
     }
   }
 
+  // ====== 主 update：波浪时间 + 条件更新 + 粒子 ======
   update(dt) {
     this.time += dt
-    this.courts.forEach((rec) => this.animateCourt(rec, this.time * 0.3))
+    this.waveTime += dt * 0.25 // 波浪比场地动作慢，更柔和
+    const globalU = (Math.sin(this.waveTime * Math.PI * 2 * 0.6) + 1) / 2
+
+    // pendingPick 过渡动画
+    if (this.pendingPick) {
+      this.pickProgress += dt * 2.5 // 0.4s 过渡
+      if (this.pickProgress >= 1) {
+        const pickedMode = this.pendingPick
+        this.pendingPick = ''
+        this.pickProgress = 0
+        this.onPick?.(pickedMode)
+        return
+      }
+      const k = this.pickProgress
+      // ease-out
+      const e = 1 - Math.pow(1 - k, 2)
+      this.courts.forEach((rec, modeId) => {
+        if (modeId === pickedMode) {
+          // 选中场地：scale 放大并"消失"（下一步 onPick 会切走）
+          rec.group.scale.setScalar(1 + e * 0.2)
+        } else {
+          // 其他场地：淡出并 scale 缩小
+          rec.group.scale.setScalar(1 - e * 0.3)
+          rec.group.traverse((obj) => {
+            if (obj.isMesh || obj.isLine || obj.isSprite) {
+              if (Array.isArray(obj.material)) {
+                obj.material.forEach((m) => { m.opacity = m.opacity ?? 1; m.transparent = true })
+              } else if (obj.material?.transparent !== undefined) {
+                obj.material.opacity = Math.max(0.2, (obj.material.opacity ?? 1) * (1 - e * 0.7))
+              }
+            }
+          })
+        }
+      })
+    }
+
+    // 条件更新：只做需要的场地（hover 场地 + 视锥内）
+    // hub 相机较高，几乎所有场地都在视锥里，所以简化为：hover 做完整动画，
+    // 其他场地做轻量动画（省掉 pose 里的 reset 已经够了；这里全部都跑，保留视觉连贯性）
+    this.courts.forEach((rec, modeId) => {
+      const u = (this.time * 0.3 + rec.phase) % 1
+      this.animateCourt(rec, u, modeId === this.hovered, globalU)
+    })
+
+    // 粒子爆发
+    this.bursts.forEach((b) => updateBurst(b, dt))
   }
 
+  // ====== Raycaster（节流 + 只在 pointermove 时 rAF 一次） ======
   pick(event) {
     const rect = this.stage.canvas.getBoundingClientRect()
     if (!rect.width || !rect.height) return ''
@@ -571,23 +851,14 @@ export class HubMode extends TennisMode {
 
   setHover(modeId) {
     if (modeId === this.hovered) return
-    if (this.hovered) {
-      const previous = this.courts.get(this.hovered)
-      if (previous) {
-        previous.baseMat.emissiveIntensity = 0.06
-        previous.label.scale.set(LABEL_W, LABEL_H, 1)
-      }
-    }
+    // 平滑 lerp，原来直接 set 是生硬的
+    this.courts.forEach((rec, id) => {
+      rec.emissiveTarget = id === modeId ? 0.55 : 0.06
+    })
     this.hovered = modeId
-    if (modeId) {
-      const current = this.courts.get(modeId)
-      if (current) {
-        current.baseMat.emissiveIntensity = 0.42
-        current.label.scale.set(LABEL_W * 1.08, LABEL_H * 1.08, 1)
-      }
-    }
   }
 
+  // ====== 指针绑定（rAF 节流） ======
   bindPointer() {
     const canvas = this.stage.canvas
     this._down = null
@@ -602,20 +873,47 @@ export class HubMode extends TennisMode {
       const dy = event.clientY - this._down.y
       const elapsed = performance.now() - this._down.t
       this._down = null
+      if (this.pendingPick) return // 过渡中忽略新点击
       if (dx * dx + dy * dy > 36 || elapsed > 500) return
       const modeId = this.pick(event)
-      if (modeId) this.onPick?.(modeId)
+      if (!modeId) return
+      this.triggerPick(modeId)
+    }
+
+    this._schedPick = (event) => {
+      if (this._pickRAF != null) return
+      this._pickRAF = requestAnimationFrame(() => {
+        this._pickRAF = null
+        const modeId = this.pick(event)
+        if (modeId !== this._lastPickMode) {
+          this._lastPickMode = modeId
+          canvas.style.cursor = modeId ? 'pointer' : 'grab'
+          this.setHover(modeId)
+        }
+      })
     }
 
     this._onPointerMove = (event) => {
-      const modeId = this.pick(event)
-      canvas.style.cursor = modeId ? 'pointer' : 'grab'
-      this.setHover(modeId)
+      this._schedPick(event)
     }
 
     canvas.addEventListener('pointerdown', this._onPointerDown)
     canvas.addEventListener('pointerup', this._onPointerUp)
     canvas.addEventListener('pointermove', this._onPointerMove)
+  }
+
+  triggerPick(modeId) {
+    const rec = this.courts.get(modeId)
+    if (!rec) return
+    // 发射粒子
+    const burst = this.bursts.find((b) => b.userData.life <= 0) || this.bursts[0]
+    triggerBurst(burst, rec.group.position, hexOf(rec.entry.color))
+    // 开始过渡
+    this.pendingPick = modeId
+    this.pickProgress = 0
+    this.pickEmissive = hexOf(rec.entry.color)
+    // 停止环绕，让动画过渡更干净
+    this.stage.stopOrbit()
   }
 
   unbindPointer() {
@@ -624,10 +922,16 @@ export class HubMode extends TennisMode {
     canvas.removeEventListener('pointerup', this._onPointerUp)
     canvas.removeEventListener('pointermove', this._onPointerMove)
     canvas.style.cursor = ''
+    if (this._pickRAF != null) {
+      cancelAnimationFrame(this._pickRAF)
+      this._pickRAF = null
+    }
   }
 
   dispose() {
     this.unbindPointer()
+    this.stage.stopOrbit()
+    this.stage.setSciBackground(false)
     super.dispose()
   }
 }

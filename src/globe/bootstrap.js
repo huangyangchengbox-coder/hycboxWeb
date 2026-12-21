@@ -327,6 +327,9 @@ export function mountGlobeApp({
     },
     dispose,
     enterMoon: () => activeEngine?.enterMoon?.(),
-    exitMoon: (instant) => activeEngine?.exitMoon?.(instant)
+    exitMoon: (instant) => activeEngine?.exitMoon?.(instant),
+    // 进入太空时暂停地球引擎渲染，返回地球时恢复——避免两套 WebGL 上下文同时满帧运行。
+    pause: () => activeEngine?.pause?.(),
+    resume: () => activeEngine?.resume?.()
   }
 }

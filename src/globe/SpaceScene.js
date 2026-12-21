@@ -584,6 +584,8 @@ export class SpaceScene {
     const tick = () => {
       if (this.isDisposed) return
       this.animationId = requestAnimationFrame(tick)
+      // 后台标签页跳过整帧渲染，恢复可见时下一帧自动继续。
+      if (document.hidden) return
       this.t += 1
 
       if (this.dive) {

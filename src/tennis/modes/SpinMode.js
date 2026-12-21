@@ -15,6 +15,25 @@ const TYPES = [
 const LANE = 2.4
 
 export class SpinMode extends TennisMode {
+  // 类级共享几何：9 根 arrow 只用到 1 份 shaft buffer + 1 份 cone
+  static _sharedShaftGeo = null
+  static _sharedHeadGeo = null
+  static _getShaftGeo() {
+    if (!SpinMode._sharedShaftGeo) {
+      SpinMode._sharedShaftGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 1, 0)
+      ])
+    }
+    return SpinMode._sharedShaftGeo
+  }
+  static _getHeadGeo() {
+    if (!SpinMode._sharedHeadGeo) {
+      SpinMode._sharedHeadGeo = new THREE.ConeGeometry(0.035, 0.1, 8)
+    }
+    return SpinMode._sharedHeadGeo
+  }
+
   constructor(stage) {
     super(stage)
     this.id = 'spin'
@@ -25,6 +44,12 @@ export class SpinMode extends TennisMode {
     this.playing = true
     this.speed = 0.55
     this.lanes = []
+    // 预分配 5 个临时向量，project 里复用，避免每帧 GC
+    this._vecA = new THREE.Vector3()
+    this._vecB = new THREE.Vector3()
+    this._vecC = new THREE.Vector3()
+    this._dir  = new THREE.Vector3(0, 1, 0)   // setArrow 里的单位基向量
+    this._up   = new THREE.Vector3(0, 1, 0)
     this.build()
     this.rebuild()
   }
@@ -65,13 +90,10 @@ export class SpinMode extends TennisMode {
 
   buildArrow(color) {
     const group = new THREE.Group()
-    const shaftGeo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(0, 1, 0)
-    ])
+    const shaftGeo = SpinMode._getShaftGeo()
     const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95 })
     const shaft = new THREE.Line(shaftGeo, mat)
-    const headGeo = new THREE.ConeGeometry(0.035, 0.1, 8)
+    const headGeo = SpinMode._getHeadGeo()
     const headMat = new THREE.MeshBasicMaterial({ color })
     const head = new THREE.Mesh(headGeo, headMat)
     head.position.y = 1
@@ -82,6 +104,7 @@ export class SpinMode extends TennisMode {
     return { group, shaft, head, mat, headMat, headGeo, shaftGeo }
   }
 
+  /** 用预分配 _dir 避免每帧 .clone()。origin 要求是调用方自己持有的向量。 */
   setArrow(arrow, origin, direction, length) {
     if (!direction || direction.lengthSq() < 1e-7 || length < 0.01) {
       arrow.group.visible = false
@@ -89,8 +112,9 @@ export class SpinMode extends TennisMode {
     }
     arrow.group.visible = this.showForces
     arrow.group.position.copy(origin)
-    const dir = direction.clone().normalize()
-    arrow.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir)
+    // _dir = direction 归一化，复用对象避免 GC
+    this._dir.copy(direction).normalize()
+    arrow.group.quaternion.setFromUnitVectors(this._up, this._dir)
     arrow.head.position.y = length
     arrow.head.scale.setScalar(Math.min(1.4, 0.7 + length * 0.5))
     arrow.shaft.scale.y = length
@@ -120,6 +144,7 @@ export class SpinMode extends TennisMode {
     // 三条弹道同一起点、同一初速，只有旋转不同——这样对比才有说服力
     const base = { x: 0, y: 5.5, z: 14.5 }
     for (const lane of this.lanes) {
+      lane._idx = 1
       const omega = rpmToRad(this.rpm) * lane.type.sign
       const spin = new THREE.Vector3(omega, 0, 0)
       const result = simulateTrajectory({
@@ -147,10 +172,14 @@ export class SpinMode extends TennisMode {
 
   sample(lane, t) {
     const points = lane.flight
-    let i = 1
-    while (i < points.length && points[i].t < t) i += 1
-    const a = points[Math.max(0, i - 1)]
-    const b = points[i] || a
+    const n = points.length
+    let idx = lane._idx || 1
+    while (idx < n && points[idx].t < t) idx += 1
+    while (idx > 1 && points[idx - 1].t >= t) idx -= 1
+    if (idx >= n) idx = n - 1
+    lane._idx = idx
+    const a = points[Math.max(0, idx - 1)]
+    const b = points[idx] || a
     const span = Math.max(1e-4, b.t - a.t)
     const k = Math.max(0, Math.min(1, (t - a.t) / span))
     return {
@@ -226,18 +255,33 @@ export class SpinMode extends TennisMode {
       // 按 dt 归一化自转，避免 30Hz 与 60Hz 下转速差一倍
       lane.ball.group.rotation.y += 1.2 * dt * (lane.type.sign || 1)
       if (this.showForces) {
-        const vel = new THREE.Vector3(point.vx, point.vy, point.vz)
-        const origin = new THREE.Vector3(point.x, point.y, point.z)
+        // —— 临时槽分配 ——
+        // _vecA : vel（保留到 setArrow 前再用完）
+        // _vecB : origin
+        // _vecC : gravity
+        // _dir  : drag 的计算临时槽（setArrow 内部会 _dir.copy(direction)，所以 drag 必须先算完再进 setArrow）
+        const vel = this._vecA.set(point.vx, point.vy, point.vz)
+        const origin = this._vecB.set(point.x, point.y, point.z)
         const speed = Math.max(vel.length(), 1)
-        const gravity = new THREE.Vector3(0, -9.81, 0).multiplyScalar(0.16)
-        const drag = vel.clone().normalize().multiplyScalar(-0.55 * speed * 0.16)
-        const cross = new THREE.Vector3().crossVectors(lane.spin, vel)
-        const magnus = cross.lengthSq() > 1e-8
-          ? cross.normalize().multiplyScalar(0.5 * speed * 0.16)
-          : new THREE.Vector3()
-        this.setArrow(lane.arrows.gravity, origin.clone(), gravity, gravity.length())
-        this.setArrow(lane.arrows.drag, origin.clone(), drag, drag.length())
-        this.setArrow(lane.arrows.magnus, origin.clone(), magnus, magnus.length())
+        const gLen = 9.81 * 0.16
+        const gravity = this._vecC.set(0, -gLen / 0.16, 0).multiplyScalar(0.16)
+        // gravity 现在是 (0, -1.5696, 0)，length = gLen
+        const drag = this._dir.set(point.vx, point.vy, point.vz).normalize().multiplyScalar(-0.55 * speed * 0.16)
+        // drag 已算完，可以安全用 cross 了：cross 重新用 _vecC 算
+        const cross = this._vecC.set(0, 0, 0).crossVectors(lane.spin, vel)
+        const magnusLen2 = cross.lengthSq()
+        const magnusLen = magnusLen2 > 1e-8 ? Math.sqrt(magnusLen2) : 0
+        if (magnusLen2 > 1e-8) cross.normalize().multiplyScalar(0.5 * speed * 0.16)
+        // 现在三个力向量都在不同的槽里，安全
+        this.setArrow(lane.arrows.gravity, origin, gravity, gLen)
+        // drag 占用了 _dir，但传进去后 setArrow 会 _dir.copy(drag)，自己 copy 自己也行
+        // 更稳妥：drag 算完立即转存到 cross 或新建一个槽？其实 self-copy 没问题
+        this.setArrow(lane.arrows.drag, this._vecB.set(point.x, point.y, point.z), drag, 0.55 * speed * 0.16)
+        if (magnusLen > 0) {
+          this.setArrow(lane.arrows.magnus, this._vecB.set(point.x, point.y, point.z), cross, 0.5 * speed * 0.16)
+        } else {
+          lane.arrows.magnus.group.visible = false
+        }
       } else {
         Object.values(lane.arrows).forEach((arrow) => { arrow.group.visible = false })
       }
@@ -274,14 +318,22 @@ export class SpinMode extends TennisMode {
       lane.blob.dispose()
       lane.trail.dispose()
       Object.values(lane.arrows).forEach((arrow) => {
-        arrow.shaftGeo.dispose()
+        // shaftGeo / headGeo 是类级共享，只 dispose 材质
         arrow.mat.dispose()
-        arrow.headGeo.dispose()
         arrow.headMat.dispose()
       })
       lane.label.material.map.dispose()
       lane.label.material.dispose()
     })
+    // 最后一个 SpinMode dispose 时，释放共享几何
+    if (SpinMode._sharedShaftGeo) {
+      SpinMode._sharedShaftGeo.dispose()
+      SpinMode._sharedShaftGeo = null
+    }
+    if (SpinMode._sharedHeadGeo) {
+      SpinMode._sharedHeadGeo.dispose()
+      SpinMode._sharedHeadGeo = null
+    }
     this.axis.geometry.dispose()
     this.axis.material.dispose()
     this.court.dispose()

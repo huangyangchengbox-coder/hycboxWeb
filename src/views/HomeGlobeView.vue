@@ -295,6 +295,8 @@ async function enterSpace() {
   if (inSpace.value || onMoon.value || !spaceCanvasRef.value) return
   if (onMoon.value) leaveMoon()
   inSpace.value = true
+  // 地球画布即将隐藏：暂停地球引擎，避免与太空场景两套 WebGL 同时满帧渲染
+  globeApi?.pause?.()
   spaceMode.value = 'galaxies'
   insideTarget.value = false
   insideKind.value = null
@@ -365,6 +367,8 @@ function exitInside() {
 
 function leaveSpace() {
   inSpace.value = false
+  // 回到地球画布：先恢复地球引擎渲染，再释放太空场景
+  globeApi?.resume?.()
   spaceMode.value = 'galaxies'
   spaceLabels.value = []
   insideTarget.value = false

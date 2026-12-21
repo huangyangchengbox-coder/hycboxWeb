@@ -127,7 +127,7 @@ export class GearMode extends TennisMode {
     const offset = new THREE.Vector3(-0.685 / 2, 0, 0)
     this.racket.group.position.copy(offset)
     this.holder.add(this.racket.group)
-    this.holder.updateMatrixWorld(true)
+    this.holder.updateMatrixWorld()
     this.applyOffset()
   }
 

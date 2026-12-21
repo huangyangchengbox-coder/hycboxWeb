@@ -3191,21 +3191,22 @@ table.data th {
   pointer-events: none;
   overflow: hidden;
   background:
-    radial-gradient(circle at 50% 45%, rgba(7, 28, 27, 0.08) 0 22%, rgba(4, 18, 19, 0.52) 60%, rgba(2, 10, 12, 0.84) 100%),
-    linear-gradient(180deg, rgba(5, 24, 24, 0.72), rgba(5, 24, 24, 0.08) 32%, rgba(5, 24, 24, 0.16) 68%, rgba(5, 24, 24, 0.8));
+    radial-gradient(ellipse at 50% 30%, rgba(3, 15, 22, 0.55) 0 30%, rgba(2, 10, 14, 0.12) 55%, rgba(1, 5, 8, 0.72) 100%),
+    radial-gradient(ellipse at 50% 95%, rgba(40, 80, 100, 0.25) 0 20%, transparent 50%),
+    linear-gradient(180deg, rgba(5, 20, 28, 0.55), rgba(2, 10, 14, 0.05) 32%, rgba(2, 10, 14, 0.18) 68%, rgba(2, 8, 12, 0.6));
 }
 
 .hub-screen::before {
   content: '';
   position: absolute;
   left: 50%;
-  top: 48%;
-  width: min(66vw, 820px);
-  height: min(66vw, 820px);
+  top: 50%;
+  width: min(72vw, 900px);
+  height: min(72vw, 900px);
   transform: translate(-50%, -50%);
-  border: 1px solid rgba(216, 243, 74, 0.16);
+  border: 1px solid rgba(216, 243, 74, 0.18);
   border-radius: 50%;
-  box-shadow: 0 0 90px rgba(216, 243, 74, 0.08) inset;
+  box-shadow: 0 0 120px rgba(216, 243, 74, 0.06) inset, 0 0 80px rgba(125, 211, 252, 0.04);
   animation: hubBreath 6s ease-in-out infinite;
 }
 
@@ -3213,13 +3214,21 @@ table.data th {
   content: '';
   position: absolute;
   left: 50%;
-  top: 48%;
-  width: min(43vw, 540px);
-  height: min(43vw, 540px);
+  top: 50%;
+  width: min(46vw, 580px);
+  height: min(46vw, 580px);
   transform: translate(-50%, -50%);
-  border: 1px dashed rgba(125, 211, 252, 0.18);
+  border: 1px dashed rgba(125, 211, 252, 0.2);
   border-radius: 50%;
-  animation: hubSpin 24s linear infinite;
+  animation: hubSpin 28s linear infinite;
+}
+
+/* 再加一层四角扫光，强化科技感 */
+.hub-screen {
+  --corner-glow: linear-gradient(135deg, transparent 50%, rgba(216, 243, 74, 0.04) 100%);
+}
+.hub-screen::before {
+  mask-image: radial-gradient(ellipse at 50% 50%, black 40%, transparent 92%);
 }
 
 .hub-head {

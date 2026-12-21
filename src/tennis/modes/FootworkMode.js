@@ -206,12 +206,10 @@ export class FootworkMode extends TennisMode {
     this.player.legs[1].rotation.x = 0.16 - bob * 2
     this.player.elbow.rotation.y = s.stepType === 'hit' ? 0.1 : 0.55
     this.racket.hoopGroup.rotation.set(0, s.stepType === 'hit' ? -0.5 : 0, 0)
-    this.racket.setPocket(0)
-
     // 球沿场景路线走；临近击球时收到拍面甜区，避免球停在脚边、拍子挥空
     const ball = this.ballAt(p)
     this.ballObj.group.position.set(ball.x, ball.height, this.toWorldZ(ball.y))
-    this.player.group.updateMatrixWorld(true)
+    this.player.group.updateMatrixWorld()
     const sweet = this.liveSweet || (this.liveSweet = new THREE.Vector3())
     this.racket.sweetSpot.getWorldPosition(sweet)
     const tHit = hitTimeOf(this.scenario)

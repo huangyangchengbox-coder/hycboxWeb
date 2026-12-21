@@ -124,6 +124,7 @@ export class EngineClassic {
     this.canvas = canvas
     this.animationId = 0
     this.isDisposed = false
+    this.isPaused = false
     this.onLocationsUpdate = null
     /** @type {(phase: string, meta: any) => void} */
     this.onMoonChange = null
@@ -294,9 +295,19 @@ export class EngineClassic {
     )
   }
 
+  pause() {
+    this.isPaused = true
+  }
+
+  resume() {
+    this.isPaused = false
+  }
+
   start() {
     const tick = () => {
       this.animationId = requestAnimationFrame(tick)
+      // 后台标签页或进入太空后跳过整帧渲染，恢复可见时下一帧自动继续。
+      if (this.isPaused || document.hidden) return
       const moonBusy = updateMoonDive(
         this.moonExplore,
         this.camera,
