@@ -27,6 +27,9 @@ export class LabMode extends TennisMode {
     this._contactDelta = new THREE.Vector3()
     // 临时向量，避免每帧 new
     this._tmpDelta = new THREE.Vector3()
+    // 拍线回弹状态
+    this._pocketRelax = 0
+    this._pocketPeak = 0
     this.forceOn = true
     this.forceProfile = null
     this.stringMu = CONTACT_MODEL.mu
@@ -209,7 +212,11 @@ export class LabMode extends TennisMode {
     this.player.elbow.rotation.y = 0.22 + flex.elbow
     this.racket.hoopGroup.rotation.y = flex.face
     this.racket.hoopGroup.rotation.x = -flex.face * 0.25
-    this.racket.setPocket(flex.string)
+    // ★ pocket 回弹期间（_pocketRelax > 0 且 < 1）让 applyProgress 接管 setPocket，
+    // applyPose 不要覆盖；回弹完成（>= 1）后也保持归零
+    if (this._pocketRelax === undefined || this._pocketRelax === 0) {
+      this.racket.setPocket(flex.string)
+    }
   }
 
   computeSwingPath() {
@@ -473,6 +480,8 @@ export class LabMode extends TennisMode {
     const total = this.clockSeconds()
     const seconds = progress * total
     const swingT = Math.min(1, seconds / shot.duration)
+    const flex = racketFlex(swingT, shot.contactAt, shot.flex)
+
     this.applyPose(swingT)
 
     const contactTime = shot.contactAt * shot.duration
@@ -484,14 +493,17 @@ export class LabMode extends TennisMode {
     this.racket.sweetSpot.getWorldPosition(this.liveSweet)
 
     if (seconds < contactTime - meet) {
+      // ★ 来球从线性 → 抛物线：加一个 sin 突起，有重力感
       const k = seconds / Math.max(contactTime - meet, 0.001)
       const from = shot.approach
       const to = this.contactWorld
-      this.ballObj.group.position.set(
-        from.x + (to.x - from.x) * k,
-        from.y + (to.y - from.y) * k,
-        from.z + (to.z - from.z) * k
-      )
+      // 线性插值 x/z
+      const x = from.x + (to.x - from.x) * k
+      const z = from.z + (to.z - from.z) * k
+      // y：线性 + 负 sin 突起（从下往上飞，抛物线）
+      const linearY = from.y + (to.y - from.y) * k
+      const rise = Math.sin(k * Math.PI) * 0.35    // 拱高 35cm
+      this.ballObj.group.position.set(x, linearY + rise, z)
       this.trail.clear()
       this.arc.clear()
       this.ballObj.group.scale.set(1, 1, 1)
@@ -509,14 +521,29 @@ export class LabMode extends TennisMode {
       this.ballObj.group.scale.set(1 - squeeze * 0.18, 1 + squeeze * 0.1, 1 - squeeze * 0.18)
       this.trail.clear()
       this.arc.clear()
+      // ★ 记录 pocket 峰值（触球瞬间的拍线弯曲量），出球阶段从这个固定值回弹到 0
+      this._pocketPeak = flex.string
+      this._pocketRelax = 0
     } else {
       flown = seconds - (contactTime + pocket)
       this.ballObj.group.scale.set(1, 1, 1)
       const point = this.sampleFlight(flown)
       this.ballObj.group.position.set(point.x, point.y, point.z)
       this.trail.fill(this.flight, point.index)
-      // 用 start 偏移代替 slice，避免每帧复制整段轨迹
       this.arc.fill(this.flight, 40, point.index)
+
+      // ★ pocket 结束后拍线回弹（~70ms 缓动从 _pocketPeak → 0）
+      // 注意：这段要放在 applyPose 之后、head 跟随之前执行
+      // applyPose 里的 flex.string 会随 swingT 衰减到 0，所以我们用 _pocketPeak 固定值
+      if (this._pocketRelax < 1) {
+        this._pocketRelax = Math.min(1, this._pocketRelax + 0.065)
+        const ease = this._pocketRelax * this._pocketRelax * (3 - 2 * this._pocketRelax)
+        this.racket.setPocket(this._pocketPeak * (1 - ease))
+      } else {
+        // 回弹完成，之后让 applyPose 的 flex.string 接管（此时已经趋近 0）
+        this.racket.strings.position.z = 0
+        this.racket.strings.scale.set(1, 1, 1)
+      }
     }
 
     this.ballObj.group.rotation.x = flown * 9
@@ -525,8 +552,15 @@ export class LabMode extends TennisMode {
     const pos = this.ballObj.group.position
     this.shadow.update(pos.x, pos.y, pos.z)
 
+    // ★ 头跟随：yaw（左右）+ pitch（上下）
     const local = this.player.group.worldToLocal(pos.clone())
-    this.player.head.rotation.y = clamp(Math.atan2(-local.x, -local.z), -0.55, 0.55)
+    const targetYaw = clamp(Math.atan2(-local.x, -local.z), -0.55, 0.55)
+    // pitch：local.y 越大（球越高）头越仰（负 pitch），local.y 为负时头微低
+    const targetPitch = clamp(-local.y * 0.28, -0.4, 0.18)
+    // 平滑跟随（指数插值，不硬切）
+    const smooth = 0.15
+    this.player.head.rotation.y += (targetYaw - this.player.head.rotation.y) * smooth
+    this.player.head.rotation.x += (targetPitch - this.player.head.rotation.x) * smooth
 
     this.court.deform(this.netHit, this.netHit ? flown - this.netHit.t : -1)
     this.updateEffects(flown)
