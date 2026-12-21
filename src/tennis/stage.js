@@ -171,11 +171,13 @@ export class TennisStage {
       this.scene.background = new THREE.Color(0x050d12)
       this.scene.fog = new THREE.FogExp2(0x050d12, 0.0048)
       this._stars.visible = true
+      this.scene.environmentIntensity = 0.35   // ★ P1-12: 深色 hub 下调全局反射
       this.setSciLights(true)
     } else {
       this.scene.background = this._bgOrig.clone()
       this.scene.fog = new THREE.FogExp2(this._fogOrigColor.clone(), this._fogOrigDensity)
       this._stars.visible = false
+      this.scene.environmentIntensity = 1.0    // ★ 恢复默认
       this.setSciLights(false)
     }
   }
@@ -186,10 +188,11 @@ export class TennisStage {
       this.scene.background = new THREE.Color(0x0a1218)
       this.scene.fog = null
       this._stars.visible = false
+      this.scene.environmentIntensity = 0.28   // ★ P1-12: 展台更暗
     } else {
-      // 恢复时走 setSciBackground(false) 或默认背景
       this.scene.background = this._bgOrig.clone()
       this.scene.fog = new THREE.FogExp2(this._fogOrigColor.clone(), this._fogOrigDensity)
+      this.scene.environmentIntensity = 1.0    // ★ 恢复默认
     }
   }
 

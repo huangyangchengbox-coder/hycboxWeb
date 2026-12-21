@@ -36,11 +36,11 @@ export function buildRacket({
   const ry = inches * 0.0254 * 1.17
   const hoopCenter = length - ry
 
-  const frameMat = track(new THREE.MeshStandardMaterial({
+  const frameMat = track(new THREE.MeshPhysicalMaterial({
     color: frameColor,
-    metalness: 0.72,       // ★ 亮银色金属漆水
-    roughness: 0.18,       // ★ 更光滑，反射更清晰
-    clearcoat: 0.35,        // ★ 清漆层（球拍表面有一层亮漆）
+    metalness: 0.72,
+    roughness: 0.18,
+    clearcoat: 0.35,          // MeshPhysicalMaterial 才支持 clearcoat
     clearcoatRoughness: 0.12
   }))
   const accentMat = track(new THREE.MeshStandardMaterial({

@@ -158,6 +158,8 @@ export class LabMode extends TennisMode {
         max: 3.8
       })
     }
+    // ★ 统一按 t 升序排序（netHit 在 bounces 之后 push，但 t 更小）
+    events.sort((a, b) => a.t - b.t)
     this.events = events
   }
 
@@ -212,11 +214,8 @@ export class LabMode extends TennisMode {
     this.player.elbow.rotation.y = 0.22 + flex.elbow
     this.racket.hoopGroup.rotation.y = flex.face
     this.racket.hoopGroup.rotation.x = -flex.face * 0.25
-    // ★ pocket 回弹期间（_pocketRelax > 0 且 < 1）让 applyProgress 接管 setPocket，
-    // applyPose 不要覆盖；回弹完成（>= 1）后也保持归零
-    if (this._pocketRelax === undefined || this._pocketRelax === 0) {
-      this.racket.setPocket(flex.string)
-    }
+    // ★ setPocket 无条件按 flex.string 设置；applyProgress 里 pocketRamp 会在出球阶段做 70ms 衰减覆盖
+    this.racket.setPocket(flex.string)
   }
 
   computeSwingPath() {
@@ -305,30 +304,35 @@ export class LabMode extends TennisMode {
   applyShot(shot, snapCamera) {
     this.shot = shot
     this.ballObj.group.scale.set(1, 1, 1)
+    // ★ P0-4: 先归零校正量，避免残留上一个 shot 的值
+    this._contactDelta.set(0, 0, 0)
+    // ★ P0-5: 归零 pocket 回弹状态
+    this._pocketRelax = 0
+    this._pocketPeak = 0
+    // ★ 头跟随 pitch 也要归零（之前只 reset y）
+    this.player.head.rotation.set(0, 0, 0)
+
     this.player.group.position.set(shot.place.x, 0, shot.place.z)
     this.applyPose(shot.contactAt)
     this.player.group.updateMatrixWorld()
     this.racket.sweetSpot.getWorldPosition(this.contactWorld)
 
     // ★ 校正 sweetSpot 对齐 shot.contact —— 设计的击球点位置
+    // 注意：applyPose 加完 pose.bodyX + _contactDelta 后，sweetSpot 位置即包含校正量。
+    // 这里 applyShot 开头已把 _contactDelta 归零，所以 contactWorld 是"当前校正下"的真实位置。
+    // 差值 = shot.contact - 当前 contactWorld，就是新的校正量。
     if (shot.contact) {
-      // _tmpDelta = shot.contact - contactWorld
       this._tmpDelta.set(
         shot.contact.x - this.contactWorld.x,
         shot.contact.y - this.contactWorld.y,
         shot.contact.z - this.contactWorld.z
       )
-      // 差值 < 2cm 时不校正（已经很准了，避免抖动）
       if (this._tmpDelta.lengthSq() > 0.0004) {
         this._contactDelta.copy(this._tmpDelta)
         this.player.group.position.add(this._contactDelta)
         this.player.group.updateMatrixWorld()
         this.racket.sweetSpot.getWorldPosition(this.contactWorld)
-      } else {
-        this._contactDelta.set(0, 0, 0)
       }
-    } else {
-      this._contactDelta.set(0, 0, 0)
     }
 
     // 击球瞬间的拍面法线（局部 +Z），保证指向出球方向（+z 朝球网）
@@ -457,11 +461,11 @@ export class LabMode extends TennisMode {
   updateEffects(flown) {
     let slot = 0
     this.rings.reset()
-    // events 已按 t 升序预过滤，age 一旦超过 0.5 后面只会更大，可以提前 break
+    // ★ 改用 continue（events 已按 t 升序排序，但不能 break —— events[0] 恒为 t=0，
+    // flown 很小时第一条 age<0 会被跳过；flown>0.5 时第一条 age>0.5 之前可能还有未触发的事件）
     for (const ev of this.events) {
       const age = flown - ev.t
-      if (age > 0.5) break
-      if (age < 0 || slot >= 6) continue
+      if (age < 0 || age > 0.5 || slot >= 6) continue
       this.rings.show(slot, {
         x: ev.x,
         y: ev.y,
@@ -521,9 +525,6 @@ export class LabMode extends TennisMode {
       this.ballObj.group.scale.set(1 - squeeze * 0.18, 1 + squeeze * 0.1, 1 - squeeze * 0.18)
       this.trail.clear()
       this.arc.clear()
-      // ★ 记录 pocket 峰值（触球瞬间的拍线弯曲量），出球阶段从这个固定值回弹到 0
-      this._pocketPeak = flex.string
-      this._pocketRelax = 0
     } else {
       flown = seconds - (contactTime + pocket)
       this.ballObj.group.scale.set(1, 1, 1)
@@ -531,19 +532,17 @@ export class LabMode extends TennisMode {
       this.ballObj.group.position.set(point.x, point.y, point.z)
       this.trail.fill(this.flight, point.index)
       this.arc.fill(this.flight, 40, point.index)
+    }
 
-      // ★ pocket 结束后拍线回弹（~70ms 缓动从 _pocketPeak → 0）
-      // 注意：这段要放在 applyPose 之后、head 跟随之前执行
-      // applyPose 里的 flex.string 会随 swingT 衰减到 0，所以我们用 _pocketPeak 固定值
-      if (this._pocketRelax < 1) {
-        this._pocketRelax = Math.min(1, this._pocketRelax + 0.065)
-        const ease = this._pocketRelax * this._pocketRelax * (3 - 2 * this._pocketRelax)
-        this.racket.setPocket(this._pocketPeak * (1 - ease))
-      } else {
-        // 回弹完成，之后让 applyPose 的 flex.string 接管（此时已经趋近 0）
-        this.racket.strings.position.z = 0
-        this.racket.strings.scale.set(1, 1, 1)
-      }
+    // ★ P0-5: 拍线回弹 —— 无状态计算，用 seconds 精确归一化
+    // pocket 阶段 flex.string 由 applyPose 自动设置（拍线随击球弯曲）
+    // 出球后 pocketRamp 在 70ms 内从 1 → 0，setPocket 按此衰减
+    // 引拍/来球阶段 applyPose 正常接管 flex.string
+    const pocketRamp = clamp(1 - (seconds - contactTime - pocket) / 0.07, 0, 1)
+    if (pocketRamp > 0) {
+      this.racket.setPocket(flex.string * pocketRamp)
+    } else if (this.racket.strings.position.z !== 0 || this.racket.strings.scale.z !== 1) {
+      this.racket.setPocket(0)
     }
 
     this.ballObj.group.rotation.x = flown * 9

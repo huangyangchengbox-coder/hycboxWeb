@@ -23,8 +23,8 @@ export class BallLabMode extends TennisMode {
   }
 
   build() {
-    // 干净的深色展台（通过 stage 统一管理背景，避免硬编码污染其它 mode）
-    this.stage.setExhibitBackground(true)
+    // ★ P0-3: 不在 build() 里设背景了；stage.load() 会在 onEnter() 之前重置背景，
+    // 所以 setExhibitBackground(true) 移到 onEnter()
     const R = 0.52
 
     this.pedestal = new THREE.Mesh(
@@ -142,6 +142,8 @@ export class BallLabMode extends TennisMode {
   }
 
   onEnter() {
+    // ★ P0-3: 移到 onEnter()，确保 stage.load() 重置背景之后再设
+    this.stage.setExhibitBackground(true)
     this.setCamera('hero', true)
     this.applyBall()
   }

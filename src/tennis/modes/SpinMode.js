@@ -44,11 +44,12 @@ export class SpinMode extends TennisMode {
     this.playing = true
     this.speed = 0.55
     this.lanes = []
-    // 预分配 5 个临时向量，project 里复用，避免每帧 GC
-    this._vecA = new THREE.Vector3()
-    this._vecB = new THREE.Vector3()
-    this._vecC = new THREE.Vector3()
-    this._dir  = new THREE.Vector3(0, 1, 0)   // setArrow 里的单位基向量
+    // 预分配临时向量，project 里复用，避免每帧 GC
+    this._vecA = new THREE.Vector3()   // vel
+    this._vecB = new THREE.Vector3()   // origin（被多个力箭头共用，反复 set）
+    this._vecC = new THREE.Vector3()   // crossVectors 结果（magnus）
+    this._vecG = new THREE.Vector3()   // ★ 重力箭头（独立槽，避免被 crossVectors 覆盖）
+    this._dir  = new THREE.Vector3(0, 1, 0)   // setArrow 内部的单位基向量
     this._up   = new THREE.Vector3(0, 1, 0)
     this.build()
     this.rebuild()
@@ -258,24 +259,22 @@ export class SpinMode extends TennisMode {
         // —— 临时槽分配 ——
         // _vecA : vel（保留到 setArrow 前再用完）
         // _vecB : origin
-        // _vecC : gravity
-        // _dir  : drag 的计算临时槽（setArrow 内部会 _dir.copy(direction)，所以 drag 必须先算完再进 setArrow）
+        // _vecG : gravity（★ 独立槽，避免被 crossVectors(_vecC) 覆盖）
+        // _vecC : crossVectors 结果（magnus）
+        // _dir  : drag 计算 + setArrow 内部基向量
         const vel = this._vecA.set(point.vx, point.vy, point.vz)
         const origin = this._vecB.set(point.x, point.y, point.z)
         const speed = Math.max(vel.length(), 1)
         const gLen = 9.81 * 0.16
-        const gravity = this._vecC.set(0, -gLen / 0.16, 0).multiplyScalar(0.16)
-        // gravity 现在是 (0, -1.5696, 0)，length = gLen
-        const drag = this._dir.set(point.vx, point.vy, point.vz).normalize().multiplyScalar(-0.55 * speed * 0.16)
-        // drag 已算完，可以安全用 cross 了：cross 重新用 _vecC 算
+        // ★ 重力用独立 _vecG
+        const gravity = this._vecG.set(0, -gLen / 0.16, 0).multiplyScalar(0.16)
+        // cross 用 _vecC，不再污染 gravity
         const cross = this._vecC.set(0, 0, 0).crossVectors(lane.spin, vel)
         const magnusLen2 = cross.lengthSq()
         const magnusLen = magnusLen2 > 1e-8 ? Math.sqrt(magnusLen2) : 0
         if (magnusLen2 > 1e-8) cross.normalize().multiplyScalar(0.5 * speed * 0.16)
-        // 现在三个力向量都在不同的槽里，安全
+        const drag = this._dir.set(point.vx, point.vy, point.vz).normalize().multiplyScalar(-0.55 * speed * 0.16)
         this.setArrow(lane.arrows.gravity, origin, gravity, gLen)
-        // drag 占用了 _dir，但传进去后 setArrow 会 _dir.copy(drag)，自己 copy 自己也行
-        // 更稳妥：drag 算完立即转存到 cross 或新建一个槽？其实 self-copy 没问题
         this.setArrow(lane.arrows.drag, this._vecB.set(point.x, point.y, point.z), drag, 0.55 * speed * 0.16)
         if (magnusLen > 0) {
           this.setArrow(lane.arrows.magnus, this._vecB.set(point.x, point.y, point.z), cross, 0.5 * speed * 0.16)

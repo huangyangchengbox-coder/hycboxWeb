@@ -806,22 +806,13 @@ export class HubMode extends TennisMode {
       const k = this.pickProgress
       // ease-out
       const e = 1 - Math.pow(1 - k, 2)
+      // ★ P0-6: 只改 scale，完全不碰材质 opacity
+      // 之前 obj.material.opacity *= (1 - e*0.7) 是指数衰减，永久污染 GLOBAL_MATS
       this.courts.forEach((rec, modeId) => {
         if (modeId === pickedMode) {
-          // 选中场地：scale 放大并"消失"（下一步 onPick 会切走）
           rec.group.scale.setScalar(1 + e * 0.2)
         } else {
-          // 其他场地：淡出并 scale 缩小
           rec.group.scale.setScalar(1 - e * 0.3)
-          rec.group.traverse((obj) => {
-            if (obj.isMesh || obj.isLine || obj.isSprite) {
-              if (Array.isArray(obj.material)) {
-                obj.material.forEach((m) => { m.opacity = m.opacity ?? 1; m.transparent = true })
-              } else if (obj.material?.transparent !== undefined) {
-                obj.material.opacity = Math.max(0.2, (obj.material.opacity ?? 1) * (1 - e * 0.7))
-              }
-            }
-          })
         }
       })
     }
