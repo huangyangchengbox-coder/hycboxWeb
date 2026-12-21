@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 
 /**
  * 一个渲染器 + 一台相机 + 一套轨道控制，各板块只往 scene 里挂自己的 group。
@@ -31,6 +32,7 @@ export class TennisStage {
     this.renderer.localClippingEnabled = true
 
     this.buildLights()
+    this.buildEnvironment()
 
     this.controls = new OrbitControls(this.camera, canvas)
     this.controls.enableDamping = true
@@ -86,10 +88,23 @@ export class TennisStage {
     fill.position.set(-12, 8, -10)
     this.scene.add(fill)
 
+    // ★ 金属漆水的关键：从侧前方再补一盏软光，让拍框的金属感出来
+    const rim = new THREE.DirectionalLight(0xffd8a8, 0.75)
+    rim.position.set(-10, 5, -4)
+    this.scene.add(rim)
+
     // 记录灯光引用，HubMode 会调暗它们以适配深色科幻场景
     this._sun = sun
     this._fill = fill
+    this._rim = rim
     this._hemi = this.scene.children.find((c) => c.isHemisphereLight)
+  }
+
+  /** 建立 PMREM 环境贴图，让 MeshStandardMaterial 的 metalness 反射正常工作。 */
+  buildEnvironment() {
+    const pmrem = new THREE.PMREMGenerator(this.renderer)
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+    pmrem.dispose()
   }
 
   // ========= 背景 & 氛围 =========
@@ -134,6 +149,7 @@ export class TennisStage {
       this._sun.intensity = 0.35
       this._sun.color.setHex(0x9bd4ff)
       this._fill.intensity = 0.12
+      this._rim.intensity = 0.08
       this._hemi.intensity = 0.45
       this._hemi.color.setHex(0x1b2d4a)
       this._groundColor = this._hemi.groundColor.clone()
@@ -142,6 +158,7 @@ export class TennisStage {
       this._sun.intensity = 2.3
       this._sun.color.setHex(0xfff8e7)
       this._fill.intensity = 0.42
+      this._rim.intensity = 0.75
       this._hemi.intensity = 1.3
       this._hemi.color.setHex(0xffffff)
       if (this._groundColor) this._hemi.groundColor.copy(this._groundColor)

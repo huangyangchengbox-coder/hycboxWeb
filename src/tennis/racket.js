@@ -38,12 +38,26 @@ export function buildRacket({
 
   const frameMat = track(new THREE.MeshStandardMaterial({
     color: frameColor,
-    metalness: 0.42,
-    roughness: 0.32
+    metalness: 0.72,       // ★ 亮银色金属漆水
+    roughness: 0.18,       // ★ 更光滑，反射更清晰
+    clearcoat: 0.35,        // ★ 清漆层（球拍表面有一层亮漆）
+    clearcoatRoughness: 0.12
   }))
-  const accentMat = track(new THREE.MeshStandardMaterial({ color: accent, roughness: 0.34 }))
-  const gripMat = track(new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.86 }))
-  const stringMat = track(new THREE.LineBasicMaterial({ color: 0xf2fbf2, transparent: true, opacity: 0.82 }))
+  const accentMat = track(new THREE.MeshStandardMaterial({
+    color: accent,
+    metalness: 0.28,
+    roughness: 0.24,
+    emissive: accent,
+    emissiveIntensity: 0.05
+  }))
+  const gripMat = track(new THREE.MeshStandardMaterial({
+    color: 0x2b2f36,
+    roughness: 0.86,
+    metalness: 0.02
+  }))
+  // ★ 拍线保持 LineBasicMaterial（LineSegments 只能用 Line 材质），
+  // 但 opacity 改回 1（真实拍线不是透明的），颜色用略带米白的真丝色
+  const stringMat = track(new THREE.LineBasicMaterial({ color: 0xf7f4e8, transparent: false }))
 
   const gripLen = hoopCenter - ry * 1.1
   const grip = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0135, 0.0155, gripLen, 10)), gripMat)
@@ -97,13 +111,17 @@ export function buildRacket({
   hoopGroup.add(strings)
 
   const sweet = new THREE.Mesh(
-    track(new THREE.CircleGeometry(1, 32)),
-    track(new THREE.MeshBasicMaterial({
+    track(new THREE.CircleGeometry(1, 48)),
+    track(new THREE.MeshStandardMaterial({
       color: 0xd8f34a,
+      emissive: 0xd8f34a,
+      emissiveIntensity: 0.65,
       transparent: true,
-      opacity: 0.18,
+      opacity: 0.42,
       side: THREE.DoubleSide,
-      depthWrite: false
+      depthWrite: false,
+      roughness: 0.4,
+      metalness: 0.1
     }))
   )
   sweet.scale.set(rx * 0.36, ry * 0.32, 1)

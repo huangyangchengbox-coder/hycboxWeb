@@ -1,19 +1,112 @@
 import * as THREE from 'three'
 import { BALL } from './physics.js'
 
-/** 带缝线的网球，返回 { mesh, dispose, setColor }。 */
+/** 程序化生成毛毡 bumpMap：网格底纹 + 随机小毛点 + 互锁缝线暗纹。 */
+function buildFeltBumpTexture(radius = 64) {
+  const size = radius * 2
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  // 底：中灰
+  ctx.fillStyle = '#666'
+  ctx.fillRect(0, 0, size, size)
+  // 随机毛点（用噪点模拟毛毡纤维）
+  const rng = Math.random
+  for (let i = 0; i < size * size * 0.025; i += 1) {
+    const x = rng() * size
+    const y = rng() * size
+    const shade = 90 + rng() * 80
+    ctx.fillStyle = `rgb(${shade},${shade},${shade})`
+    ctx.fillRect(x, y, 1.4, 1.4)
+  }
+  // 细网格（球拍纤维经纬线的感觉）
+  ctx.strokeStyle = '#777'
+  ctx.lineWidth = 1
+  for (let i = 0; i < size; i += 8) {
+    ctx.beginPath()
+    ctx.moveTo(i, 0); ctx.lineTo(i, size); ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(0, i); ctx.lineTo(size, i); ctx.stroke()
+  }
+  // 中心一条缝线（从 -X 极到 +X 极的弧形）
+  ctx.strokeStyle = '#999'
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.moveTo(size * 0.02, size * 0.5)
+  ctx.bezierCurveTo(size * 0.2, size * 0.2, size * 0.55, size * 0.8, size * 0.98, size * 0.5)
+  ctx.stroke()
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.RepeatWrapping
+  tex.colorSpace = THREE.LinearSRGBColorSpace
+  tex.anisotropy = 4
+  return tex
+}
+
+/** 程序化生成缝线 bumpMap（两条互锁弧形，模拟真实网球缝线）。 */
+function buildSeamBumpTexture() {
+  const size = 128
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#000'
+  ctx.fillRect(0, 0, size, size)
+  // 两条互锁的弧形
+  ctx.strokeStyle = '#fff'
+  ctx.lineWidth = 10
+  ctx.beginPath()
+  ctx.moveTo(size * 0.1, size * 0.5)
+  ctx.bezierCurveTo(size * 0.3, size * 0.2, size * 0.7, size * 0.8, size * 0.9, size * 0.5)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(size * 0.1, size * 0.5)
+  ctx.bezierCurveTo(size * 0.3, size * 0.8, size * 0.7, size * 0.2, size * 0.9, size * 0.5)
+  ctx.stroke()
+  // 缝线的交叉点（真实网球缝线是双线互锁）
+  ctx.fillStyle = '#fff'
+  for (let i = 20; i < size; i += 12) {
+    ctx.fillRect(i, size * 0.5 - 3, 6, 6)
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.LinearSRGBColorSpace
+  return tex
+}
+
+/** 带缝线的网球，返回 { group, mesh, dispose, setColor }。 */
 export function buildBall({ radius = BALL.visualRadius, color = 0xd9ff00, seam = 0xf7ffe6 } = {}) {
   const group = new THREE.Group()
-  const geo = new THREE.SphereGeometry(radius, 20, 16)
-  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.35, emissive: 0x2d3c00 })
+
+  // ★ 毛毡 bumpMap（球主体）
+  const feltBump = buildFeltBumpTexture(64)
+  const geo = new THREE.SphereGeometry(radius, 32, 24)
+  const mat = new THREE.MeshStandardMaterial({
+    color,
+    roughness: 0.88,      // 真实毛毡非常粗糙
+    metalness: 0,          // 织物，不是金属
+    bumpMap: feltBump,
+    bumpScale: 0.012
+  })
   const mesh = new THREE.Mesh(geo, mat)
   mesh.castShadow = true
+  mesh.receiveShadow = true
   group.add(mesh)
 
-  const seamGeo = new THREE.TorusGeometry(radius * 0.995, radius * 0.045, 6, 24)
-  const seamMat = new THREE.MeshBasicMaterial({ color: seam })
+  // ★ 缝线：更真实的互锁结构（用两条 torus 交叉）
+  const seamBump = buildSeamBumpTexture()
+  const seamGeo = new THREE.TorusGeometry(radius * 1.02, radius * 0.038, 10, 48)
+  const seamMat = new THREE.MeshStandardMaterial({
+    color: seam,
+    roughness: 0.6,
+    metalness: 0.1,
+    bumpMap: seamBump,
+    bumpScale: 0.008
+  })
   const seamMesh = new THREE.Mesh(seamGeo, seamMat)
-  seamMesh.rotation.y = Math.PI / 2.6
+  seamMesh.rotation.y = Math.PI / 2.3
+  seamMesh.rotation.x = Math.PI / 8
   group.add(seamMesh)
 
   return {
@@ -26,8 +119,10 @@ export function buildBall({ radius = BALL.visualRadius, color = 0xd9ff00, seam =
     dispose() {
       geo.dispose()
       mat.dispose()
+      feltBump.dispose()
       seamGeo.dispose()
       seamMat.dispose()
+      seamBump.dispose()
       group.removeFromParent()
     }
   }
