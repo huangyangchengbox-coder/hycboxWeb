@@ -214,7 +214,11 @@ function makeRacketProp(color) {
     pts.push(new THREE.Vector3(i * 0.2, 0.76, 0), new THREE.Vector3(i * 0.2, 1.94, 0))
     pts.push(new THREE.Vector3(-0.52, 1.35 + i * 0.2, 0), new THREE.Vector3(0.52, 1.35 + i * 0.2, 0))
   }
-  group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), GLOBAL_MATS.string.clone()))
+  // ★ clone 会连带复制 userData.shared，导致 disposeTree 跳过释放（每次进 Hub 泄漏 16 个克隆材质）；
+  // 克隆体是场景私有资源，清除共享标记，随场景正常释放
+  const stringMat = GLOBAL_MATS.string.clone()
+  stringMat.userData.shared = false
+  group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), stringMat))
   return group
 }
 

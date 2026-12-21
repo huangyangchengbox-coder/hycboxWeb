@@ -210,7 +210,9 @@ export function buildRings(count = 6, inner = 0.08, outer = 0.16) {
       color: 0xffffff,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0
+      opacity: 0,
+      // 透明面不写深度，避免裁掉环后面的球 / 轨迹线
+      depthWrite: false
     })
     const mesh = new THREE.Mesh(geo, mat)
     mesh.visible = false
@@ -224,13 +226,14 @@ export function buildRings(count = 6, inner = 0.08, outer = 0.16) {
         item.mesh.visible = false
       })
     },
-    show(slot, { x, y, z, vertical, color, p, max }) {
+    /** k 为整体尺寸系数（近距离视角钳制用），默认 1 不影响远景。 */
+    show(slot, { x, y, z, vertical, color, p, max, k = 1 }) {
       const item = rings[slot]
       if (!item) return
       item.mesh.visible = true
       item.mesh.position.set(x, y, z)
       item.mesh.rotation.set(vertical ? 0 : -Math.PI / 2, 0, 0)
-      item.mesh.scale.setScalar(1 + p * max)
+      item.mesh.scale.setScalar(k * (1 + p * max))
       item.mat.color.setHex(color)
       item.mat.opacity = (1 - p) * 0.8
     },

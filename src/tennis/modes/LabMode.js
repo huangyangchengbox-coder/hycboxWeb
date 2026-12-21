@@ -75,7 +75,9 @@ export class LabMode extends TennisMode {
         color: 0xffffff,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0
+        opacity: 0,
+        // 透明面不写深度，避免裁掉环后面的球 / 轨迹线
+        depthWrite: false
       })
     )
     this.flash.visible = false
@@ -399,7 +401,8 @@ export class LabMode extends TennisMode {
         target: new THREE.Vector3(0, 0, -2)
       },
       racket: {
-        pos: new THREE.Vector3(this.contactWorld.x + 1.3, this.contactWorld.y + 0.45, this.contactWorld.z + 1.1),
+        // 侧前方机位：避开出球方向（+z），否则球出拍后会直冲镜头变成 giant ball
+        pos: new THREE.Vector3(this.contactWorld.x + 1.5, this.contactWorld.y + 0.5, this.contactWorld.z + 0.45),
         target: this.contactWorld.clone()
       }
     }
@@ -422,13 +425,14 @@ export class LabMode extends TennisMode {
       this.flash.visible = true
       this.flash.position.copy(this.contactWorld)
       this.flash.quaternion.copy(this.stage.camera.quaternion)
-      // 尺寸按相机到击球点的距离钳制：远景最大 5 倍，近距离视角（拍面特写等）
-      // 最多略大于初始环，避免白色光环被放大到占满画面。
+      // 尺寸按相机到击球点的距离缩放：远景保持 1→5 倍扩散，近距离视角（拍面特写等）
+      // 基础环与扩散上限都缩小，避免白色光环占满画面。
       const cam = this.stage.camera.position
       const dist = Math.hypot(cam.x - this.contactWorld.x, cam.y - this.contactWorld.y, cam.z - this.contactWorld.z)
-      const maxScale = clamp(dist * 0.5, 1.15, 5)
+      const base = clamp(dist * 0.18, 0.35, 1)
+      const cap = clamp(dist * 0.35, 0.8, 5)
       const k = age / 0.22
-      this.flash.scale.setScalar(1 + k * (maxScale - 1))
+      this.flash.scale.setScalar(base + k * (cap - base))
       this.flash.material.opacity = (1 - k) * 0.5
     } else {
       this.flash.visible = false
@@ -438,11 +442,16 @@ export class LabMode extends TennisMode {
   updateEffects(flown) {
     let slot = 0
     this.rings.reset()
+    const cam = this.stage.camera.position
     // ★ 改用 continue（events 已按 t 升序排序，但不能 break —— events[0] 恒为 t=0，
     // flown 很小时第一条 age<0 会被跳过；flown>0.5 时第一条 age>0.5 之前可能还有未触发的事件）
     for (const ev of this.events) {
       const age = flown - ev.t
       if (age < 0 || age > 0.5 || slot >= 6) continue
+      // ★ P0: 光环尺寸按相机到事件点的距离钳制（与 flash 同一思路）。
+      // 拍面特写相机距击球点仅 ~1.6m，不钳制时触球环放大到外半径 0.53m 会占满半屏。
+      const dist = Math.hypot(cam.x - ev.x, cam.y - ev.y, cam.z - ev.z)
+      const k = clamp(dist * 0.16, 0.35, 1)
       this.rings.show(slot, {
         x: ev.x,
         y: ev.y,
@@ -450,7 +459,8 @@ export class LabMode extends TennisMode {
         vertical: ev.vertical,
         color: ev.color,
         p: age / 0.5,
-        max: ev.max
+        max: ev.max,
+        k
       })
       slot += 1
     }
