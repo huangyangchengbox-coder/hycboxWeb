@@ -19,16 +19,16 @@ const HUB_ORBIT = {
 
 // 16 个模块在“全息击球台”中的语义化 3D 锚点（pos: 圆点位置，target: 引出线指向的部位）
 const ANCHOR_MAP = {
-  // 球员挥拍与技术
-  forehand:     { pos: [2.8, 2.25, -4.4],  target: [1.1, 1.35, -5.2] },
-  backhand:     { pos: [-2.6, 2.15, -4.6], target: [-0.9, 1.3, -5.2] },
+  // 球员挥拍与技术（球员面向 +Z，右手持拍在 -X 侧）
+  forehand:     { pos: [-2.8, 2.25, -4.4], target: [-1.0, 1.32, -4.9] },
+  backhand:     { pos: [2.6, 2.15, -4.6],  target: [0.9, 1.3, -5.2] },
   lab:          { pos: [0.0, 3.65, -5.3],  target: [0.0, 2.2, -5.3] },
   // 身体 / 步法 / 站位
   footwork:     { pos: [-2.2, 0.55, -6.9], target: [-0.4, 0.08, -6.0] },
   stance:       { pos: [2.2, 0.55, -6.9],  target: [0.4, 0.08, -6.0] },
   // 握拍与装备
-  grip:         { pos: [3.2, 1.1, -5.7],   target: [0.95, 1.1, -5.2] },
-  gear:         { pos: [4.2, 2.0, -6.4],   target: [1.6, 1.2, -5.4] },
+  grip:         { pos: [-3.2, 1.1, -5.7],  target: [-0.95, 1.1, -5.2] },
+  gear:         { pos: [-4.2, 2.0, -6.4],  target: [-1.5, 1.2, -5.4] },
   // 空中发球与旋转轨迹
   serve:        { pos: [-1.8, 4.6, -3.2],  target: [-0.2, 3.1, -4.6] },
   sliceserve:   { pos: [-4.2, 3.4, -2.1],  target: [-1.6, 2.6, -2.4] },
@@ -46,12 +46,12 @@ function hexOf(value) {
   return Number.parseInt(String(value || '#7dd3fc').replace('#', ''), 16)
 }
 
-// 击球循环中飞行网球的轨迹（抛物线：发球/来球 → 击球 → 过网 → 落点弹起）
+// 击球循环中飞行网球的轨迹（抛物线：来球 → 右手持拍击球(-X侧) → 过网 → 落点弹起）
 function sampleBallArc(u) {
   // u ∈ [0, 1]，0.42 为击球瞬间
   if (u < 0.42) {
     const k = u / 0.42
-    const x = THREE.MathUtils.lerp(-1.4, 0.95, k)
+    const x = THREE.MathUtils.lerp(1.3, -0.95, k)
     const z = THREE.MathUtils.lerp(4.2, -4.9, k)
     const y = 1.15 + Math.sin(k * Math.PI) * 1.15
     return new THREE.Vector3(x, y, z)
@@ -59,17 +59,52 @@ function sampleBallArc(u) {
   const k = (u - 0.42) / 0.58
   if (k < 0.72) {
     const t = k / 0.72
-    const x = THREE.MathUtils.lerp(0.95, -0.8, t)
+    const x = THREE.MathUtils.lerp(-0.95, 0.8, t)
     const z = THREE.MathUtils.lerp(-4.9, 4.4, t)
     // 过网弧线
     const y = 1.32 * (1 - t) + 0.08 * t + Math.sin(t * Math.PI) * 1.65
     return new THREE.Vector3(x, Math.max(0.08, y), z)
   }
   const t = (k - 0.72) / 0.28
-  const x = THREE.MathUtils.lerp(-0.8, -1.45, t)
+  const x = THREE.MathUtils.lerp(0.8, 1.45, t)
   const z = THREE.MathUtils.lerp(4.4, 7.2, t)
   const y = 0.08 + Math.sin(t * Math.PI) * 0.72
   return new THREE.Vector3(x, y, z)
+}
+
+// 首尾闭合的平滑挥拍关键帧（确保 u = 0 与 u = 1 无跳变）
+const SWING_KEYS = [
+  { t: 0.00, torsoY: -0.05, rShY: -0.25, rShZ: -0.30, lShY: -0.20, elbowY: 0.24, lElbowY: 0.22, legL: 0.06, legR: 0.06 },
+  { t: 0.24, torsoY: -0.58, rShY: -0.92, rShZ: -0.46, lShY: -0.48, elbowY: 0.34, lElbowY: 0.42, legL: 0.14, legR: 0.22 },
+  { t: 0.42, torsoY:  0.14, rShY:  0.08, rShZ: -0.08, lShY: -0.10, elbowY: 0.18, lElbowY: 0.32, legL: 0.20, legR: 0.10 },
+  { t: 0.68, torsoY:  0.52, rShY:  0.72, rShZ:  0.28, lShY:  0.22, elbowY: 0.42, lElbowY: 0.56, legL: 0.14, legR: 0.04 },
+  { t: 1.00, torsoY: -0.05, rShY: -0.25, rShZ: -0.30, lShY: -0.20, elbowY: 0.24, lElbowY: 0.22, legL: 0.06, legR: 0.06 }
+]
+
+function sampleSwing(u) {
+  let a = SWING_KEYS[0]
+  let b = SWING_KEYS[SWING_KEYS.length - 1]
+  for (let i = 0; i < SWING_KEYS.length - 1; i += 1) {
+    if (u >= SWING_KEYS[i].t && u <= SWING_KEYS[i + 1].t) {
+      a = SWING_KEYS[i]
+      b = SWING_KEYS[i + 1]
+      break
+    }
+  }
+  const span = b.t - a.t || 1
+  const raw = (u - a.t) / span
+  // smoothstep 缓入缓出，消除拐点顿挫
+  const k = raw * raw * (3 - 2 * raw)
+  return {
+    torsoY: THREE.MathUtils.lerp(a.torsoY, b.torsoY, k),
+    rShY: THREE.MathUtils.lerp(a.rShY, b.rShY, k),
+    rShZ: THREE.MathUtils.lerp(a.rShZ, b.rShZ, k),
+    lShY: THREE.MathUtils.lerp(a.lShY, b.lShY, k),
+    elbowY: THREE.MathUtils.lerp(a.elbowY, b.elbowY, k),
+    lElbowY: THREE.MathUtils.lerp(a.lElbowY, b.lElbowY, k),
+    legL: THREE.MathUtils.lerp(a.legL, b.legL, k),
+    legR: THREE.MathUtils.lerp(a.legR, b.legR, k)
+  }
 }
 
 // ====== 科技感全息标签 Sprite ======
@@ -355,7 +390,7 @@ export class HubMode extends TennisMode {
         depthWrite: false
       })
     )
-    this.contactRing.position.set(0.95, 1.32, -4.9)
+    this.contactRing.position.set(-0.95, 1.32, -4.9)
     this.group.add(this.contactRing)
 
     // —— 4. 场边装饰性巨幕（对应比赛视频锚点） ——
@@ -458,13 +493,20 @@ export class HubMode extends TennisMode {
     this.cycleU = (this.cycleU + dt * speed) % 1
     const u = this.cycleU
 
-    // —— 更新球员挥拍姿态（简化的优雅正手循环） ——
-    const swing = Math.sin(u * Math.PI * 2)
-    this.player.torsoPivot.rotation.y = -0.35 + swing * 0.55
-    this.player.rightShoulder.rotation.y = -0.55 + Math.max(-0.8, Math.min(0.95, (u - 0.15) * 3.1))
-    this.player.rightShoulder.rotation.z = -0.25 + Math.sin(u * Math.PI) * 0.35
-    this.player.leftShoulder.rotation.y = -0.25 - swing * 0.25
-    this.player.elbow.rotation.y = 0.25 + (1 - Math.abs(u - 0.42)) * 0.18
+    // —— 更新球员挥拍姿态（闭合关键帧插值，无跳变 + 下半身重心与左肘配合） ——
+    const pose = sampleSwing(u)
+    this.player.torsoPivot.rotation.y = pose.torsoY
+    this.player.rightShoulder.rotation.y = pose.rShY
+    this.player.rightShoulder.rotation.z = pose.rShZ
+    this.player.leftShoulder.rotation.y = pose.lShY
+    this.player.elbow.rotation.y = pose.elbowY
+    if (this.player.leftElbow) {
+      this.player.leftElbow.rotation.y = pose.lElbowY
+    }
+    if (this.player.legs?.length >= 2) {
+      this.player.legs[0].rotation.x = pose.legL
+      this.player.legs[1].rotation.x = pose.legR
+    }
 
     // —— 更新飞行网球与自转 ——
     const ballPos = sampleBallArc(u)
