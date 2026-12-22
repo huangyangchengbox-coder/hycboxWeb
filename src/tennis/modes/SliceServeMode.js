@@ -127,7 +127,9 @@ export class SliceServeMode extends TennisMode {
     this.mats = { skinMat, shirtMat, shortsMat, jointMat, shoeMat }
 
     const limb = (rTop, rBot, len, mat) => {
-      const geo = new THREE.CylinderGeometry(rTop, rBot, len, 14)
+      const r = (rTop + rBot) * 0.5
+      const bodyLen = Math.max(0.02, len - r * 2)
+      const geo = new THREE.CapsuleGeometry(r, bodyLen, 6, 12)
       geo.translate(0, -len / 2, 0)
       const mesh = new THREE.Mesh(geo, mat)
       mesh.castShadow = true
