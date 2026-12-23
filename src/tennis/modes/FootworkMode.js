@@ -35,8 +35,8 @@ export class FootworkMode extends TennisMode {
     this.add(this.player.group)
 
     this.racket = buildRacket({ headArea: 100, pattern: [16, 19], showSweet: false, detail: 'high' })
-    this.racket.group.position.set(0.3, 0, 0)
-    this.player.elbow.add(this.racket.group)
+    this.racket.group.position.set(0, 0, 0)
+    this.player.rightWrist.add(this.racket.group)
 
     this.ballObj = buildBall()
     this.add(this.ballObj.group)

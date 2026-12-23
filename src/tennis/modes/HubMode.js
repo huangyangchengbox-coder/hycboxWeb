@@ -74,11 +74,11 @@ function sampleBallArc(u) {
 
 // 首尾闭合的平滑挥拍关键帧（确保 u = 0 与 u = 1 无跳变）
 const SWING_KEYS = [
-  { t: 0.00, torsoY: -0.05, rShY: -0.25, rShZ: -0.30, lShY: -0.20, elbowY: 0.24, lElbowY: 0.22, legL: 0.06, legR: 0.06 },
-  { t: 0.24, torsoY: -0.58, rShY: -0.92, rShZ: -0.46, lShY: -0.48, elbowY: 0.34, lElbowY: 0.42, legL: 0.14, legR: 0.22 },
-  { t: 0.42, torsoY:  0.14, rShY:  0.08, rShZ: -0.08, lShY: -0.10, elbowY: 0.18, lElbowY: 0.32, legL: 0.20, legR: 0.10 },
-  { t: 0.68, torsoY:  0.52, rShY:  0.72, rShZ:  0.28, lShY:  0.22, elbowY: 0.42, lElbowY: 0.56, legL: 0.14, legR: 0.04 },
-  { t: 1.00, torsoY: -0.05, rShY: -0.25, rShZ: -0.30, lShY: -0.20, elbowY: 0.24, lElbowY: 0.22, legL: 0.06, legR: 0.06 }
+  { t: 0.00, torsoY: -0.05, rShY: -0.25, rShZ: -0.30, lShY: -0.20, elbowY: 0.24, wristY: 0.05, lElbowY: 0.22, legL: 0.06, legR: 0.06 },
+  { t: 0.24, torsoY: -0.58, rShY: -0.92, rShZ: -0.46, lShY: -0.48, elbowY: 0.34, wristY: -0.24, lElbowY: 0.42, legL: 0.14, legR: 0.22 },
+  { t: 0.42, torsoY:  0.14, rShY:  0.08, rShZ: -0.08, lShY: -0.10, elbowY: 0.18, wristY: 0.03, lElbowY: 0.32, legL: 0.20, legR: 0.10 },
+  { t: 0.68, torsoY:  0.52, rShY:  0.72, rShZ:  0.28, lShY:  0.22, elbowY: 0.42, wristY: 0.22, lElbowY: 0.56, legL: 0.14, legR: 0.04 },
+  { t: 1.00, torsoY: -0.05, rShY: -0.25, rShZ: -0.30, lShY: -0.20, elbowY: 0.24, wristY: 0.05, lElbowY: 0.22, legL: 0.06, legR: 0.06 }
 ]
 
 function sampleSwing(u) {
@@ -101,6 +101,7 @@ function sampleSwing(u) {
     rShZ: THREE.MathUtils.lerp(a.rShZ, b.rShZ, k),
     lShY: THREE.MathUtils.lerp(a.lShY, b.lShY, k),
     elbowY: THREE.MathUtils.lerp(a.elbowY, b.elbowY, k),
+    wristY: THREE.MathUtils.lerp(a.wristY, b.wristY, k),
     lElbowY: THREE.MathUtils.lerp(a.lElbowY, b.lElbowY, k),
     legL: THREE.MathUtils.lerp(a.legL, b.legL, k),
     legR: THREE.MathUtils.lerp(a.legR, b.legR, k)
@@ -359,9 +360,9 @@ export class HubMode extends TennisMode {
       accent: 0xd9ff00,
       detail: 'high'
     })
-    this.racket.group.position.set(0.32, 0, 0)
+    this.racket.group.position.set(0.02, 0, 0)
     this.racket.group.rotation.y = -Math.PI / 2
-    this.player.elbow.add(this.racket.group)
+    this.player.rightWrist.add(this.racket.group)
 
     // 飞行网球
     this.ball = buildBall({ radius: 0.13, color: 0xd9ff00, seam: 0xffffff })
@@ -500,6 +501,7 @@ export class HubMode extends TennisMode {
     this.player.rightShoulder.rotation.z = pose.rShZ
     this.player.leftShoulder.rotation.y = pose.lShY
     this.player.elbow.rotation.y = pose.elbowY
+    this.player.rightWrist.rotation.y = pose.wristY
     if (this.player.leftElbow) {
       this.player.leftElbow.rotation.y = pose.lElbowY
     }

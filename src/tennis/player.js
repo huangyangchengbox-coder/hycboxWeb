@@ -150,8 +150,11 @@ export function buildPlayer({
   forearm.position.set(0.15, 0, 0)
   forearm.castShadow = true
   elbow.add(forearm)
-  const rightWrist = new THREE.Mesh(GEO.wrist, skinMat)
+  const rightWrist = new THREE.Group()
   rightWrist.position.set(0.3, 0, 0)
+  const rightWristBall = new THREE.Mesh(GEO.wrist, skinMat)
+  rightWristBall.castShadow = true
+  rightWrist.add(rightWristBall)
   elbow.add(rightWrist)
 
   return {
@@ -163,6 +166,7 @@ export function buildPlayer({
     leftElbow,
     rightShoulder,
     elbow,
+    rightWrist,
     dispose() {
       disposables.forEach((item) => item.dispose())
       group.removeFromParent()

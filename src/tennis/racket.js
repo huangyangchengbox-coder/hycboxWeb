@@ -149,7 +149,7 @@ function octPrism(rHead, rButt, len, material, track) {
 
 // 吸汗带（overgrip）螺旋缠绕纹理：模块级缓存，只生成一次（shared，不随球拍释放）
 let _gripBump = null
-function gripBumpTexture() {
+export function gripBumpTexture() {
   if (_gripBump) return _gripBump
   const size = 64
   const canvas = document.createElement('canvas')
@@ -200,13 +200,13 @@ function detailMaterials() {
 }
 
 /** 拍线特写：用极细圆柱 InstancedMesh 替代 1px LineSegments，端点加护线管。 */
-function buildDetailedStrings(inner, mains, crosses, hoopGroup, disposables, track) {
+function buildDetailedStrings(inner, mains, crosses, hoopGroup, track) {
   const pts = stringSegments(inner, mains, crosses)
   const count = pts.length / 6
   const { grommet, string } = detailMaterials()
 
   const geo = track(new THREE.CylinderGeometry(0.00115, 0.00115, 1, 5))
-  const mesh = new THREE.InstancedMesh(geo, string, count)
+  const mesh = track(new THREE.InstancedMesh(geo, string, count))
   mesh.frustumCulled = false
   const dummy = new THREE.Object3D()
   const dir = new THREE.Vector3()
@@ -234,7 +234,7 @@ function buildDetailedStrings(inner, mains, crosses, hoopGroup, disposables, tra
 
   // 护线管：每个拍线端点在拍框内缘放一个深色小圆柱
   const grommetGeo = track(new THREE.CylinderGeometry(0.0034, 0.0034, 0.012, 6))
-  const grommets = new THREE.InstancedMesh(grommetGeo, grommet, count * 2)
+  const grommets = track(new THREE.InstancedMesh(grommetGeo, grommet, count * 2))
   grommets.frustumCulled = false
   const p = new THREE.Vector3()
   for (let i = 0; i < count; i += 1) {
@@ -378,7 +378,7 @@ export function buildRacket({
   const [mains, crosses] = pattern
   let strings
   if (high) {
-    strings = buildDetailedStrings(inner, mains, crosses, hoopGroup, disposables, track)
+    strings = buildDetailedStrings(inner, mains, crosses, hoopGroup, track)
   } else {
     const stringGeo = track(new THREE.BufferGeometry())
     stringGeo.setAttribute('position', new THREE.Float32BufferAttribute(stringSegments(inner, mains, crosses), 3))

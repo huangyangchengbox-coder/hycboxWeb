@@ -3,6 +3,7 @@ import * as THREE from 'three'
 export function disposeTree(root) {
   root.traverse((obj) => {
     // 共享几何 / 材质带 userData.shared 标记，跳过释放（如 HubMode 的 GLOBAL_MATS、球纹理缓存）
+    if (obj.isInstancedMesh && !obj.userData?.shared) obj.dispose()
     if (obj.geometry && !obj.geometry.userData?.shared) obj.geometry.dispose()
     const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : []
     mats.forEach((mat) => {

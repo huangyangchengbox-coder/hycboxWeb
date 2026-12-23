@@ -68,6 +68,7 @@ const BASE = {
   shZ: -0.35,
   leftY: -0.55,
   leftZ: 0.25,
+  lElbowY: 0.35,
   legL: 0,
   legR: 0
 }
@@ -112,10 +113,10 @@ export const SHOTS = [
     incoming: 68,
     forceNote: '拍面略关、由下向上刷：法向分量把球压进拍线（F_N 大），切向分量沿拍面刷出上旋，出球带前冲下坠。',
     keys: [
-      { t: 0, pose: pose({ bodyX: -0.05, torsoY: -0.08, legR: 0.08 }) },
-      { t: 0.36, pose: pose({ bodyX: -0.12, torsoY: -0.68, shX: -0.22, shY: -1.18, shZ: -0.55, leftY: -0.95, leftZ: -0.1, legR: 0.2 }) },
-      { t: 0.52, pose: pose({ bodyX: 0.04, torsoY: 0.18, shX: 0, shY: 0.16, shZ: -0.12, leftY: -0.25, leftZ: 0.35, legL: 0.16 }) },
-      { t: 0.7, pose: pose({ bodyX: 0.08, torsoY: 0.65, shX: 0.58, shY: 1.68, shZ: 0.32, leftY: 0.15, leftZ: 0.42, legL: 0.08 }) },
+      { t: 0, pose: pose({ bodyX: -0.05, torsoY: -0.08, lElbowY: 0.35, legR: 0.08 }) },
+      { t: 0.36, pose: pose({ bodyX: -0.12, torsoY: -0.68, shX: -0.22, shY: -1.18, shZ: -0.55, leftY: -0.95, leftZ: -0.1, lElbowY: 0.52, legR: 0.2 }) },
+      { t: 0.52, pose: pose({ bodyX: 0.04, torsoY: 0.18, shX: 0, shY: 0.16, shZ: -0.12, leftY: -0.25, leftZ: 0.35, lElbowY: 0.32, legL: 0.16 }) },
+      { t: 0.7, pose: pose({ bodyX: 0.08, torsoY: 0.65, shX: 0.58, shY: 1.68, shZ: 0.32, leftY: 0.15, leftZ: 0.42, lElbowY: 0.22, legL: 0.08 }) },
       { t: 1, pose: pose({ torsoY: 0.12, shX: 0.3, shY: 0.85, shZ: -0.2 }) }
     ]
   }),
@@ -138,10 +139,10 @@ export const SHOTS = [
     forceNote: '双手固定拍面、向前平送：法向力为主，切向速度小，旋转比正手少，弹道更低平。',
     flex: 0.85,
     keys: [
-      { t: 0, pose: pose({ bodyX: 0.06, torsoY: 0.2, shY: 0.4, leftY: -0.2, leftZ: 0.55 }) },
-      { t: 0.36, pose: pose({ bodyX: 0.12, torsoY: 0.72, shX: -0.1, shY: 1.15, shZ: -0.4, leftY: 0.35, leftZ: 0.85, legL: 0.12 }) },
-      { t: 0.52, pose: pose({ torsoY: -0.05, shX: 0.05, shY: -0.15, shZ: -0.08, leftY: -0.35, leftZ: 0.5, legR: 0.14 }) },
-      { t: 0.7, pose: pose({ bodyX: -0.08, torsoY: -0.62, shX: 0.35, shY: -1.35, shZ: 0.2, leftY: -0.7, leftZ: 0.25 }) },
+      { t: 0, pose: pose({ bodyX: 0.06, torsoY: 0.2, shY: 0.4, leftY: -0.2, leftZ: 0.55, lElbowY: 0.45 }) },
+      { t: 0.36, pose: pose({ bodyX: 0.12, torsoY: 0.72, shX: -0.1, shY: 1.15, shZ: -0.4, leftY: 0.35, leftZ: 0.85, lElbowY: 0.62, legL: 0.12 }) },
+      { t: 0.52, pose: pose({ torsoY: -0.05, shX: 0.05, shY: -0.15, shZ: -0.08, leftY: -0.35, leftZ: 0.5, lElbowY: 0.58, legR: 0.14 }) },
+      { t: 0.7, pose: pose({ bodyX: -0.08, torsoY: -0.62, shX: 0.35, shY: -1.35, shZ: 0.2, leftY: -0.7, leftZ: 0.25, lElbowY: 0.48 }) },
       { t: 1, pose: pose({ torsoY: -0.15, shY: -0.2, shZ: -0.25 }) }
     ]
   }),
@@ -166,10 +167,10 @@ export const SHOTS = [
     bounce: 0.7,
     flex: 1.15,
     keys: [
-      { t: 0, pose: pose({ torsoX: 0.08, shY: 0.35, shZ: 0.15, legL: 0.2, legR: 0.2 }) },
-      { t: 0.34, pose: pose({ torsoX: -0.32, torsoY: -0.35, shX: -0.35, shY: -0.85, shZ: 1.15, leftZ: -0.4, legL: 0.32, legR: 0.32 }) },
-      { t: 0.52, pose: pose({ torsoX: 0.12, shX: 0.1, shY: 0.05, shZ: 1.35, leftZ: -0.9, legL: -0.05 }) },
-      { t: 0.72, pose: pose({ torsoX: 0.4, torsoY: 0.45, shX: 0.7, shY: 1.1, shZ: 0.35 }) },
+      { t: 0, pose: pose({ torsoX: 0.08, shY: 0.35, shZ: 0.15, lElbowY: 0.3, legL: 0.2, legR: 0.2 }) },
+      { t: 0.34, pose: pose({ torsoX: -0.32, torsoY: -0.35, shX: -0.35, shY: -0.85, shZ: 1.15, leftZ: -0.4, lElbowY: 0.16, legL: 0.32, legR: 0.32 }) },
+      { t: 0.52, pose: pose({ torsoX: 0.12, shX: 0.1, shY: 0.05, shZ: 1.35, leftZ: -0.9, lElbowY: 0.12, legL: -0.05 }) },
+      { t: 0.72, pose: pose({ torsoX: 0.4, torsoY: 0.45, shX: 0.7, shY: 1.1, shZ: 0.35, lElbowY: 0.38 }) },
       { t: 1, pose: pose({ torsoX: 0.12, shY: 0.5, shZ: -0.1 }) }
     ]
   }),
@@ -195,9 +196,9 @@ export const SHOTS = [
     duration: 1.6,
     flex: 0.35,
     keys: [
-      { t: 0, pose: pose({ torsoX: 0.1, shY: 0.35, shZ: -0.15, legL: 0.16 }) },
-      { t: 0.36, pose: pose({ torsoX: 0.16, torsoY: -0.28, shX: -0.1, shY: -0.25, shZ: -0.05, legL: 0.24 }) },
-      { t: 0.52, pose: pose({ torsoX: 0.2, torsoY: 0.12, shY: 0.22, shZ: 0.02, legL: 0.1 }) },
+      { t: 0, pose: pose({ torsoX: 0.1, shY: 0.35, shZ: -0.15, lElbowY: 0.35, legL: 0.16 }) },
+      { t: 0.36, pose: pose({ torsoX: 0.16, torsoY: -0.28, shX: -0.1, shY: -0.25, shZ: -0.05, lElbowY: 0.44, legL: 0.24 }) },
+      { t: 0.52, pose: pose({ torsoX: 0.2, torsoY: 0.12, shY: 0.22, shZ: 0.02, lElbowY: 0.38, legL: 0.1 }) },
       { t: 1, pose: pose({ torsoX: 0.12, shY: 0.4, shZ: -0.12 }) }
     ]
   }),
@@ -222,10 +223,10 @@ export const SHOTS = [
     bounce: 0.58,
     flex: 1.2,
     keys: [
-      { t: 0, pose: pose({ torsoY: -0.25, shZ: 0.85, leftZ: -0.7 }) },
-      { t: 0.34, pose: pose({ torsoX: -0.28, torsoY: -0.4, shX: -0.2, shY: -0.7, shZ: 1.25, leftZ: -1.15 }) },
-      { t: 0.52, pose: pose({ torsoX: 0.22, shX: 0.35, shY: 0.25, shZ: 1.05, leftZ: -0.4 }) },
-      { t: 0.72, pose: pose({ torsoX: 0.38, torsoY: 0.4, shX: 0.75, shY: 1.2, shZ: 0.2 }) },
+      { t: 0, pose: pose({ torsoY: -0.25, shZ: 0.85, leftZ: -0.7, lElbowY: 0.22 }) },
+      { t: 0.34, pose: pose({ torsoX: -0.28, torsoY: -0.4, shX: -0.2, shY: -0.7, shZ: 1.25, leftZ: -1.15, lElbowY: 0.14 }) },
+      { t: 0.52, pose: pose({ torsoX: 0.22, shX: 0.35, shY: 0.25, shZ: 1.05, leftZ: -0.4, lElbowY: 0.18 }) },
+      { t: 0.72, pose: pose({ torsoX: 0.38, torsoY: 0.4, shX: 0.75, shY: 1.2, shZ: 0.2, lElbowY: 0.38 }) },
       { t: 1, pose: pose({ shY: 0.55, shZ: 0.05 }) }
     ]
   }),
@@ -248,10 +249,10 @@ export const SHOTS = [
     forceNote: '拍面打开、由上向下切：切向速度方向朝下，摩擦把球"往回转"，形成下旋（ω 反向），落地后弹跳低而前冲少。',    bounce: 0.42,
     flex: 0.7,
     keys: [
-      { t: 0, pose: pose({ torsoY: -0.12, shX: -0.15, shZ: 0.05 }) },
-      { t: 0.36, pose: pose({ torsoY: -0.5, shX: -0.55, shY: -0.95, shZ: 0.35, legR: 0.1 }) },
-      { t: 0.52, pose: pose({ torsoY: 0.08, shX: -0.1, shY: 0.2, shZ: -0.15 }) },
-      { t: 0.7, pose: pose({ torsoY: 0.28, shX: 0.15, shY: 0.7, shZ: -0.35 }) },
+      { t: 0, pose: pose({ torsoY: -0.12, shX: -0.15, shZ: 0.05, lElbowY: 0.35 }) },
+      { t: 0.36, pose: pose({ torsoY: -0.5, shX: -0.55, shY: -0.95, shZ: 0.35, lElbowY: 0.48, legR: 0.1 }) },
+      { t: 0.52, pose: pose({ torsoY: 0.08, shX: -0.1, shY: 0.2, shZ: -0.15, lElbowY: 0.36 }) },
+      { t: 0.7, pose: pose({ torsoY: 0.28, shX: 0.15, shY: 0.7, shZ: -0.35, lElbowY: 0.28 }) },
       { t: 1, pose: pose({ shY: 0.55, shZ: -0.2 }) }
     ]
   }),
@@ -275,10 +276,10 @@ export const SHOTS = [
     bounce: 0.74,
     flex: 1.25,
     keys: [
-      { t: 0, pose: pose({ torsoY: -0.15, shX: 0.45, shZ: -0.55 }) },
-      { t: 0.36, pose: pose({ torsoY: -0.78, shX: 0.15, shY: -1.25, shZ: -0.72, legR: 0.18 }) },
-      { t: 0.52, pose: pose({ torsoY: 0.16, shX: -0.05, shY: 0.28, shZ: 0.15, legL: 0.14 }) },
-      { t: 0.7, pose: pose({ torsoY: 0.72, shX: 0.35, shY: 1.75, shZ: 0.55 }) },
+      { t: 0, pose: pose({ torsoY: -0.15, shX: 0.45, shZ: -0.55, lElbowY: 0.35 }) },
+      { t: 0.36, pose: pose({ torsoY: -0.78, shX: 0.15, shY: -1.25, shZ: -0.72, lElbowY: 0.5, legR: 0.18 }) },
+      { t: 0.52, pose: pose({ torsoY: 0.16, shX: -0.05, shY: 0.28, shZ: 0.15, lElbowY: 0.34, legL: 0.14 }) },
+      { t: 0.7, pose: pose({ torsoY: 0.72, shX: 0.35, shY: 1.75, shZ: 0.55, lElbowY: 0.24 }) },
       { t: 1, pose: pose({ torsoY: 0.2, shY: 0.9, shZ: 0.05 }) }
     ]
   }),
@@ -303,9 +304,9 @@ export const SHOTS = [
     bounce: 0.35,
     flex: 0.45,
     keys: [
-      { t: 0, pose: pose({ torsoX: 0.06, shY: 0.45 }) },
-      { t: 0.36, pose: pose({ torsoY: -0.22, shX: -0.08, shY: -0.15, shZ: -0.05 }) },
-      { t: 0.52, pose: pose({ torsoX: 0.1, torsoY: 0.06, shY: 0.18, shZ: -0.02 }) },
+      { t: 0, pose: pose({ torsoX: 0.06, shY: 0.45, lElbowY: 0.35 }) },
+      { t: 0.36, pose: pose({ torsoY: -0.22, shX: -0.08, shY: -0.15, shZ: -0.05, lElbowY: 0.42 }) },
+      { t: 0.52, pose: pose({ torsoX: 0.1, torsoY: 0.06, shY: 0.18, shZ: -0.02, lElbowY: 0.38 }) },
       { t: 1, pose: pose({ shY: 0.5, shZ: -0.2 }) }
     ]
   })
@@ -323,11 +324,11 @@ export function phaseAt(t) {
   return name
 }
 
-/** 触球前后拍头滞后，击中后拍面和拍弦按阻尼正弦回弹。 */
+/** 触球前后拍头/手腕滞后，击中后拍面和拍弦按阻尼正弦回弹。 */
 export function racketFlex(swingT, contactAt, amount = 1) {
   const u = swingT - contactAt
   if (u < -0.18) {
-    return { elbow: 0.42 * amount, face: -0.22 * amount, string: 0 }
+    return { elbow: 0.42 * amount, face: -0.22 * amount, string: 0, wrist: -0.22 * amount }
   }
   if (u < 0) {
     const p = (u + 0.18) / 0.18
@@ -335,7 +336,8 @@ export function racketFlex(swingT, contactAt, amount = 1) {
     return {
       elbow: 0.42 * amount * (1 - e),
       face: -0.32 * amount * (1 - e),
-      string: -0.03 * amount * (1 - e)
+      string: -0.03 * amount * (1 - e),
+      wrist: -0.22 * amount * (1 - e)
     }
   }
   const decay = Math.exp(-u * 6.8)
@@ -343,7 +345,8 @@ export function racketFlex(swingT, contactAt, amount = 1) {
   return {
     elbow: -0.1 * amount * decay,
     face: 0.7 * amount * wave,
-    string: -0.09 * amount * wave
+    string: -0.09 * amount * wave,
+    wrist: 0.14 * amount * wave
   }
 }
 

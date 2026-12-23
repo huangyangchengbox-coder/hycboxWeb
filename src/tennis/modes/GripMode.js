@@ -1,9 +1,22 @@
 import * as THREE from 'three'
 import { TennisMode, disposeTree } from '../mode.js'
+import { gripBumpTexture } from '../racket.js'
 import { GRIP_LIST, gripById, BEVELS } from '../gripguide.js'
 import { makeLabel } from '../labels.js'
 
 const DEG = Math.PI / 180
+
+// 手模几何体按尺寸缓存并标记 shared，避免主手 / 副手 / 六握对比重复分配与释放
+const HAND_GEO = new Map()
+function handGeo(key, make) {
+  let geo = HAND_GEO.get(key)
+  if (!geo) {
+    geo = make()
+    geo.userData.shared = true
+    HAND_GEO.set(key, geo)
+  }
+  return geo
+}
 
 /** 掌心朝向说明（世界坐标按手臂自然下垂口径）。 */
 const PALM_NOTES = {
@@ -77,8 +90,20 @@ export class GripMode extends TennisMode {
 
   /** 拍柄 + 端面棱编号 + 拍面（固定）。 */
   #buildHandleInto(parent, { r, len, bevelSprites, spriteScale, faceScale = 1 }) {
-    const gripMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 })
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8, 1), gripMat)
+    const gripMat = new THREE.MeshStandardMaterial({
+      color: 0x3b4454,
+      roughness: 0.86,
+      metalness: 0.04,
+      bumpMap: gripBumpTexture(),
+      bumpScale: 0.012
+    })
+    const handleGeo = new THREE.CylinderGeometry(r, r, len, 8, 1)
+    // 共享纹理 repeat=(1,3) 按真实握把 ~0.2m 设定；放大展台按柄长等比例放大 v，保持缠绕密度
+    const uv = handleGeo.attributes.uv
+    const turns = Math.max(3, Math.round(len / 0.067))
+    for (let i = 0; i < uv.count; i += 1) uv.setY(i, uv.getY(i) * (turns / 3))
+    uv.needsUpdate = true
+    const handle = new THREE.Mesh(handleGeo, gripMat)
     handle.rotation.x = Math.PI / 2
     handle.position.z = -len / 2
     parent.add(handle)
@@ -180,35 +205,72 @@ export class GripMode extends TennisMode {
     this.rig.add(bevelNote)
   }
 
-  /** 手模型。局部帧：V 字顶点在柄顶（0, r）。 */
+  /** 手模型。局部帧：V 字顶点在柄顶（0, r）；掌贴柄 -x 侧，四指沿柄轴并排绕柄扣向 +x 侧。 */
   #buildHand({ r, detailed }) {
     const group = new THREE.Group()
     const skin = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.55 })
-    // 掌：贴柄左下侧（局部帧）， eastern 零位旋转后落到握手位
-    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.15 * (r / 0.14), 0.2 * (r / 0.14), 0.32 * (r / 0.14)), skin)
-    palm.position.set(-r - 0.09, -0.03, -0.1)
-    palm.rotation.z = 0.5
+    const s = r / 0.14
+    const key = s.toFixed(4)
+
+    // 掌：贴柄 -x 侧，右缘略嵌入柄面，与四指指根、拇指根部相连
+    const palm = new THREE.Mesh(
+      handGeo(`palm:${key}`, () => new THREE.BoxGeometry(0.11 * s, 0.24 * s, 0.32 * s)),
+      skin
+    )
+    palm.position.set(-r - 0.055 * s, -0.02 * s, -0.14 * s)
+    palm.rotation.z = 0.15
     group.add(palm)
-    // 四指：沿柄轴的胶囊，从 -x 侧绕过柄顶排向 +x
-    const fingers = detailed ? [150, 115, 80, 45] : [140, 90, 40]
-    for (const deg of fingers) {
-      const rad = deg * DEG
-      const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.042 * (r / 0.14), 0.3 * (r / 0.14), 4, 10), skin)
-      finger.rotation.x = Math.PI / 2
-      finger.position.set(Math.sin(rad) * (r + 0.045), Math.cos(rad) * (r + 0.045), -0.12)
-      group.add(finger)
+
+    // 四指：沿柄轴 Z 并排，每根两节胶囊在 XY 平面绕柄弯曲
+    // 角度约定 P(θ)=(R sinθ, R cosθ)：θ=0 在柄顶，顺时针为正；from → to 递减，胶囊对齐切向
+    const R = r + 0.045 * s
+    const count = detailed ? 4 : 3
+    const zStart = detailed ? -0.27 : -0.23
+    const zStep = detailed ? 0.08 : 0.1
+    for (let i = 0; i < count; i += 1) {
+      const u = count > 1 ? i / (count - 1) : 0
+      const a1 = (240 - u * 15) * DEG // 掌下缘
+      const am = 180 * DEG            // 柄底
+      const a2 = (110 + u * 20) * DEG // 扣向 +x 侧
+      const z = (zStart + i * zStep) * s
+      for (const [idx, from, to, radius] of [
+        [1, a1, am, 0.042 * s],
+        [2, am, a2, 0.036 * s]
+      ]) {
+        const mid = (from + to) / 2
+        const cyl = Math.max(0.01 * s, R * (from - to) - radius * 2)
+        const seg = new THREE.Mesh(
+          handGeo(`finger${idx}:${key}:${i}:${count}`, () => new THREE.CapsuleGeometry(radius, cyl, 4, 10)),
+          skin
+        )
+        seg.position.set(Math.sin(mid) * R, Math.cos(mid) * R, z)
+        seg.rotation.z = -mid - Math.PI / 2
+        group.add(seg)
+      }
     }
-    // 拇指：从掌侧斜向上，靠近 V 顶点
-    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.048 * (r / 0.14), 0.24 * (r / 0.14), 4, 10), skin)
-    thumb.rotation.set(Math.PI / 2, 0, 2.2)
-    thumb.position.set(r * 0.35, r * 0.62, -0.16)
+
+    // 拇指：从掌上缘绕过柄顶接到 V 字虎口下端
+    const ax = -r - 0.01 * s
+    const ay = 0.14 * s
+    const bx = 0.06 * s
+    const by = r + 0.09 * s
+    const tRad = 0.048 * s
+    const thumb = new THREE.Mesh(
+      handGeo(`thumb:${key}`, () => new THREE.CapsuleGeometry(tRad, Math.max(0.01 * s, Math.hypot(bx - ax, by - ay) - tRad * 2), 4, 10)),
+      skin
+    )
+    thumb.position.set((ax + bx) / 2, (ay + by) / 2, -0.18 * s)
+    thumb.rotation.z = Math.atan2(by - ay, bx - ax) - Math.PI / 2
     group.add(thumb)
+
     // V 字虎口：两条黄色小柱，顶点落在柄顶
     const vGroup = new THREE.Group()
+    const barGeo = handGeo(`vbar:${key}`, () => new THREE.CylinderGeometry(0.018 * s, 0.018 * s, 0.2 * s, 8))
+    const barMat = this.basic(0xfacc15)
     for (const sx of [-1, 1]) {
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.018 * (r / 0.14), 0.018 * (r / 0.14), 0.2 * (r / 0.14), 8), this.basic(0xfacc15))
+      const bar = new THREE.Mesh(barGeo, barMat)
       bar.rotation.z = 0.42 * sx
-      bar.position.set(0.075 * (r / 0.14) * sx, r + 0.14 * (r / 0.14), -0.16)
+      bar.position.set(0.075 * s * sx, r + 0.14 * s, -0.16 * s)
       vGroup.add(bar)
     }
     group.add(vGroup)
@@ -347,10 +409,7 @@ export class GripMode extends TennisMode {
   }
 
   dispose() {
-    disposeTree(this.hand.group)
-    disposeTree(this.offHand.group)
-    disposeTree(this.compareGroup)
-    // 通过 stage 统一恢复默认背景
+    // 通过 stage 统一恢复默认背景；手模 / 对比陈列 / 标题由 super.dispose() 统一遍历释放
     this.stage.setExhibitBackground(false)
     super.dispose()
   }
