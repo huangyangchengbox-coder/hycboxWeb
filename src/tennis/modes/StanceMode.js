@@ -44,7 +44,7 @@ export class StanceMode extends TennisMode {
 
     this.racket = buildRacket({ headArea: 100, pattern: [16, 19], showSweet: false, detail: 'high' })
     this.racket.group.position.set(0, 0, 0)
-    this.player.rightWrist.add(this.racket.group)
+    this.player.racketMount.add(this.racket.group)
 
     this.ballObj = buildBall()
     this.add(this.ballObj.group)
@@ -189,23 +189,27 @@ export class StanceMode extends TennisMode {
     const cx = (f.left.x + f.right.x) / 2
     const cz = CONTACT_Z - (stance.feet.left.advance + stance.feet.right.advance) / 2
 
-    // 呼吸/蓄力的小幅律动
+    // 呼吸/蓄力的小幅律动 + 屈膝带来的重心下沉
     const breathe = Math.sin(t * Math.PI * 2) * 0.012
-    this.player.group.position.set(cx, breathe, cz)
+    const pl = this.player
+    pl.group.position.set(cx, breathe - 0.03 - stance.weightShift * 0.02, cz)
+    pl.group.rotation.y = Math.PI + stance.hipTurn * 0.4
 
-    // 双脚开合：用 root 的缩放近似表现站距
-    this.player.group.rotation.y = Math.PI + stance.hipTurn * 0.35
+    // 双脚开合与前后开立：直接对应 stance 的脚位参数
+    const spread = Math.min(0.34, Math.abs(stance.feet.left.x - stance.feet.right.x) * 0.55)
+    const stagger = (stance.feet.left.advance - stance.feet.right.advance) * 0.35
+    pl.legs[0].rotation.set(0.08 + stagger, 0, -spread)
+    pl.legs[1].rotation.set(0.08 - stagger, 0, spread)
+    pl.knees[0].rotation.x = -(0.26 + stance.weightShift * 0.16)
+    pl.knees[1].rotation.x = -(0.24 + (1 - stance.weightShift) * 0.16)
 
-    const kneeBend = 0.2 + stance.weightShift * 0.12
-    this.player.legs[0].rotation.x = kneeBend
-    this.player.legs[1].rotation.x = kneeBend * 0.85
-
-    this.player.torsoPivot.rotation.y = stance.hipTurn
-    this.player.torsoPivot.rotation.x = 0.1
-    this.player.rightShoulder.rotation.set(-0.12, -0.3, 0.22)
-    this.player.leftShoulder.rotation.y = -0.5
-    this.player.leftShoulder.rotation.z = -0.3
-    this.player.elbow.rotation.y = 0.5
+    pl.torsoPivot.rotation.set(0.12, stance.hipTurn * 0.6, (stance.weightShift - 0.5) * 0.08)
+    // 持拍臂在身前侧蓄势，非持拍臂前伸指向来球
+    pl.rightShoulder.rotation.set(0.55, 0, 0.45)
+    pl.elbow.rotation.set(0.95, 0, 0)
+    pl.rightWrist.rotation.set(1.0, 0, 0.15)
+    pl.leftShoulder.rotation.set(0.65, 0, -0.15)
+    pl.leftElbow.rotation.x = 0.7
     this.racket.hoopGroup.rotation.set(0, 0, 0)
 
     // 球停在击球点前上方

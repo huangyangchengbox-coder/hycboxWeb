@@ -54,21 +54,24 @@ function hexOf(value) {
   return Number.parseInt(String(value || '#7dd3fc').replace('#', ''), 16)
 }
 
+// 击球点：与中央主示范球员 u=0.42 挥拍时拍头甜区世界坐标对齐
+const HUB_CONTACT = { x: -1.06, y: 1.27, z: -5.38 }
+
 // 击球循环中飞行网球的轨迹（来球 → 中央主示范击球 → 过网 → 落点弹起）
 function sampleBallArc(u) {
   if (u < 0.42) {
     const k = u / 0.42
-    const x = THREE.MathUtils.lerp(1.3, -0.95, k)
-    const z = THREE.MathUtils.lerp(5.6, -5.8, k)
-    const y = 1.15 + Math.sin(k * Math.PI) * 1.35
+    const x = THREE.MathUtils.lerp(1.3, HUB_CONTACT.x, k)
+    const z = THREE.MathUtils.lerp(5.6, HUB_CONTACT.z, k)
+    const y = THREE.MathUtils.lerp(1.15, HUB_CONTACT.y, k) + Math.sin(k * Math.PI) * 1.35
     return new THREE.Vector3(x, y, z)
   }
   const k = (u - 0.42) / 0.58
   if (k < 0.72) {
     const t = k / 0.72
-    const x = THREE.MathUtils.lerp(-0.95, 0.9, t)
-    const z = THREE.MathUtils.lerp(-5.8, 5.6, t)
-    const y = 1.32 * (1 - t) + 0.08 * t + Math.sin(t * Math.PI) * 1.85
+    const x = THREE.MathUtils.lerp(HUB_CONTACT.x, 0.9, t)
+    const z = THREE.MathUtils.lerp(HUB_CONTACT.z, 5.6, t)
+    const y = HUB_CONTACT.y * (1 - t) + 0.08 * t + Math.sin(t * Math.PI) * 1.85
     return new THREE.Vector3(x, Math.max(0.08, y), z)
   }
   const t = (k - 0.72) / 0.28
@@ -78,13 +81,13 @@ function sampleBallArc(u) {
   return new THREE.Vector3(x, y, z)
 }
 
-// 首尾闭合的平滑挥拍关键帧（中央主示范球员）
+// 首尾闭合的解剖学挥拍关键帧（中央主示范球员：准备 → 引拍 → 触球 → 随挥 → 还原）
 const SWING_KEYS = [
-  { t: 0.00, torsoY: -0.05, rShY: -0.25, rShZ: -0.30, lShY: -0.20, elbowY: 0.24, wristY: 0.05, lElbowY: 0.22, legL: 0.06, legR: 0.06 },
-  { t: 0.24, torsoY: -0.58, rShY: -0.92, rShZ: -0.46, lShY: -0.48, elbowY: 0.34, wristY: -0.24, lElbowY: 0.42, legL: 0.14, legR: 0.22 },
-  { t: 0.42, torsoY:  0.14, rShY:  0.08, rShZ: -0.08, lShY: -0.10, elbowY: 0.18, wristY: 0.03, lElbowY: 0.32, legL: 0.20, legR: 0.10 },
-  { t: 0.68, torsoY:  0.52, rShY:  0.72, rShZ:  0.28, lShY:  0.22, elbowY: 0.42, wristY: 0.22, lElbowY: 0.56, legL: 0.14, legR: 0.04 },
-  { t: 1.00, torsoY: -0.05, rShY: -0.25, rShZ: -0.30, lShY: -0.20, elbowY: 0.24, wristY: 0.05, lElbowY: 0.22, legL: 0.06, legR: 0.06 }
+  { t: 0.00, torsoX: 0.06, torsoY: -0.12, shX: 0.25, shZ: 0.30, elbowX: 1.00, wristX: 0.25, wristZ: 0.10, leftX: 0.45, leftZ: -0.15, leftElbowX: 0.85, legL: 0.08, legR: -0.06, kneeL: -0.22, kneeR: -0.22 },
+  { t: 0.24, torsoX: 0.12, torsoY: -0.65, shX: -0.40, shZ: 0.75, elbowX: 0.75, wristX: -0.20, wristZ: 0.20, leftX: 0.90, leftZ: 0.20, leftElbowX: 0.60, legL: 0.16, legR: -0.14, kneeL: -0.35, kneeR: -0.30 },
+  { t: 0.42, torsoX: 0.14, torsoY: 0.22, shX: 0.40, shZ: 0.95, elbowX: 0.25, wristX: 0.40, wristZ: 0.55, leftX: -0.15, leftZ: -0.45, leftElbowX: 0.50, legL: 0.30, legR: -0.22, kneeL: -0.24, kneeR: -0.16 },
+  { t: 0.68, torsoX: 0.10, torsoY: 0.78, shX: 1.45, shZ: 0.15, elbowX: 0.75, wristX: 0.40, wristZ: -0.20, leftX: -0.30, leftZ: -0.55, leftElbowX: 0.60, legL: 0.28, legR: -0.20, kneeL: -0.20, kneeR: -0.20 },
+  { t: 1.00, torsoX: 0.06, torsoY: -0.12, shX: 0.25, shZ: 0.30, elbowX: 1.00, wristX: 0.25, wristZ: 0.10, leftX: 0.45, leftZ: -0.15, leftElbowX: 0.85, legL: 0.08, legR: -0.06, kneeL: -0.22, kneeR: -0.22 }
 ]
 
 function sampleSwing(u) {
@@ -100,17 +103,28 @@ function sampleSwing(u) {
   const span = b.t - a.t || 1
   const raw = (u - a.t) / span
   const k = raw * raw * (3 - 2 * raw)
-  return {
-    torsoY: THREE.MathUtils.lerp(a.torsoY, b.torsoY, k),
-    rShY: THREE.MathUtils.lerp(a.rShY, b.rShY, k),
-    rShZ: THREE.MathUtils.lerp(a.rShZ, b.rShZ, k),
-    lShY: THREE.MathUtils.lerp(a.lShY, b.lShY, k),
-    elbowY: THREE.MathUtils.lerp(a.elbowY, b.elbowY, k),
-    wristY: THREE.MathUtils.lerp(a.wristY, b.wristY, k),
-    lElbowY: THREE.MathUtils.lerp(a.lElbowY, b.lElbowY, k),
-    legL: THREE.MathUtils.lerp(a.legL, b.legL, k),
-    legR: THREE.MathUtils.lerp(a.legR, b.legR, k)
+  const out = {}
+  for (const key of Object.keys(a)) {
+    if (key === 't') continue
+    out[key] = THREE.MathUtils.lerp(a[key], b[key], k)
   }
+  return out
+}
+
+/** 把一套解剖学姿态参数写到 player 关节上。 */
+function applyCastPose(p, q) {
+  p.torsoPivot.rotation.set(q.torsoX || 0, q.torsoY || 0, q.torsoZ || 0)
+  p.rightShoulder.rotation.set(q.shX || 0, q.shY || 0, q.shZ || 0)
+  p.leftShoulder.rotation.set(q.leftX || 0, q.leftY || 0, q.leftZ || 0)
+  p.elbow.rotation.set(q.elbowX || 0, q.elbowY || 0, 0)
+  p.leftElbow.rotation.set(q.leftElbowX || 0, 0, 0)
+  p.rightWrist.rotation.set(q.wristX || 0, q.wristY || 0, q.wristZ || 0)
+  if (p.legs?.length >= 2) {
+    p.legs[0].rotation.set(q.legL || 0, 0, q.legLZ || 0)
+    p.legs[1].rotation.set(q.legR || 0, 0, q.legRZ || 0)
+  }
+  p.knees?.[0].rotation.set(q.kneeL || 0, 0, 0)
+  p.knees?.[1].rotation.set(q.kneeR || 0, 0, 0)
 }
 
 /** 根据分身角色驱动不同动作（正手 / 反手 / 发球 / 垫步 / 站位 / 截击） */
@@ -118,88 +132,71 @@ function animateCast(rec, time, u) {
   const p = rec.player
   const s = Math.sin(u * Math.PI * 2 + rec.phase)
   const c = Math.cos(u * Math.PI * 2 + rec.phase)
-  p.torsoPivot.rotation.set(0, 0, 0)
-  p.rightShoulder.rotation.set(0, 0, 0)
-  p.leftShoulder.rotation.set(0, 0, 0)
-  p.elbow.rotation.set(0, 0, 0)
-  p.leftElbow.rotation.set(0, 0, 0)
-  p.rightWrist.rotation.set(0, 0, 0)
-  p.legs?.forEach((leg) => leg.rotation.set(0, 0, 0))
+  const k = 0.5 + 0.5 * s // 0 = 引拍端，1 = 击球/随挥端
 
   switch (rec.pose) {
     case 'forehand':
-      p.torsoPivot.rotation.y = -0.15 + s * 0.72
-      p.rightShoulder.rotation.y = -0.3 + s * 0.95
-      p.rightShoulder.rotation.z = -0.25 - s * 0.25
-      p.elbow.rotation.y = 0.28 + c * 0.18
-      p.rightWrist.rotation.y = -s * 0.22
-      p.leftShoulder.rotation.y = -0.35 - s * 0.3
-      if (p.legs?.length >= 2) {
-        p.legs[0].rotation.x = 0.12 + s * 0.14
-        p.legs[1].rotation.x = -0.10 - s * 0.12
-      }
+      applyCastPose(p, sampleSwing((u + rec.phase / (Math.PI * 2)) % 1))
       break
     case 'backhand':
-      p.torsoPivot.rotation.y = 0.2 - s * 0.65
-      p.rightShoulder.rotation.y = 0.45 - s * 0.85
-      p.rightShoulder.rotation.z = -0.35
-      p.elbow.rotation.y = 0.22
-      p.leftShoulder.rotation.y = -0.55 - s * 0.55
-      p.leftShoulder.rotation.z = 0.18
-      p.leftElbow.rotation.y = 0.32
-      if (p.legs?.length >= 2) {
-        p.legs[0].rotation.x = -0.08 - s * 0.12
-        p.legs[1].rotation.x = 0.14 + s * 0.14
-      }
+      applyCastPose(p, {
+        torsoX: 0.12, torsoY: THREE.MathUtils.lerp(-0.72, 0.58, k),
+        shX: THREE.MathUtils.lerp(0.15, 0.78, k), shZ: THREE.MathUtils.lerp(-0.28, 0.12, k),
+        elbowX: THREE.MathUtils.lerp(1.15, 0.58, k), wristX: THREE.MathUtils.lerp(-0.1, 1.1, k),
+        leftX: THREE.MathUtils.lerp(0.35, 0.92, k), leftZ: -0.18,
+        leftElbowX: THREE.MathUtils.lerp(1.1, 0.62, k),
+        legL: 0.12 + k * 0.14, legR: -0.14 - k * 0.08, legLZ: -0.1, legRZ: 0.1,
+        kneeL: -0.34 + k * 0.1, kneeR: -0.30
+      })
       break
-    case 'serve':
-      p.torsoPivot.rotation.y = -0.12 + s * 0.30
-      p.torsoPivot.rotation.x = -0.08 - c * 0.12
-      p.leftShoulder.rotation.z = -2.15 + s * 0.18
-      p.leftElbow.rotation.y = 0.22
-      p.rightShoulder.rotation.y = -0.45 + s * 0.85
-      p.rightShoulder.rotation.z = -1.25 + Math.max(0, s) * 1.05
-      p.elbow.rotation.y = 0.35
-      p.rightWrist.rotation.y = -0.25 + s * 0.35
+    case 'serve': {
+      // 0~0.34 抛球+奖杯蓄力，0.34~0.56 蹬地挥拍，0.56~1 随挥还原
+      const toss = u < 0.34 ? u / 0.34 : u < 0.56 ? (0.56 - u) / 0.22 : 0
+      const drive = u < 0.34 ? 0 : u < 0.56 ? (u - 0.34) / 0.22 : 1 - Math.min(1, (u - 0.56) / 0.44)
+      const trophy = Math.max(0, 1 - Math.abs(u - 0.30) / 0.24)
+      applyCastPose(p, {
+        torsoX: -0.26 * trophy + 0.24 * drive + 0.06,
+        torsoY: -0.45 * trophy + 0.35 * drive,
+        shX: THREE.MathUtils.lerp(0.3, -0.35, trophy) * (1 - drive) + 2.55 * drive,
+        shZ: 0.55 + 1.2 * trophy - 0.35 * drive,
+        elbowX: 1.0 + 0.55 * trophy - 0.95 * drive,
+        wristX: -0.2 * trophy + 0.2 * drive,
+        leftX: 0.5 + 2.0 * Math.max(toss, trophy * 0.6) - 1.6 * drive,
+        leftZ: -0.15, leftElbowX: 0.7 - 0.55 * Math.max(toss, trophy),
+        legL: 0.14, legR: -0.12, kneeL: -0.22 - 0.22 * trophy + 0.1 * drive, kneeR: -0.20 - 0.2 * trophy
+      })
       if (rec.tossBall) {
-        rec.tossBall.group.position.set(-0.55, 2.15 + Math.abs(Math.sin(u * Math.PI * 2)) * 0.85, 0.15)
+        rec.tossBall.group.position.set(-0.45, 1.5 + toss * 1.15, 0.18)
       }
       break
+    }
     case 'footwork': {
       const step = Math.sin(time * 4.2 + rec.phase)
-      p.torsoPivot.rotation.z = step * 0.07
-      p.torsoPivot.rotation.y = step * 0.35
-      if (p.legs?.length >= 2) {
-        p.legs[0].rotation.x = step * 0.28
-        p.legs[1].rotation.x = -step * 0.28
-      }
-      p.rightShoulder.rotation.y = -0.25 + step * 0.25
+      applyCastPose(p, {
+        torsoX: 0.18, torsoY: step * 0.28, torsoZ: step * 0.06,
+        shX: 0.3 + step * 0.12, shZ: 0.38, elbowX: 1.05, wristX: 0.25,
+        leftX: 0.35 - step * 0.12, leftZ: -0.4, leftElbowX: 0.85,
+        legL: 0.16 + step * 0.28, legR: -0.14 - step * 0.28,
+        legLZ: -0.1, legRZ: 0.1, kneeL: -0.32 - Math.abs(step) * 0.1, kneeR: -0.30
+      })
       p.group.position.x = step * 0.12
       break
     }
     case 'stance':
-      p.torsoPivot.rotation.z = Math.sin(time * 2.2 + rec.phase) * 0.09
-      p.torsoPivot.rotation.y = -0.25
-      p.rightShoulder.rotation.y = -0.15
-      p.leftShoulder.rotation.y = -0.30
-      if (p.legs?.length >= 2) {
-        p.legs[0].rotation.z = -0.24
-        p.legs[1].rotation.z = 0.26
-        p.legs[0].rotation.x = 0.12
-        p.legs[1].rotation.x = -0.10
-      }
+      applyCastPose(p, {
+        torsoX: 0.12 + c * 0.02, torsoY: -0.28, torsoZ: Math.sin(time * 2.2 + rec.phase) * 0.05,
+        shX: 0.55, shZ: 0.45, elbowX: 0.95, wristX: 1.0, wristZ: 0.15,
+        leftX: 0.65, leftZ: -0.15, leftElbowX: 0.7,
+        legL: 0.12, legR: -0.08, legLZ: -0.24, legRZ: 0.24, kneeL: -0.36, kneeR: -0.32
+      })
       break
     case 'volley':
-      p.torsoPivot.rotation.x = 0.12 + s * 0.06
-      p.rightShoulder.rotation.y = -0.45 + s * 0.24
-      p.rightShoulder.rotation.z = 0.32
-      p.elbow.rotation.y = 0.35
-      p.leftShoulder.rotation.y = -0.4
-      p.leftShoulder.rotation.z = 0.25
-      if (p.legs?.length >= 2) {
-        p.legs[0].rotation.x = 0.2
-        p.legs[1].rotation.x = -0.14
-      }
+      applyCastPose(p, {
+        torsoX: 0.14 + s * 0.04, torsoY: -0.18 + k * 0.28,
+        shX: 0.48 + k * 0.45, shZ: 0.28, elbowX: 1.15 - k * 0.32, wristX: 0.75 + k * 0.55,
+        leftX: 0.55, leftZ: -0.3, leftElbowX: 0.75,
+        legL: 0.24, legR: -0.18, legLZ: -0.08, legRZ: 0.08, kneeL: -0.28, kneeR: -0.22
+      })
       break
     default:
       p.torsoPivot.rotation.y = s * 0.4
@@ -446,9 +443,8 @@ export class HubMode extends TennisMode {
     this.group.add(this.player.group)
 
     this.racket = buildRacket({ frameColor: 0x38bdf8, accent: 0xd9ff00, detail: 'high' })
-    this.racket.group.position.set(0.02, 0, 0)
-    this.racket.group.rotation.y = -Math.PI / 2
-    this.player.rightWrist.add(this.racket.group)
+    this.racket.group.position.set(0, 0, 0)
+    this.player.racketMount.add(this.racket.group)
 
     this.ball = buildBall({ radius: 0.13, color: 0xd9ff00, seam: 0xffffff })
     this.group.add(this.ball.group)
@@ -471,7 +467,7 @@ export class HubMode extends TennisMode {
         depthWrite: false
       })
     )
-    this.contactRing.position.set(-0.95, 1.32, -5.8)
+    this.contactRing.position.set(HUB_CONTACT.x, HUB_CONTACT.y, HUB_CONTACT.z)
     this.group.add(this.contactRing)
 
     // 场外装饰巨幕（比赛录像氛围）
@@ -522,9 +518,8 @@ export class HubMode extends TennisMode {
           lite: true,
           detail: 'low'
         })
-        racket.group.position.set(0.02, 0, 0)
-        racket.group.rotation.y = -Math.PI / 2
-        player.rightWrist.add(racket.group)
+        racket.group.position.set(0, 0, 0)
+        player.racketMount.add(racket.group)
 
         let tossBall = null
         if (cfg.pose === 'serve') {
@@ -663,18 +658,7 @@ export class HubMode extends TennisMode {
     const u = this.cycleU
 
     // —— 中央主示范球员挥拍姿态 ——
-    const pose = sampleSwing(u)
-    this.player.torsoPivot.rotation.y = pose.torsoY
-    this.player.rightShoulder.rotation.y = pose.rShY
-    this.player.rightShoulder.rotation.z = pose.rShZ
-    this.player.leftShoulder.rotation.y = pose.lShY
-    this.player.elbow.rotation.y = pose.elbowY
-    this.player.rightWrist.rotation.y = pose.wristY
-    if (this.player.leftElbow) this.player.leftElbow.rotation.y = pose.lElbowY
-    if (this.player.legs?.length >= 2) {
-      this.player.legs[0].rotation.x = pose.legL
-      this.player.legs[1].rotation.x = pose.legR
-    }
+    applyCastPose(this.player, sampleSwing(u))
 
     // —— 飞行网球与自转 ——
     const ballPos = sampleBallArc(u)

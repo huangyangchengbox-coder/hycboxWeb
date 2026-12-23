@@ -9,29 +9,38 @@ const sharedGeo = (make) => {
   return geo
 }
 
+// 肢体胶囊体统一沿 -Y 从关节向下延伸，便于用解剖学角度驱动：
+// 肩/髋 +X = 向前抬臂/抬腿（人物局部正面为 -Z）；肘 +X = 屈肘；膝 -X = 屈膝。
+const limbGeo = (radius, totalLen) =>
+  sharedGeo(() => new THREE.CapsuleGeometry(radius, Math.max(0.02, totalLen - radius * 2), 4, 12))
+
 const GEO = {
-  // 腿：胶囊体替代圆柱，髋 / 膝处自然圆角衔接
-  thigh: sharedGeo(() => new THREE.CapsuleGeometry(0.112, 0.036, 4, 12)),
-  calf: sharedGeo(() => new THREE.CapsuleGeometry(0.078, 0.264, 4, 12)),
-  foot: sharedGeo(() => new THREE.BoxGeometry(0.16, 0.11, 0.28)),
-  // 躯干 / 头
-  torso: sharedGeo(() => new THREE.BoxGeometry(0.52, 0.66, 0.28)),
-  skull: sharedGeo(() => new THREE.SphereGeometry(0.2, 20, 16)),
-  cap: sharedGeo(() => new THREE.SphereGeometry(0.206, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5)),
-  visor: sharedGeo(() => new THREE.BoxGeometry(0.28, 0.03, 0.22)),
-  // 手臂：上臂 / 前臂胶囊体
-  leftUpper: sharedGeo(() => new THREE.CapsuleGeometry(0.072, 0.136, 4, 12)),
-  leftFore: sharedGeo(() => new THREE.CapsuleGeometry(0.062, 0.136, 4, 12)),
-  rightUpper: sharedGeo(() => new THREE.CapsuleGeometry(0.076, 0.168, 4, 12)),
-  rightFore: sharedGeo(() => new THREE.CapsuleGeometry(0.064, 0.172, 4, 12)),
-  // 关节球：肩 / 肘 / 膝 / 腕
-  shoulder: sharedGeo(() => new THREE.SphereGeometry(0.082, 14, 10)),
-  elbow: sharedGeo(() => new THREE.SphereGeometry(0.068, 14, 10)),
-  knee: sharedGeo(() => new THREE.SphereGeometry(0.084, 14, 10)),
-  wrist: sharedGeo(() => new THREE.SphereGeometry(0.055, 12, 8))
+  thigh: limbGeo(0.105, 0.40),
+  calf: limbGeo(0.072, 0.36),
+  foot: sharedGeo(() => new THREE.BoxGeometry(0.16, 0.09, 0.28)),
+  pelvis: sharedGeo(() => new THREE.BoxGeometry(0.36, 0.14, 0.22)),
+  torso: sharedGeo(() => new THREE.BoxGeometry(0.46, 0.58, 0.24)),
+  skull: sharedGeo(() => new THREE.SphereGeometry(0.185, 20, 16)),
+  cap: sharedGeo(() => new THREE.SphereGeometry(0.19, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5)),
+  visor: sharedGeo(() => new THREE.BoxGeometry(0.26, 0.028, 0.20)),
+  upperArm: limbGeo(0.068, 0.30),
+  forearm: limbGeo(0.058, 0.28),
+  shoulder: sharedGeo(() => new THREE.SphereGeometry(0.075, 14, 10)),
+  elbow: sharedGeo(() => new THREE.SphereGeometry(0.060, 14, 10)),
+  knee: sharedGeo(() => new THREE.SphereGeometry(0.080, 14, 10)),
+  wrist: sharedGeo(() => new THREE.SphereGeometry(0.052, 12, 8))
 }
 
-/** 关节层级：根 → 腿 / 躯干枢轴 → 头 / 两肩 → 肘 → 球拍（左右手都有肘关节）。 */
+// 球拍挂载基准：拍轴(+X) → 沿前臂方向(-Y)，拍面法线(+Z) → 人物正前方(-Z)
+const RACKET_MOUNT_QUAT = new THREE.Quaternion().setFromRotationMatrix(
+  new THREE.Matrix4().makeBasis(
+    new THREE.Vector3(0, -1, 0),
+    new THREE.Vector3(-1, 0, 0),
+    new THREE.Vector3(0, 0, -1)
+  )
+)
+
+/** 关节层级：根 → 髋 → 膝 → 脚；躯干枢轴 → 头 / 两肩 → 肘 → 腕 → 球拍挂载点。 */
 export function buildPlayer({
   shirt = 0x2563eb,
   shorts = 0xf8fafc,
@@ -52,40 +61,54 @@ export function buildPlayer({
   const skinMat = track(new THREE.MeshStandardMaterial({ color: skin, roughness: 0.6 }))
   const shoeMat = track(new THREE.MeshStandardMaterial({ color: shoe, roughness: 0.5 }))
 
+  // 人物局部 -Z 为正面；facingNet 时整体转 180° 面向 +Z（球网）
   if (facingNet) group.rotation.y = Math.PI
 
-  const legs = [-0.15, 0.15].map((x) => {
+  const legs = []
+  const knees = []
+  for (const x of [-0.14, 0.14]) {
     const hip = new THREE.Group()
-    hip.position.set(x, 0.76, 0)
+    hip.position.set(x, 0.78, 0)
     const thigh = new THREE.Mesh(GEO.thigh, shortsMat)
-    thigh.position.y = -0.12
+    thigh.position.y = -0.20
     thigh.castShadow = true
     hip.add(thigh)
+
+    const knee = new THREE.Group()
+    knee.position.set(0, -0.40, 0)
+    const kneeBall = new THREE.Mesh(GEO.knee, skinMat)
+    kneeBall.castShadow = true
+    knee.add(kneeBall)
     const calf = new THREE.Mesh(GEO.calf, skinMat)
-    calf.position.y = -0.44
+    calf.position.y = -0.18
     calf.castShadow = true
-    hip.add(calf)
-    const knee = new THREE.Mesh(GEO.knee, skinMat)
-    knee.position.y = -0.25
-    hip.add(knee)
+    knee.add(calf)
     const foot = new THREE.Mesh(GEO.foot, shoeMat)
-    foot.position.set(0, -0.7, -0.05)
+    foot.position.set(0, -0.33, -0.06)
     foot.castShadow = true
-    hip.add(foot)
+    knee.add(foot)
+
+    hip.add(knee)
+    hip.userData.knee = knee
     group.add(hip)
-    return hip
-  })
+    legs.push(hip)
+    knees.push(knee)
+  }
 
   const torsoPivot = new THREE.Group()
-  torsoPivot.position.set(0, 0.76, 0)
+  torsoPivot.position.set(0, 0.78, 0)
   group.add(torsoPivot)
+  const pelvis = new THREE.Mesh(GEO.pelvis, shortsMat)
+  pelvis.position.y = 0.01
+  pelvis.castShadow = true
+  torsoPivot.add(pelvis)
   const torso = new THREE.Mesh(GEO.torso, shirtMat)
-  torso.position.y = 0.33
+  torso.position.y = 0.32
   torso.castShadow = true
   torsoPivot.add(torso)
 
   const head = new THREE.Group()
-  head.position.set(0, 0.86, 0)
+  head.position.set(0, 0.82, 0)
   const skull = new THREE.Mesh(GEO.skull, skinMat)
   skull.castShadow = true
   head.add(skull)
@@ -93,73 +116,74 @@ export function buildPlayer({
   cap.rotation.x = -0.15
   head.add(cap)
   const visor = new THREE.Mesh(GEO.visor, shirtMat)
-  visor.position.set(0, 0.05, -0.18)
+  visor.position.set(0, 0.04, -0.16)
   visor.rotation.x = 0.15
   head.add(visor)
   torsoPivot.add(head)
 
-  // —— 左臂：肩 → 上臂 → 左肘 → 前臂（补齐左肘关节，便于双手反手 / 抛球动作） ——
+  // —— 左臂（非持拍手）：肩 → 上臂 → 肘 → 前臂（自然下垂） ——
   const leftShoulder = new THREE.Group()
-  leftShoulder.position.set(-0.34, 0.58, 0)
+  leftShoulder.position.set(-0.27, 0.56, 0)
   const leftShoulderBall = new THREE.Mesh(GEO.shoulder, skinMat)
   leftShoulderBall.castShadow = true
   leftShoulder.add(leftShoulderBall)
-  const leftUpper = new THREE.Mesh(GEO.leftUpper, skinMat)
-  leftUpper.rotation.z = Math.PI / 2
-  leftUpper.position.set(-0.14, 0, -0.06)
+  const leftUpper = new THREE.Mesh(GEO.upperArm, skinMat)
+  leftUpper.position.y = -0.15
   leftUpper.castShadow = true
   leftShoulder.add(leftUpper)
   const leftElbow = new THREE.Group()
-  leftElbow.position.set(-0.28, 0, -0.06)
-  leftShoulder.add(leftElbow)
+  leftElbow.position.set(0, -0.30, 0)
   const leftElbowBall = new THREE.Mesh(GEO.elbow, skinMat)
   leftElbowBall.castShadow = true
   leftElbow.add(leftElbowBall)
-  const leftFore = new THREE.Mesh(GEO.leftFore, skinMat)
-  leftFore.rotation.z = Math.PI / 2
-  leftFore.position.set(-0.13, 0, 0)
+  const leftFore = new THREE.Mesh(GEO.forearm, skinMat)
+  leftFore.position.y = -0.14
   leftFore.castShadow = true
   leftElbow.add(leftFore)
   const leftWrist = new THREE.Mesh(GEO.wrist, skinMat)
-  leftWrist.position.set(-0.26, 0, 0)
+  leftWrist.position.y = -0.28
   leftElbow.add(leftWrist)
+  leftShoulder.add(leftElbow)
   torsoPivot.add(leftShoulder)
 
-  // —— 右臂（持拍手）：肩 → 上臂 → 肘 → 前臂 ——
+  // —— 右臂（持拍手）：肩 → 上臂 → 肘 → 前臂 → 腕 → 球拍挂载点 ——
   const rightShoulder = new THREE.Group()
-  rightShoulder.position.set(0.34, 0.58, 0)
+  rightShoulder.position.set(0.27, 0.56, 0)
   torsoPivot.add(rightShoulder)
   const rightShoulderBall = new THREE.Mesh(GEO.shoulder, skinMat)
   rightShoulderBall.castShadow = true
   rightShoulder.add(rightShoulderBall)
-  const upper = new THREE.Mesh(GEO.rightUpper, skinMat)
-  upper.rotation.z = -Math.PI / 2
-  upper.position.set(0.16, 0, 0)
+  const upper = new THREE.Mesh(GEO.upperArm, skinMat)
+  upper.position.y = -0.15
   upper.castShadow = true
   rightShoulder.add(upper)
 
   const elbow = new THREE.Group()
-  elbow.position.set(0.3, 0, 0)
-  elbow.rotation.y = 0.22
+  elbow.position.set(0, -0.30, 0)
   rightShoulder.add(elbow)
   const elbowBall = new THREE.Mesh(GEO.elbow, skinMat)
   elbowBall.castShadow = true
   elbow.add(elbowBall)
-  const forearm = new THREE.Mesh(GEO.rightFore, skinMat)
-  forearm.rotation.z = -Math.PI / 2
-  forearm.position.set(0.15, 0, 0)
+  const forearm = new THREE.Mesh(GEO.forearm, skinMat)
+  forearm.position.y = -0.14
   forearm.castShadow = true
   elbow.add(forearm)
+
   const rightWrist = new THREE.Group()
-  rightWrist.position.set(0.3, 0, 0)
+  rightWrist.position.set(0, -0.28, 0)
   const rightWristBall = new THREE.Mesh(GEO.wrist, skinMat)
   rightWristBall.castShadow = true
   rightWrist.add(rightWristBall)
   elbow.add(rightWrist)
 
+  const racketMount = new THREE.Group()
+  racketMount.quaternion.copy(RACKET_MOUNT_QUAT)
+  rightWrist.add(racketMount)
+
   return {
     group,
     legs,
+    knees,
     torsoPivot,
     head,
     leftShoulder,
@@ -167,6 +191,7 @@ export function buildPlayer({
     rightShoulder,
     elbow,
     rightWrist,
+    racketMount,
     dispose() {
       disposables.forEach((item) => item.dispose())
       group.removeFromParent()

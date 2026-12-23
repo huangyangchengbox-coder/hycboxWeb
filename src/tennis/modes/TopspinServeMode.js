@@ -348,24 +348,24 @@ export class TopspinServeMode extends SliceServeMode {
     const p = this.player
 
     let bodyYaw = 1.15 * handSign
-    let kneeBend = 0
+    let kneeBend = 0.14
     let torsoArch = 0
-    let rShoulderX = 0.4
-    let rShoulderZ = -0.25
-    let rElbowX = -0.6
-    let tShoulderX = 0.5
+    let rShoulderX = 0.6
+    let rShoulderZ = -0.35
+    let rElbowX = -0.75
+    let tShoulderX = 0.75
     let tShoulderZ = 0.2
-    let tElbowX = -0.4
+    let tElbowX = -0.55
     let wristRoll = 0.2
 
     if (t < 0.16) {
       const k = smoothstep(0, 0.16, t)
-      kneeBend = 0.1 * k
-      rShoulderX = lerp(0.55, 0.35, k)
-      tShoulderX = lerp(0.55, 0.45, k)
+      kneeBend = lerp(0.14, 0.18, k)
+      rShoulderX = lerp(0.6, 0.35, k)
+      tShoulderX = lerp(0.75, 0.45, k)
     } else if (t < 0.36) {
       const k = smoothstep(0.16, 0.36, t)
-      kneeBend = lerp(0.1, 0.34, k) // 上旋屈膝更深
+      kneeBend = lerp(0.18, 0.34, k) // 上旋屈膝更深
       tShoulderX = lerp(0.45, 2.85, k)
       tShoulderZ = -0.12 * k // 抛球更靠头顶正上
       tElbowX = lerp(-0.4, -0.05, k)

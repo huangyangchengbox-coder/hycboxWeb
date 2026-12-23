@@ -59,18 +59,33 @@ export const PHASES = [
   { t: 0.68, name: '随挥还原' }
 ]
 
+// 姿态角统一采用解剖学语义（人物局部 -Z 为正面，facingNet 后朝 +Z）：
+// shX/leftX > 0 向前抬臂，shZ > 0 右臂外展、leftZ < 0 左臂外展，
+// elbowX/leftElbowX > 0 屈肘，wristX > 0 拍头向前送，
+// legL/legR > 0 向前抬腿，kneeL/kneeR < 0 屈膝。
 const BASE = {
   bodyX: 0,
+  torsoX: 0.06,
   torsoY: 0,
-  torsoX: 0,
+  torsoZ: 0,
   shX: 0.25,
-  shY: 0.68,
-  shZ: -0.35,
-  leftY: -0.55,
-  leftZ: 0.25,
-  lElbowY: 0.35,
-  legL: 0,
-  legR: 0
+  shY: 0,
+  shZ: 0.25,
+  elbowX: 0.85,
+  elbowY: 0,
+  wristX: 0.15,
+  wristY: 0,
+  wristZ: 0.1,
+  leftX: 0.3,
+  leftY: 0,
+  leftZ: -0.2,
+  leftElbowX: 0.7,
+  legL: 0.04,
+  legR: -0.04,
+  legLZ: 0,
+  legRZ: 0,
+  kneeL: -0.18,
+  kneeR: -0.18
 }
 
 function pose(patch) {
@@ -113,11 +128,11 @@ export const SHOTS = [
     incoming: 68,
     forceNote: '拍面略关、由下向上刷：法向分量把球压进拍线（F_N 大），切向分量沿拍面刷出上旋，出球带前冲下坠。',
     keys: [
-      { t: 0, pose: pose({ bodyX: -0.05, torsoY: -0.08, lElbowY: 0.35, legR: 0.08 }) },
-      { t: 0.36, pose: pose({ bodyX: -0.12, torsoY: -0.68, shX: -0.22, shY: -1.18, shZ: -0.55, leftY: -0.95, leftZ: -0.1, lElbowY: 0.52, legR: 0.2 }) },
-      { t: 0.52, pose: pose({ bodyX: 0.04, torsoY: 0.18, shX: 0, shY: 0.16, shZ: -0.12, leftY: -0.25, leftZ: 0.35, lElbowY: 0.32, legL: 0.16 }) },
-      { t: 0.7, pose: pose({ bodyX: 0.08, torsoY: 0.65, shX: 0.58, shY: 1.68, shZ: 0.32, leftY: 0.15, leftZ: 0.42, lElbowY: 0.22, legL: 0.08 }) },
-      { t: 1, pose: pose({ torsoY: 0.12, shX: 0.3, shY: 0.85, shZ: -0.2 }) }
+      { t: 0, pose: pose({ bodyX: -0.05, torsoY: -0.12, shX: 0.2, shZ: 0.2, elbowX: 1.0, leftX: 0.5, leftZ: 0.15, leftElbowX: 0.9 }) },
+      { t: 0.36, pose: pose({ bodyX: -0.12, torsoY: -0.7, shX: -0.45, shZ: 0.75, elbowX: 0.75, wristX: -0.2, leftX: 0.9, leftZ: 0.2, leftElbowX: 0.6, legL: 0.12, legR: -0.12, kneeL: -0.32, kneeR: -0.28 }) },
+      { t: 0.52, pose: pose({ bodyX: 0.04, torsoY: 0.2, shX: 0.54, shZ: 0.35, elbowX: 0.55, wristX: 1.45, wristZ: 0.35, leftX: -0.15, leftZ: -0.45, leftElbowX: 0.5, legL: 0.22, legR: -0.18, kneeL: -0.25, kneeR: -0.15 }) },
+      { t: 0.7, pose: pose({ bodyX: 0.08, torsoY: 0.85, shX: 1.45, shZ: 0.15, elbowX: 0.75, wristX: 0.2, wristZ: -0.2, leftX: -0.3, leftZ: -0.6, leftElbowX: 0.6, legL: 0.26, legR: -0.2, kneeL: -0.2, kneeR: -0.2 }) },
+      { t: 1, pose: pose({ torsoY: 0.15, shX: 0.3, shZ: 0.25, elbowX: 0.9 }) }
     ]
   }),
   shot({
@@ -139,11 +154,11 @@ export const SHOTS = [
     forceNote: '双手固定拍面、向前平送：法向力为主，切向速度小，旋转比正手少，弹道更低平。',
     flex: 0.85,
     keys: [
-      { t: 0, pose: pose({ bodyX: 0.06, torsoY: 0.2, shY: 0.4, leftY: -0.2, leftZ: 0.55, lElbowY: 0.45 }) },
-      { t: 0.36, pose: pose({ bodyX: 0.12, torsoY: 0.72, shX: -0.1, shY: 1.15, shZ: -0.4, leftY: 0.35, leftZ: 0.85, lElbowY: 0.62, legL: 0.12 }) },
-      { t: 0.52, pose: pose({ torsoY: -0.05, shX: 0.05, shY: -0.15, shZ: -0.08, leftY: -0.35, leftZ: 0.5, lElbowY: 0.58, legR: 0.14 }) },
-      { t: 0.7, pose: pose({ bodyX: -0.08, torsoY: -0.62, shX: 0.35, shY: -1.35, shZ: 0.2, leftY: -0.7, leftZ: 0.25, lElbowY: 0.48 }) },
-      { t: 1, pose: pose({ torsoY: -0.15, shY: -0.2, shZ: -0.25 }) }
+      { t: 0, pose: pose({ bodyX: 0.06, torsoY: -0.1, shX: 0.35, shZ: 0.05, elbowX: 1.05, leftX: 0.45, leftZ: 0.05, leftElbowX: 0.95 }) },
+      { t: 0.36, pose: pose({ bodyX: 0.12, torsoY: -0.75, shX: 0.15, shZ: -0.25, elbowX: 1.15, wristX: -0.15, leftX: 0.35, leftZ: -0.15, leftElbowX: 1.1, legL: 0.12, kneeL: -0.32, kneeR: -0.28 }) },
+      { t: 0.52, pose: pose({ torsoY: 0.55, shX: 0.6, shZ: 0.1, elbowX: 0.62, wristX: 1.1, wristZ: -0.18, leftX: 0.9, leftZ: -0.2, leftElbowX: 0.65, legR: 0.18, kneeL: -0.24, kneeR: -0.3 }) },
+      { t: 0.7, pose: pose({ bodyX: -0.08, torsoY: 0.65, shX: 1.35, shZ: -0.15, elbowX: 0.55, wristX: 0.25, leftX: 1.25, leftZ: -0.15, leftElbowX: 0.55, legR: 0.22, kneeL: -0.22, kneeR: -0.25 }) },
+      { t: 1, pose: pose({ torsoY: -0.1, shX: 0.35, shZ: 0.05, elbowX: 1.0, leftX: 0.45, leftElbowX: 0.9 }) }
     ]
   }),
   shot({
@@ -167,11 +182,11 @@ export const SHOTS = [
     bounce: 0.7,
     flex: 1.15,
     keys: [
-      { t: 0, pose: pose({ torsoX: 0.08, shY: 0.35, shZ: 0.15, lElbowY: 0.3, legL: 0.2, legR: 0.2 }) },
-      { t: 0.34, pose: pose({ torsoX: -0.32, torsoY: -0.35, shX: -0.35, shY: -0.85, shZ: 1.15, leftZ: -0.4, lElbowY: 0.16, legL: 0.32, legR: 0.32 }) },
-      { t: 0.52, pose: pose({ torsoX: 0.12, shX: 0.1, shY: 0.05, shZ: 1.35, leftZ: -0.9, lElbowY: 0.12, legL: -0.05 }) },
-      { t: 0.72, pose: pose({ torsoX: 0.4, torsoY: 0.45, shX: 0.7, shY: 1.1, shZ: 0.35, lElbowY: 0.38 }) },
-      { t: 1, pose: pose({ torsoX: 0.12, shY: 0.5, shZ: -0.1 }) }
+      { t: 0, pose: pose({ torsoX: 0.06, torsoY: -0.45, shX: 0.1, shZ: 0.55, elbowX: 1.25, wristX: -0.15, leftX: 0.45, leftZ: -0.1, leftElbowX: 0.7, legL: 0.12, legR: -0.1, kneeL: -0.3, kneeR: -0.3 }) },
+      { t: 0.34, pose: pose({ torsoX: -0.28, torsoY: -0.55, shX: -0.35, shZ: 1.75, elbowX: 1.55, wristX: -0.25, leftX: 2.4, leftZ: -0.1, leftElbowX: 0.15, legL: 0.18, legR: -0.14, kneeL: -0.44, kneeR: -0.42 }) },
+      { t: 0.52, pose: pose({ torsoX: 0.22, torsoY: 0.1, shX: 2.6, shZ: 0.38, elbowX: 0.05, wristX: 0.2, wristZ: -0.22, leftX: 0.6, leftZ: -0.35, leftElbowX: 0.9, legL: 0.1, legR: -0.12, kneeL: -0.15, kneeR: -0.14 }) },
+      { t: 0.72, pose: pose({ torsoX: 0.35, torsoY: 0.7, shX: 1.55, shZ: -0.25, elbowX: 0.45, wristX: 0.3, leftX: 0.2, leftZ: -0.25, leftElbowX: 0.8, legL: 0.16, legR: -0.16, kneeL: -0.22, kneeR: -0.22 }) },
+      { t: 1, pose: pose({ torsoX: 0.1, torsoY: -0.3, shX: 0.2, shZ: 0.35, elbowX: 1.1, leftX: 0.4, leftElbowX: 0.7 }) }
     ]
   }),
   shot({
@@ -196,10 +211,10 @@ export const SHOTS = [
     duration: 1.6,
     flex: 0.35,
     keys: [
-      { t: 0, pose: pose({ torsoX: 0.1, shY: 0.35, shZ: -0.15, lElbowY: 0.35, legL: 0.16 }) },
-      { t: 0.36, pose: pose({ torsoX: 0.16, torsoY: -0.28, shX: -0.1, shY: -0.25, shZ: -0.05, lElbowY: 0.44, legL: 0.24 }) },
-      { t: 0.52, pose: pose({ torsoX: 0.2, torsoY: 0.12, shY: 0.22, shZ: 0.02, lElbowY: 0.38, legL: 0.1 }) },
-      { t: 1, pose: pose({ torsoX: 0.12, shY: 0.4, shZ: -0.12 }) }
+      { t: 0, pose: pose({ torsoX: 0.1, torsoY: -0.15, shX: 0.45, shZ: 0.35, elbowX: 1.3, wristX: 0.2, leftX: 0.5, leftZ: -0.15, leftElbowX: 0.85, legL: 0.16, kneeL: -0.26, kneeR: -0.22 }) },
+      { t: 0.36, pose: pose({ torsoX: 0.16, torsoY: -0.35, shX: 0.3, shZ: 0.55, elbowX: 1.45, wristX: 0.05, leftX: 0.75, leftZ: -0.1, leftElbowX: 0.7, legL: 0.24, kneeL: -0.34, kneeR: -0.28 }) },
+      { t: 0.52, pose: pose({ torsoX: 0.2, torsoY: 0.2, shX: 0.46, shZ: 0.22, elbowX: 0.6, wristX: 1.36, wristZ: 0.4, leftX: 0.6, leftZ: -0.35, leftElbowX: 0.6, legL: 0.2, kneeL: -0.24, kneeR: -0.18 }) },
+      { t: 1, pose: pose({ torsoX: 0.12, torsoY: 0.05, shX: 0.45, shZ: 0.35, elbowX: 1.25, leftX: 0.5, leftElbowX: 0.8 }) }
     ]
   }),
   shot({
@@ -223,11 +238,11 @@ export const SHOTS = [
     bounce: 0.58,
     flex: 1.2,
     keys: [
-      { t: 0, pose: pose({ torsoY: -0.25, shZ: 0.85, leftZ: -0.7, lElbowY: 0.22 }) },
-      { t: 0.34, pose: pose({ torsoX: -0.28, torsoY: -0.4, shX: -0.2, shY: -0.7, shZ: 1.25, leftZ: -1.15, lElbowY: 0.14 }) },
-      { t: 0.52, pose: pose({ torsoX: 0.22, shX: 0.35, shY: 0.25, shZ: 1.05, leftZ: -0.4, lElbowY: 0.18 }) },
-      { t: 0.72, pose: pose({ torsoX: 0.38, torsoY: 0.4, shX: 0.75, shY: 1.2, shZ: 0.2, lElbowY: 0.38 }) },
-      { t: 1, pose: pose({ shY: 0.55, shZ: 0.05 }) }
+      { t: 0, pose: pose({ torsoY: -0.2, shX: 0.3, shZ: 0.55, elbowX: 1.0, leftX: 2.1, leftZ: -0.2, leftElbowX: 0.25, kneeL: -0.22, kneeR: -0.2 }) },
+      { t: 0.34, pose: pose({ torsoX: -0.24, torsoY: -0.45, shX: -0.3, shZ: 1.85, elbowX: 1.55, wristX: -0.2, leftX: 2.55, leftZ: -0.15, leftElbowX: 0.1, legL: 0.16, legR: -0.12, kneeL: -0.4, kneeR: -0.36 }) },
+      { t: 0.52, pose: pose({ torsoX: 0.22, torsoY: 0.1, shX: 2.4, shZ: 0.38, elbowX: 0.2, wristX: 0.2, wristZ: -0.4, leftX: 0.9, leftZ: -0.3, leftElbowX: 0.8, legL: 0.12, legR: -0.12, kneeL: -0.18, kneeR: -0.16 }) },
+      { t: 0.72, pose: pose({ torsoX: 0.35, torsoY: 0.7, shX: 1.6, shZ: -0.25, elbowX: 0.55, wristX: 0.3, leftX: 0.4, leftZ: -0.25, leftElbowX: 0.7, kneeL: -0.22, kneeR: -0.22 }) },
+      { t: 1, pose: pose({ torsoY: -0.1, shX: 0.4, shZ: 0.35, elbowX: 1.0, leftX: 1.6, leftElbowX: 0.3 }) }
     ]
   }),
   shot({
@@ -249,11 +264,11 @@ export const SHOTS = [
     forceNote: '拍面打开、由上向下切：切向速度方向朝下，摩擦把球"往回转"，形成下旋（ω 反向），落地后弹跳低而前冲少。',    bounce: 0.42,
     flex: 0.7,
     keys: [
-      { t: 0, pose: pose({ torsoY: -0.12, shX: -0.15, shZ: 0.05, lElbowY: 0.35 }) },
-      { t: 0.36, pose: pose({ torsoY: -0.5, shX: -0.55, shY: -0.95, shZ: 0.35, lElbowY: 0.48, legR: 0.1 }) },
-      { t: 0.52, pose: pose({ torsoY: 0.08, shX: -0.1, shY: 0.2, shZ: -0.15, lElbowY: 0.36 }) },
-      { t: 0.7, pose: pose({ torsoY: 0.28, shX: 0.15, shY: 0.7, shZ: -0.35, lElbowY: 0.28 }) },
-      { t: 1, pose: pose({ shY: 0.55, shZ: -0.2 }) }
+      { t: 0, pose: pose({ torsoY: -0.15, shX: 0.1, shZ: 0.45, elbowX: 1.0, wristX: -0.1, leftX: 0.45, leftZ: -0.2, leftElbowX: 0.75 }) },
+      { t: 0.36, pose: pose({ torsoY: -0.55, shX: -0.35, shZ: 0.95, elbowX: 0.85, wristX: -0.25, leftX: 0.85, leftZ: -0.15, leftElbowX: 0.55, legL: 0.14, legR: -0.1, kneeL: -0.32, kneeR: -0.26 }) },
+      { t: 0.52, pose: pose({ torsoY: 0.5, shX: 0.8, shZ: 0.76, elbowX: 1.2, wristX: -0.85, wristZ: 0.4, leftX: -0.1, leftZ: -0.5, leftElbowX: 0.5, legL: 0.22, legR: -0.18, kneeL: -0.22, kneeR: -0.16 }) },
+      { t: 0.7, pose: pose({ torsoY: 0.45, shX: 0.9, shZ: 0.2, elbowX: 0.85, wristX: -0.35, leftX: -0.2, leftZ: -0.55, leftElbowX: 0.55 }) },
+      { t: 1, pose: pose({ shX: 0.3, shZ: 0.35, elbowX: 0.95, leftX: 0.4, leftElbowX: 0.7 }) }
     ]
   }),
   shot({
@@ -276,11 +291,11 @@ export const SHOTS = [
     bounce: 0.74,
     flex: 1.25,
     keys: [
-      { t: 0, pose: pose({ torsoY: -0.15, shX: 0.45, shZ: -0.55, lElbowY: 0.35 }) },
-      { t: 0.36, pose: pose({ torsoY: -0.78, shX: 0.15, shY: -1.25, shZ: -0.72, lElbowY: 0.5, legR: 0.18 }) },
-      { t: 0.52, pose: pose({ torsoY: 0.16, shX: -0.05, shY: 0.28, shZ: 0.15, lElbowY: 0.34, legL: 0.14 }) },
-      { t: 0.7, pose: pose({ torsoY: 0.72, shX: 0.35, shY: 1.75, shZ: 0.55, lElbowY: 0.24 }) },
-      { t: 1, pose: pose({ torsoY: 0.2, shY: 0.9, shZ: 0.05 }) }
+      { t: 0, pose: pose({ torsoY: -0.15, shX: 0.25, shZ: 0.35, elbowX: 1.15, wristX: -0.2, leftX: 0.55, leftZ: 0.1, leftElbowX: 0.8 }) },
+      { t: 0.36, pose: pose({ torsoY: -0.75, shX: -0.45, shZ: 0.9, elbowX: 1.15, wristX: -0.35, leftX: 0.9, leftZ: 0.25, leftElbowX: 0.6, legL: 0.14, legR: -0.12, kneeL: -0.36, kneeR: -0.3 }) },
+      { t: 0.52, pose: pose({ torsoY: 0.2, shX: 0.36, shZ: 0.3, elbowX: 0.5, wristX: 1.7, wristZ: 0.4, leftX: -0.15, leftZ: -0.45, leftElbowX: 0.5, legL: 0.22, legR: -0.18, kneeL: -0.24, kneeR: -0.15 }) },
+      { t: 0.7, pose: pose({ torsoY: 0.75, shX: 1.55, shZ: 0.2, elbowX: 0.7, wristX: 0.25, wristZ: -0.15, leftX: -0.3, leftZ: -0.6, leftElbowX: 0.55, kneeL: -0.2, kneeR: -0.2 }) },
+      { t: 1, pose: pose({ torsoY: 0.15, shX: 0.35, shZ: 0.3, elbowX: 1.0 }) }
     ]
   }),
   shot({
@@ -304,10 +319,10 @@ export const SHOTS = [
     bounce: 0.35,
     flex: 0.45,
     keys: [
-      { t: 0, pose: pose({ torsoX: 0.06, shY: 0.45, lElbowY: 0.35 }) },
-      { t: 0.36, pose: pose({ torsoY: -0.22, shX: -0.08, shY: -0.15, shZ: -0.05, lElbowY: 0.42 }) },
-      { t: 0.52, pose: pose({ torsoX: 0.1, torsoY: 0.06, shY: 0.18, shZ: -0.02, lElbowY: 0.38 }) },
-      { t: 1, pose: pose({ shY: 0.5, shZ: -0.2 }) }
+      { t: 0, pose: pose({ torsoX: 0.06, torsoY: -0.15, shX: 0.3, shZ: 0.3, elbowX: 1.2, wristX: -0.15, leftX: 0.5, leftZ: -0.15, leftElbowX: 0.8, kneeL: -0.2, kneeR: -0.2 }) },
+      { t: 0.36, pose: pose({ torsoY: -0.3, shX: 0.15, shZ: 0.5, elbowX: 1.3, wristX: -0.25, leftX: 0.75, leftZ: -0.1, leftElbowX: 0.65, legL: 0.18, legR: -0.1, kneeL: -0.32, kneeR: -0.26 }) },
+      { t: 0.52, pose: pose({ torsoX: 0.1, torsoY: 0.4, shX: 0.9, shZ: 0.37, elbowX: 1.3, wristX: -0.9, wristZ: 0.3, leftX: 0.15, leftZ: -0.35, leftElbowX: 0.6, legL: 0.22, kneeL: -0.2, kneeR: -0.16 }) },
+      { t: 1, pose: pose({ shX: 0.35, shZ: 0.3, elbowX: 1.15, leftX: 0.45, leftElbowX: 0.75 }) }
     ]
   })
 ]

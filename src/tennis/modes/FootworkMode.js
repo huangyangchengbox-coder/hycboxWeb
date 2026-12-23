@@ -36,7 +36,7 @@ export class FootworkMode extends TennisMode {
 
     this.racket = buildRacket({ headArea: 100, pattern: [16, 19], showSweet: false, detail: 'high' })
     this.racket.group.position.set(0, 0, 0)
-    this.player.rightWrist.add(this.racket.group)
+    this.player.racketMount.add(this.racket.group)
 
     this.ballObj = buildBall()
     this.add(this.ballObj.group)
@@ -196,16 +196,30 @@ export class FootworkMode extends TennisMode {
     const crouch = s.stepType === 'hit' ? 0.09 : s.stepType === 'brake' ? 0.07 : 0.03
     this.player.group.position.y = bob - crouch
 
-    const sway = Math.sin(p * Math.PI * 26) * 0.12
-    this.player.torsoPivot.rotation.y = s.stepType === 'hit' ? -0.55 : -0.16 + sway * 0.3
-    this.player.torsoPivot.rotation.x = 0.1
-    this.player.rightShoulder.rotation.set(-0.1, -0.28, 0.2 + sway * 0.2)
-    this.player.leftShoulder.rotation.y = -0.5
-    this.player.leftShoulder.rotation.z = -0.3
-    this.player.legs[0].rotation.x = 0.24 + bob * 2
-    this.player.legs[1].rotation.x = 0.16 - bob * 2
-    this.player.elbow.rotation.y = s.stepType === 'hit' ? 0.1 : 0.55
-    this.racket.hoopGroup.rotation.set(0, s.stepType === 'hit' ? -0.5 : 0, 0)
+    const sway = Math.sin(p * Math.PI * 26)
+    const pl = this.player
+    const isHit = s.stepType === 'hit'
+    const isSplit = s.stepType === 'split'
+    const isBrake = s.stepType === 'brake'
+
+    pl.torsoPivot.rotation.set(
+      isSplit ? 0.22 : isBrake ? -0.06 : 0.14,
+      isHit ? -0.45 : -0.12 + sway * 0.14,
+      isSplit ? 0 : sway * 0.05
+    )
+    // 持拍臂：垫步/移动时收在身前，击球时转肩向前送拍
+    pl.rightShoulder.rotation.set(isHit ? 0.62 : 0.28 + sway * 0.12, 0, isHit ? 0.5 : 0.38)
+    pl.elbow.rotation.set(isHit ? 0.72 : 1.05, 0, 0)
+    pl.rightWrist.rotation.set(isHit ? 1.15 : 0.25, 0, 0.15)
+    // 非持拍臂：分腿垫步时张开平衡，击球时前伸指向来球
+    pl.leftShoulder.rotation.set(isHit ? 0.85 : 0.35, 0, isSplit ? -0.55 : -0.35)
+    pl.leftElbow.rotation.x = isHit ? 0.6 : 0.85
+    // 双腿：前后开立 + 屈膝，移动时交替抬腿
+    pl.legs[0].rotation.set((isHit ? 0.34 : isSplit ? 0.24 : 0.14) + sway * 0.16, 0, -0.10)
+    pl.legs[1].rotation.set((isHit ? -0.24 : isSplit ? -0.20 : -0.10) - sway * 0.16, 0, 0.10)
+    pl.knees[0].rotation.x = -(isSplit ? 0.42 : isBrake ? 0.38 : isHit ? 0.24 : 0.30 + Math.abs(sway) * 0.1)
+    pl.knees[1].rotation.x = -(isSplit ? 0.40 : isBrake ? 0.32 : isHit ? 0.16 : 0.28)
+    this.racket.hoopGroup.rotation.set(0, isHit ? -0.35 : 0, 0)
     // 球沿场景路线走；临近击球时收到拍面甜区，避免球停在脚边、拍子挥空
     const ball = this.ballAt(p)
     this.ballObj.group.position.set(ball.x, ball.height, this.toWorldZ(ball.y))

@@ -49,7 +49,7 @@ export class LabMode extends TennisMode {
 
     this.racket = buildRacket({ headArea: 100, pattern: [16, 19], showSweet: false, detail: 'high' })
     this.racket.group.position.set(0, 0, 0)
-    this.player.rightWrist.add(this.racket.group)
+    this.player.racketMount.add(this.racket.group)
 
     this.ballObj = buildBall()
     this.add(this.ballObj.group)
@@ -200,17 +200,17 @@ export class LabMode extends TennisMode {
     // 平移整个人会让角色离地 / 滑步并偏离 side/behind 相机预设。
     // 来球、受力和出球轨迹统一使用实际 sweetSpot 世界坐标（contactWorld / sweetWorld），自洽且不移动角色。
     this.player.group.position.set(shot.place.x + pose.bodyX, settle, shot.place.z + lunge)
-    this.player.torsoPivot.rotation.y = pose.torsoY
-    this.player.torsoPivot.rotation.x = pose.torsoX + lunge * 0.55
+    this.player.torsoPivot.rotation.set(pose.torsoX + lunge * 0.25, pose.torsoY, pose.torsoZ)
     this.player.rightShoulder.rotation.set(pose.shX, pose.shY, pose.shZ)
-    this.player.leftShoulder.rotation.y = pose.leftY
-    this.player.leftShoulder.rotation.z = pose.leftZ
-    this.player.legs[0].rotation.x = pose.legL + lunge * 1.1
-    this.player.legs[1].rotation.x = pose.legR - lunge * 0.7
+    this.player.leftShoulder.rotation.set(pose.leftX, pose.leftY, pose.leftZ)
+    this.player.legs[0].rotation.set(pose.legL + lunge * 0.55, 0, pose.legLZ)
+    this.player.legs[1].rotation.set(pose.legR - lunge * 0.35, 0, pose.legRZ)
+    this.player.knees[0].rotation.x = pose.kneeL - lunge * 0.25
+    this.player.knees[1].rotation.x = pose.kneeR + lunge * 0.1
 
-    this.player.elbow.rotation.y = 0.22 + flex.elbow
-    this.player.rightWrist.rotation.y = flex.wrist
-    this.player.leftElbow.rotation.y = pose.lElbowY
+    this.player.elbow.rotation.set(pose.elbowX + flex.elbow, pose.elbowY, 0)
+    this.player.rightWrist.rotation.set(pose.wristX, pose.wristY, pose.wristZ + flex.wrist)
+    this.player.leftElbow.rotation.set(pose.leftElbowX, 0, 0)
     this.racket.hoopGroup.rotation.y = flex.face
     this.racket.hoopGroup.rotation.x = -flex.face * 0.25
     // ★ setPocket 无条件按 flex.string 设置；applyProgress 里 pocketRamp 会在出球阶段做 70ms 衰减覆盖
