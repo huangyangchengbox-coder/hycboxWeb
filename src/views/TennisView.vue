@@ -6,12 +6,12 @@
       <div class="hub-head">
         <div class="hub-kicker">TENNIS CENTER · 16 COURTS</div>
         <h1>网球世界</h1>
-        <p>16 块场地，16 个模块。点击正在演示的场地，直接进入对应实验室。</p>
+        <p>多位球员同场演示不同操作，点击场上的球员、脚印或具象道具，直接进入对应实验室。</p>
       </div>
 
       <div class="hub-guide">
         <span class="hub-guide__dot"></span>
-        点击场地进入模块 · 拖动可环视球场 · 按 Esc 返回总览
+        点击场上球员 / 脚印 / 道具进入模块 · 拖动可环视球场 · 按 Esc 返回总览
       </div>
     </section>
 
@@ -3191,9 +3191,9 @@ table.data th {
   pointer-events: none;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 50% 30%, rgba(3, 15, 22, 0.55) 0 30%, rgba(2, 10, 14, 0.12) 55%, rgba(1, 5, 8, 0.72) 100%),
-    radial-gradient(ellipse at 50% 95%, rgba(40, 80, 100, 0.25) 0 20%, transparent 50%),
-    linear-gradient(180deg, rgba(5, 20, 28, 0.55), rgba(2, 10, 14, 0.05) 32%, rgba(2, 10, 14, 0.18) 68%, rgba(2, 8, 12, 0.6));
+    radial-gradient(ellipse at 50% 52%, rgba(3, 15, 22, 0.12) 0 34%, rgba(2, 10, 14, 0.08) 58%, rgba(1, 5, 8, 0.66) 100%),
+    radial-gradient(ellipse at 50% 95%, rgba(40, 80, 100, 0.22) 0 20%, transparent 50%),
+    linear-gradient(180deg, rgba(5, 20, 28, 0.42), rgba(2, 10, 14, 0.02) 32%, rgba(2, 10, 14, 0.12) 68%, rgba(2, 8, 12, 0.5));
 }
 
 .hub-screen::before {
@@ -3226,8 +3226,8 @@ table.data th {
 .hub-head {
   position: absolute;
   left: 50%;
-  top: 62px;
-  width: min(640px, 82vw);
+  top: 36px;
+  width: min(620px, 82vw);
   transform: translateX(-50%);
   text-align: center;
   pointer-events: none;
@@ -3241,8 +3241,8 @@ table.data th {
 }
 
 .hub-head h1 {
-  margin: 4px 0 5px;
-  font-size: clamp(22px, 3vw, 36px);
+  margin: 2px 0 3px;
+  font-size: clamp(20px, 2.4vw, 30px);
   letter-spacing: 0.14em;
   color: #f4ffe8;
   text-shadow: 0 0 24px rgba(216, 243, 74, 0.25);
@@ -3250,8 +3250,8 @@ table.data th {
 
 .hub-head p {
   margin: 0;
-  font-size: 12px;
-  line-height: 1.6;
+  font-size: 11px;
+  line-height: 1.5;
   color: rgba(203, 231, 216, 0.82);
 }
 
