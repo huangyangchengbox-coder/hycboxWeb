@@ -67,8 +67,8 @@ export function topspinStageInfo(stageIdx, { left = false, deuce = true } = {}) 
 }
 
 /** 阶段边界与跳转锚点（progress 0-1，时间轴分配与切削同构）。 */
-export const TOPSPIN_STAGE_EDGES = [0.16, 0.36, 0.5, 0.62, 1.01]
-export const TOPSPIN_STAGE_ANCHORS = [0.05, 0.28, 0.44, 0.56, 0.78]
+export const TOPSPIN_STAGE_EDGES = [0.15, 0.36, 0.55, 0.72, 1.01]
+export const TOPSPIN_STAGE_ANCHORS = [0.05, 0.28, 0.46, 0.68, 0.82]
 
 /**
  * 双轨坐标表（字段名沿用切削接口；slice* 字段语义 = 上旋轨）。

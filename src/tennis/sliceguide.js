@@ -80,9 +80,9 @@ export function sliceStageInfo(stageIdx, { left = false, deuce = true, flat = fa
 }
 
 /** 阶段划分（progress 0-1 的分界），与参考 syncUI 一致。 */
-export const SLICE_STAGE_EDGES = [0.16, 0.36, 0.52, 0.62, 1.01]
-/** 各阶段跳转锚点（与参考 jumpToStage 一致）。 */
-export const SLICE_STAGE_ANCHORS = [0.05, 0.28, 0.46, 0.56, 0.76]
+export const SLICE_STAGE_EDGES = [0.15, 0.36, 0.55, 0.72, 1.01]
+/** 各阶段跳转锚点（与 10 关键帧的抛球/奖杯/切击/随挥时刻对齐）。 */
+export const SLICE_STAGE_ANCHORS = [0.05, 0.28, 0.46, 0.68, 0.82]
 
 /**
  * 双轨坐标表（参考坐标：发球者 z=+12.1，发向 -z；deuce 为参考系一区）。

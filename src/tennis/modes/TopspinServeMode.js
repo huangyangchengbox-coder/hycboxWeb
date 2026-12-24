@@ -11,7 +11,7 @@ import {
 
 /**
  * 上旋发球实验室。
- * 继承切削发球模式的骨架姿态引擎、拖尾、双轨对比与相机系统；
+ * 继承切削发球模式的 10 关键帧骨架姿态引擎、真实弹道求解、拖尾与相机系统；
  * 重写为上旋专项：
  *  - 受力点分析：球后下方接触点标记、沿球面向上的摩擦箭头、马格努斯力向下矢量
  *  - 拍面方向分析：接触前后拍面朝向（法线箭头连续内旋）+ 7→12 点钟刷球弧线
@@ -30,15 +30,6 @@ const COLORS = {
   gripActive: 0x4ade80
 }
 
-function lerp(a, b, t) {
-  return a + (b - a) * t
-}
-
-function smoothstep(e0, e1, x) {
-  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)))
-  return t * t * (3 - 2 * t)
-}
-
 export class TopspinServeMode extends SliceServeMode {
   constructor(stage) {
     super(stage)
@@ -52,6 +43,46 @@ export class TopspinServeMode extends SliceServeMode {
     this.buildTopspinGuides()
     this.rebuild()
     this.applyFrame(0)
+  }
+
+  // ---------- 模式钩子（复用父类关键帧骨架与物理弹道） ----------
+
+  serveKeyKind() {
+    return this.serveKind === 'flat' ? 'flat' : 'topspin'
+  }
+
+  primaryTarget() {
+    if (this.serveKind === 'flat') return this.C.bounceFlat
+    return topspinCoords({ left: this.left, deuce: this.refDeuce() }).bounceSlice
+  }
+
+  trajectoryColor() {
+    return this.serveKind === 'flat' ? COLORS.flat : COLORS.topspin
+  }
+
+  ribbonColor() {
+    return this.serveKind === 'flat' ? COLORS.flat : COLORS.magnus
+  }
+
+  clockMarks() {
+    const center = this.currentContact()
+    return [
+      { deg: 90, color: 0x4ade80, size: 0.07 },
+      { deg: this.left ? 105 : 75, color: 0x38bdf8, size: 0.045 },
+      { deg: this.left ? 135 : 45, color: 0x94a3b8, size: 0.04 }
+    ]
+  }
+
+  stageInfo(idx) {
+    return topspinStageInfo(idx, { left: this.left, deuce: this.deuce })
+  }
+
+  stageEdges() {
+    return TOPSPIN_STAGE_EDGES
+  }
+
+  stageAnchors() {
+    return TOPSPIN_STAGE_ANCHORS
   }
 
   // ---------- 上旋专属图层 ----------
@@ -102,6 +133,44 @@ export class TopspinServeMode extends SliceServeMode {
     )
     mesh.visible = false
     return mesh
+  }
+
+  rebuild() {
+    super.rebuild()
+    // brushPath 不在 groups.trajectory 的清理列表里，这里重新定位到真实击球点
+    if (this.brushPath) this.brushPath.position.copy(this.currentContact())
+  }
+
+  applyFrame(t) {
+    super.applyFrame(t)
+    const pos = this.ball.group.position
+    const flat = this.serveKind === 'flat'
+    const isContact = t >= 0.63 && t <= 0.72
+
+    // 受力点标记：阶段 4 前后显示
+    this.contactDot.visible = this.helpers.brush && t >= 0.52 && t <= 0.76
+    this.contactDot.material.opacity = isContact ? 1 : 0.55
+    this.contactDot.scale.setScalar(isContact ? 1.6 : 1)
+
+    // 刷球弧线：阶段 4 高亮
+    this.brushPath.visible = this.helpers.brush && t >= 0.56 && t <= 0.74
+
+    // 摩擦方向箭头（接触窗口）
+    const showBrush = this.helpers.vectors && !flat && t >= 0.56 && t <= 0.72
+    this.brushArrow.visible = showBrush
+    if (showBrush) {
+      this.brushArrow.position.copy(pos)
+      this.brushArrow.setDirection(new THREE.Vector3(0, 0.78, 0.63).normalize())
+    }
+
+    // 拍面朝向历史：接触前（蓝·朝后下）与接触后（绿·朝前上）
+    const showFace = this.helpers.brush && t >= 0.50 && t <= 0.76
+    this.faceBefore.visible = showFace && t < 0.68
+    this.faceAfter.visible = showFace && t >= 0.68
+    if (showFace) {
+      this.faceBefore.position.copy(pos)
+      this.faceAfter.position.copy(pos)
+    }
   }
 
   // ---------- 握拍 3D 特写 ----------
@@ -237,276 +306,6 @@ export class TopspinServeMode extends SliceServeMode {
     this.emitState(this.progress)
   }
 
-  // ---------- 状态重建 ----------
-
-  rebuild() {
-    const C = topspinCoords({ left: this.left, deuce: this.refDeuce() })
-    this.C = C
-    const flatOnly = this.serveKind === 'flat'
-
-    // 目标热区跟随上旋深区落点
-    this.targetZone.position.set(C.bounceSlice.x * 0.92, 0.008, C.bounceSlice.z - 0.3)
-    this.targetRing.position.set(C.bounceSlice.x, 0.01, C.bounceSlice.z)
-
-    // 时钟盘：上旋主标记在 12 点（头顶），3 点/9 点为切削对照
-    const clock = this.groups.clock
-    while (clock.children.length) {
-      const child = clock.children[0]
-      clock.remove(child)
-      disposeTree(child)
-    }
-    const center = new THREE.Vector3(C.serverX, 2.72, 11.6)
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.46, 0.5, 44),
-      this.basic(0x94a3b8, { side: THREE.DoubleSide, transparent: true, opacity: 0.5 })
-    )
-    ring.position.copy(center)
-    clock.add(ring)
-    const marks = [
-      { deg: 90, color: 0x4ade80, size: 0.07 }, // 12 点：上旋抛球位（主）
-      { deg: this.left ? 105 : 75, color: 0x38bdf8, size: 0.045 }, // 12:30/11:30：平击位（对照）
-      { deg: this.left ? 135 : 45, color: 0x94a3b8, size: 0.04 } // 1:30/10:30：切削位（对照）
-    ]
-    for (const m of marks) {
-      const pt = new THREE.Vector3(center.x + Math.cos(m.deg * DEG) * 0.48, center.y + Math.sin(m.deg * DEG) * 0.48, center.z)
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(m.size, 12, 10), this.basic(m.color))
-      dot.position.copy(pt)
-      clock.add(dot)
-      clock.add(new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints([center, pt]),
-        this.basic(m.color, { transparent: true, opacity: 0.6 })
-      ))
-    }
-
-    // 轨迹：上旋实线（高弧线 + 前冲弹跳）与平击虚线对比
-    const traj = this.groups.trajectory
-    // 先摘下刷球弧线（避免被清理逻辑 dispose 后重复挂载）
-    traj.remove(this.brushPath)
-    while (traj.children.length) {
-      const child = traj.children[0]
-      traj.remove(child)
-      disposeTree(child)
-    }
-    // 保留刷球弧线（重建后重新挂）
-    traj.add(this.brushPath)
-    if (this.serveKind !== 'flat') {
-      traj.add(this.tubeOf(this.#flightCurve(C, 'topspin'), 0.025, COLORS.topspin))
-      traj.add(this.tubeOf(this.#bounceCurve(C, 'topspin'), 0.022, 0xfacc15))
-    }
-    if (this.serveKind === 'flat' || this.serveKind === 'compare') {
-      const pts = this.#flightCurve(C, 'flat').getPoints(72)
-      const dashed = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(pts),
-        new THREE.LineDashedMaterial({ color: COLORS.flat, dashSize: 0.35, gapSize: 0.2 })
-      )
-      dashed.computeLineDistances()
-      traj.add(dashed)
-    }
-
-    // 刷球弧线定位到击球点
-    this.brushPath.position.set(C.sliceContact.x, C.sliceContact.y, C.sliceContact.z)
-
-    // 球颜色
-    this.ball.setColor(flatOnly ? 0x9fc8ff : 0xd9ff00)
-    this.ghost.group.visible = this.serveKind === 'compare'
-    this.ribbonMat.color.setHex(flatOnly ? COLORS.flat : COLORS.magnus)
-    this.normalArrow.setColor(new THREE.Color(flatOnly ? COLORS.flat : COLORS.topspin))
-  }
-
-  /** 上旋飞行弧线：更高过网（1.5m）、中段更高、深落点。复用切削函数签名。 */
-  #flightCurve(C, kind) {
-    const contact = kind === 'flat' ? C.flatContact : C.sliceContact
-    const net = kind === 'flat' ? C.netCrossFlat : C.netCrossSlice
-    const bounce = kind === 'flat' ? C.bounceFlat : C.bounceSlice
-    const midY = kind === 'flat' ? 1.95 : 2.35
-    return new THREE.CatmullRomCurve3([
-      v3(contact),
-      new THREE.Vector3(lerp(contact.x, net.x, 0.46), midY, lerp(contact.z, net.z, 0.5)),
-      v3(net),
-      new THREE.Vector3(lerp(net.x, bounce.x, 0.55), 0.95, lerp(net.z, bounce.z, 0.55)),
-      v3(bounce)
-    ])
-  }
-
-  #bounceCurve(C, kind) {
-    const bounce = kind === 'flat' ? C.bounceFlat : C.bounceSlice
-    const after = kind === 'flat' ? C.afterBounceFlat : C.afterBounceSlice
-    const peakY = kind === 'flat' ? 0.85 : 1.15 // 上旋落地前冲高弹跳
-    return new THREE.CatmullRomCurve3([
-      v3(bounce),
-      new THREE.Vector3(lerp(bounce.x, after.x, 0.5), peakY, lerp(bounce.z, after.z, 0.5)),
-      v3(after)
-    ])
-  }
-
-  // ---------- 上旋姿态引擎 ----------
-
-  applyFrame(t) {
-    const C = this.C
-    const flat = this.serveKind === 'flat'
-    const handSign = this.left ? -1 : 1
-    const p = this.player
-
-    let bodyYaw = 1.15 * handSign
-    let kneeBend = 0.14
-    let torsoArch = 0
-    let rShoulderX = 0.6
-    let rShoulderZ = -0.35
-    let rElbowX = -0.75
-    let tShoulderX = 0.75
-    let tShoulderZ = 0.2
-    let tElbowX = -0.55
-    let wristRoll = 0.2
-
-    if (t < 0.16) {
-      const k = smoothstep(0, 0.16, t)
-      kneeBend = lerp(0.14, 0.18, k)
-      rShoulderX = lerp(0.6, 0.35, k)
-      tShoulderX = lerp(0.75, 0.45, k)
-    } else if (t < 0.36) {
-      const k = smoothstep(0.16, 0.36, t)
-      kneeBend = lerp(0.18, 0.34, k) // 上旋屈膝更深
-      tShoulderX = lerp(0.45, 2.85, k)
-      tShoulderZ = -0.12 * k // 抛球更靠头顶正上
-      tElbowX = lerp(-0.4, -0.05, k)
-      rShoulderX = lerp(0.35, -0.85, k)
-      rShoulderZ = -0.5 * k
-      rElbowX = lerp(-0.6, -1.6, k)
-    } else if (t < 0.52) {
-      const k = smoothstep(0.36, 0.52, t)
-      kneeBend = lerp(0.34, 0.5, k) // 全幅深蹲
-      torsoArch = -0.32 * k // 背弓更深
-      tShoulderX = 2.85
-      tShoulderZ = -0.12
-      rShoulderX = lerp(-0.85, 1.95, k)
-      rShoulderZ = lerp(-0.5, -0.6, k)
-      rElbowX = lerp(-1.6, -2.52, k) // 搔背更深
-      wristRoll = lerp(0.2, -0.55, k) // 拍面逐渐转向后下
-    } else if (t < 0.62) {
-      const k = smoothstep(0.52, 0.56, t)
-      const postK = smoothstep(0.56, 0.62, t)
-      kneeBend = lerp(0.5, -0.12, k) // 蹬地起跳
-      torsoArch = lerp(-0.32, 0.18, k)
-      bodyYaw = lerp(1.15, 0.45, k) * handSign
-      tShoulderX = lerp(2.85, 0.55, k)
-      rShoulderX = lerp(1.95, 2.9, k) - 0.3 * postK
-      rShoulderZ = -0.24
-      rElbowX = lerp(-2.52, -0.08, k)
-      // 核心：拍面从后下（-0.55）连续内旋刷过球 → 前上（+0.6）
-      wristRoll = lerp(-0.55, -0.05, k) + lerp(-0.05, 0.62, postK)
-    } else {
-      const k = smoothstep(0.62, 0.86, t)
-      kneeBend = lerp(-0.12, 0.14, k)
-      bodyYaw = lerp(0.45, -0.22, k) * handSign
-      rShoulderX = lerp(2.6, 0.3, k)
-      rShoulderZ = lerp(-0.3, 0.5, k) // 随挥收向异侧腰
-      rElbowX = lerp(-0.08, -1.05, k)
-      wristRoll = lerp(0.62, 0.35, k)
-    }
-
-    p.root.position.set(C.serverX, 0, C.serverZ)
-    p.root.scale.x = this.left ? -1 : 1
-    p.root.rotation.y = bodyYaw
-    p.hips.position.y = 0.98 - kneeBend * 0.26
-    p.frontHip.rotation.x = kneeBend * 1.1
-    p.frontKnee.rotation.x = -kneeBend * 1.9
-    p.backHip.rotation.x = kneeBend * 1.1
-    p.backKnee.rotation.x = -kneeBend * 1.9
-    p.torso.rotation.x = torsoArch
-    p.rShoulder.rotation.set(rShoulderX, 0, rShoulderZ)
-    p.rElbow.rotation.x = rElbowX
-    p.rWrist.rotation.y = wristRoll
-    p.tShoulder.rotation.set(tShoulderX, 0, tShoulderZ)
-    p.tElbow.rotation.x = tElbowX
-
-    // 球位置与自转（上旋：绕横轴向前滚转）
-    const ballKind = flat ? 'flat' : 'topspin'
-    const pos = ballPositionAt(t, C, ballKind)
-    this.ball.group.position.copy(pos)
-    if (this.serveKind === 'compare') {
-      this.ghost.group.position.copy(ballPositionAt(t, C, 'flat'))
-    }
-    if (t >= 0.56) {
-      const ft = (t - 0.56) * 26
-      if (flat) this.ball.mesh.rotation.set(-ft * 4, 0, 0)
-      else this.ball.mesh.rotation.set(-ft * 12, 0, 0) // 上旋：顶部向前滚
-    } else {
-      this.ball.mesh.rotation.set(0, 0, 0)
-    }
-
-    // 击球瞬间高亮
-    const isContact = t >= 0.53 && t <= 0.6
-    this.contactGlow.material.opacity = isContact ? 0.92 : 0
-    this.contactGlow.lookAt(this.camera.position)
-    this.stringMat.color.setHex(isContact ? COLORS.contact : flat ? COLORS.flat : COLORS.topspin)
-    this.stringMat.opacity = isContact ? 0.78 : 0.35
-    this.normalArrow.visible = this.helpers.normal && t >= 0.42 && t <= 0.72
-
-    // 受力点标记：阶段 4 前后显示
-    this.contactDot.visible = this.helpers.brush && t >= 0.46 && t <= 0.68
-    this.contactDot.material.opacity = isContact ? 1 : 0.55
-    this.contactDot.scale.setScalar(isContact ? 1.6 : 1)
-
-    // 刷球弧线：阶段 4 高亮
-    this.brushPath.visible = this.helpers.brush && t >= 0.5 && t <= 0.66
-
-    // 摩擦方向箭头（接触窗口）
-    const showBrush = this.helpers.vectors && !flat && t >= 0.5 && t <= 0.64
-    this.brushArrow.visible = showBrush
-    if (showBrush) {
-      this.brushArrow.position.copy(pos)
-      this.brushArrow.setDirection(new THREE.Vector3(0, 0.78, 0.63).normalize())
-    }
-
-    // 拍面朝向历史：接触前（蓝·朝后下）与接触后（绿·朝前上）
-    const showFace = this.helpers.brush && t >= 0.44 && t <= 0.7
-    this.faceBefore.visible = showFace && t < 0.56
-    this.faceAfter.visible = showFace && t >= 0.56
-    if (showFace) {
-      this.faceBefore.position.copy(pos)
-      this.faceAfter.position.copy(pos)
-    }
-
-    // 马格努斯矢量（向下压）+ 旋转轴（水平横轴）
-    const showVec = this.helpers.vectors && !flat && t >= 0.56 && t <= 0.88
-    this.axisArrow.visible = showVec
-    this.magnusArrow.visible = showVec
-    if (showVec) {
-      const axisDir = new THREE.Vector3(-handSign, 0, 0) // 上旋：绕横轴
-      this.axisArrow.setDirection(axisDir)
-      this.axisArrow.position.copy(pos).addScaledVector(axisDir, -0.28)
-      this.magnusArrow.setDirection(new THREE.Vector3(0, -1, 0)) // 马格努斯向下压
-      this.magnusArrow.position.copy(pos)
-    }
-
-    this.pinRacketToBall(t)
-    this.updateRibbon(t)
-    this.emitState(t)
-  }
-
-  emitState(t) {
-    let idx = TOPSPIN_STAGE_EDGES.findIndex((edge) => t < edge)
-    if (idx === -1) idx = 4
-    const info = topspinStageInfo(idx, { left: this.left, deuce: this.deuce })
-    if (idx !== this.stageIdx || this.forceUI) {
-      this.stageIdx = idx
-      this.forceUI = false
-      this.onData?.({
-        stageIdx: idx,
-        progress: t,
-        mode: this.serveKind,
-        left: this.left,
-        deuce: this.deuce,
-        playing: this.playing,
-        speed: this.speed,
-        grip: this.gripKind,
-        info
-      })
-    } else {
-      this.onData?.({ stageIdx: idx, progress: t, playing: this.playing })
-    }
-  }
-
   // ---------- 对外 API 覆盖 ----------
 
   setServeKind(kind) {
@@ -525,22 +324,6 @@ export class TopspinServeMode extends SliceServeMode {
     this.emitState(this.progress)
   }
 
-  jumpKeyframe(key) {
-    this.playing = false
-    this.forceUI = true
-    this.ribbonPts.length = 0
-    this.progress = key === 'trophy' ? 0.44 : 0.56
-    this.applyFrame(this.progress)
-  }
-
-  jumpStage(idx) {
-    this.progress = TOPSPIN_STAGE_ANCHORS[idx] ?? 0.05
-    this.forceUI = true
-    this.ribbonPts.length = 0
-    if (idx === 3) this.playing = false // 刷球帧暂停逐帧观察
-    this.applyFrame(this.progress)
-  }
-
   cameraPresets() {
     const presets = super.cameraPresets()
     // 握拍特写机位（世界系：模型在 (9.2, 1.32, 7.4)）
@@ -550,62 +333,6 @@ export class TopspinServeMode extends SliceServeMode {
     }
     return presets
   }
-}
-
-/** 参考坐标 → Vector3（复用切削模块的工具，本文件内私有）。 */
-function v3(p) {
-  return new THREE.Vector3(p.x, p.y, p.z)
-}
-
-function ballPositionAt(t, C, kind) {
-  return sliceBall(t, C, kind)
-}
-
-// 切削模块的 ballPositionAt 未导出，这里内联同构实现（四段时间轴：托举 → 抛球 → 飞行 → 弹跳）。
-function sliceBall(t, C, kind) {
-  const contact = kind === 'flat' ? C.flatContact : C.sliceContact
-  if (t < 0.16) {
-    const k = smoothstep(0, 0.16, t)
-    const a = new THREE.Vector3(C.stanceBall.x, C.stanceBall.y, C.stanceBall.z)
-    const b = new THREE.Vector3(C.serverX - 0.16 * C.handSign, 1.25, 11.68)
-    return a.lerp(b, k)
-  }
-  if (t < 0.56) {
-    const k = (t - 0.16) / 0.4
-    const start = new THREE.Vector3(C.serverX - 0.16 * C.handSign, 1.25, 11.68)
-    const pos = start.lerp(new THREE.Vector3(contact.x, contact.y, contact.z), k)
-    pos.y += Math.sin(k * Math.PI) * 0.28
-    return pos
-  }
-  if (t < 0.84) {
-    return sliceFlightCurve(C, kind).getPoint((t - 0.56) / 0.28)
-  }
-  return sliceBounceCurve(C, kind).getPoint((t - 0.84) / 0.16)
-}
-
-function sliceFlightCurve(C, kind) {
-  const contact = kind === 'flat' ? C.flatContact : C.sliceContact
-  const net = kind === 'flat' ? C.netCrossFlat : C.netCrossSlice
-  const bounce = kind === 'flat' ? C.bounceFlat : C.bounceSlice
-  const midY = kind === 'flat' ? 1.95 : 2.35
-  return new THREE.CatmullRomCurve3([
-    new THREE.Vector3(contact.x, contact.y, contact.z),
-    new THREE.Vector3(lerp(contact.x, net.x, 0.46), midY, lerp(contact.z, net.z, 0.5)),
-    new THREE.Vector3(net.x, net.y, net.z),
-    new THREE.Vector3(lerp(net.x, bounce.x, 0.55), 0.95, lerp(net.z, bounce.z, 0.55)),
-    new THREE.Vector3(bounce.x, bounce.y, bounce.z)
-  ])
-}
-
-function sliceBounceCurve(C, kind) {
-  const bounce = kind === 'flat' ? C.bounceFlat : C.bounceSlice
-  const after = kind === 'flat' ? C.afterBounceFlat : C.afterBounceSlice
-  const peakY = kind === 'flat' ? 0.85 : 1.15
-  return new THREE.CatmullRomCurve3([
-    new THREE.Vector3(bounce.x, bounce.y, bounce.z),
-    new THREE.Vector3(lerp(bounce.x, after.x, 0.5), peakY, lerp(bounce.z, after.z, 0.5)),
-    new THREE.Vector3(after.x, after.y, after.z)
-  ])
 }
 
 function assemblySwap(parent, oldChild, newChild) {

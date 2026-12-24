@@ -1,18 +1,31 @@
 import * as THREE from 'three'
-import { buildCourt } from '../court.js'
+import { buildCourt, SURFACES } from '../court.js'
 import { buildBall } from '../ball.js'
 import { TennisMode, disposeTree } from '../mode.js'
 import { sliceStageInfo, sliceCoords, SLICE_STAGE_EDGES, SLICE_STAGE_ANCHORS } from '../sliceguide.js'
-import { shiftRootOnto, strikeWeight } from '../contact.js'
+import { topspinCoords } from '../topspinguide.js'
+import {
+  SERVE_TIMING,
+  SERVE_KEYFRAMES,
+  createServeRig,
+  applyServePose,
+  anchorInParent,
+  computeServeAnchors,
+  solveServeFlight,
+  pointsToCurve,
+  sampleServePoints,
+  tossPositionAt,
+  tossCurve
+} from '../servePose.js'
 
 /**
  * 切削发球生物力学实验室。
- * 移植自 3D 切削发球实验室（3d-切削发球v3.html）：5 阶段动作分解、
- * 拍头实时拖尾、3D 时钟抛球盘、拍面法线、马格努斯矢量与旋转轴、
- * 切削/平击双轨对比、左右手持拍镜像、一区/二区战术落点。
+ * 5 阶段动作分解、10 关键帧解剖学骨架、拍头实时拖尾、3D 时钟抛球盘、
+ * 拍面法线、马格努斯矢量与旋转轴、切削/平击双轨对比、左右手持拍镜像、
+ * 一区/二区战术落点；球飞行由 physics.js 的重力+阻力+马格努斯积分求解。
  *
  * 坐标约定：球员/球/图层全部放在 rotation.y = π 的 wrapper 内，内部沿用
- * 参考坐标（发球者 z=+12.1 面朝 -z）。刚体旋转保持手性，参考系 deuce
+ * 参考坐标（发球者 z=+11.95 面朝 -z）；刚体旋转保持手性，参考系 deuce
  * 映射到世界 ad 侧 —— 所以本模式的 courtSide（项目语义）与内部取反。
  */
 
@@ -22,68 +35,16 @@ const COLORS = {
   flat: 0x38bdf8,
   magnus: 0xf43f5e,
   axis: 0xfacc15,
-  contact: 0xff3b30
+  contact: 0xff3b30,
+  toss: 0xfde047
 }
 
 function lerp(a, b, t) {
   return a + (b - a) * t
 }
 
-function smoothstep(e0, e1, x) {
-  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)))
-  return t * t * (3 - 2 * t)
-}
-
 function v3(p) {
   return new THREE.Vector3(p.x, p.y, p.z)
-}
-
-/** 参考坐标点列 → CatmullRom 控制点（插值中间点用 lerp），flat 用不同过网高度。 */
-function flightCurve(C, kind) {
-  const contact = kind === 'flat' ? C.flatContact : C.sliceContact
-  const net = kind === 'flat' ? C.netCrossFlat : C.netCrossSlice
-  const bounce = kind === 'flat' ? C.bounceFlat : C.bounceSlice
-  const midY = kind === 'flat' ? 1.95 : 2.15
-  return new THREE.CatmullRomCurve3([
-    v3(contact),
-    new THREE.Vector3(lerp(contact.x, net.x, 0.46), midY, lerp(contact.z, net.z, 0.5)),
-    v3(net),
-    new THREE.Vector3(lerp(net.x, bounce.x, 0.55), 0.72, lerp(net.z, bounce.z, 0.55)),
-    v3(bounce)
-  ])
-}
-
-function bounceCurve(C, kind) {
-  const bounce = kind === 'flat' ? C.bounceFlat : C.bounceSlice
-  const after = kind === 'flat' ? C.afterBounceFlat : C.afterBounceSlice
-  const peakY = kind === 'flat' ? 0.85 : 0.4
-  return new THREE.CatmullRomCurve3([
-    v3(bounce),
-    new THREE.Vector3(lerp(bounce.x, after.x, 0.5), peakY, lerp(bounce.z, after.z, 0.5)),
-    v3(after)
-  ])
-}
-
-/** 球位置：四段时间轴（托举 → 抛球上升 → 飞行 → 弹跳后），progress 0-1。 */
-function ballPositionAt(t, C, kind) {
-  const contact = kind === 'flat' ? C.flatContact : C.sliceContact
-  if (t < 0.16) {
-    const k = smoothstep(0, 0.16, t)
-    const a = v3(C.stanceBall)
-    const b = new THREE.Vector3(C.serverX - 0.16 * C.handSign, 1.25, 11.68)
-    return a.lerp(b, k)
-  }
-  if (t < 0.56) {
-    const k = (t - 0.16) / 0.4
-    const start = new THREE.Vector3(C.serverX - 0.16 * C.handSign, 1.25, 11.68)
-    const pos = start.lerp(v3(contact), k)
-    pos.y += Math.sin(k * Math.PI) * 0.28
-    return pos
-  }
-  if (t < 0.84) {
-    return flightCurve(C, kind).getPoint((t - 0.56) / 0.28)
-  }
-  return bounceCurve(C, kind).getPoint((t - 0.84) / 0.16)
 }
 
 export class SliceServeMode extends TennisMode {
@@ -119,142 +80,25 @@ export class SliceServeMode extends TennisMode {
   // ---------- 场景构建 ----------
 
   buildPlayer() {
-    const skinMat = this.std(0xf1c27d, { roughness: 0.48 })
-    const shirtMat = this.std(0x0284c7, { roughness: 0.55 })
-    const shortsMat = this.std(0x0f172a, { roughness: 0.7 })
-    const jointMat = this.std(0x38bdf8, { roughness: 0.25 })
-    const shoeMat = this.std(0xccff00, { roughness: 0.4 })
-    this.mats = { skinMat, shirtMat, shortsMat, jointMat, shoeMat }
-
-    const limb = (rTop, rBot, len, mat) => {
-      const r = (rTop + rBot) * 0.5
-      const bodyLen = Math.max(0.02, len - r * 2)
-      const geo = new THREE.CapsuleGeometry(r, bodyLen, 6, 12)
-      geo.translate(0, -len / 2, 0)
-      const mesh = new THREE.Mesh(geo, mat)
-      mesh.castShadow = true
-      return mesh
+    const rig = (this.rig = createServeRig())
+    this.wrapper.add(rig.root)
+    this.stringMat = rig.stringMat
+    // 兼容既有图层/拖尾对 player 的引用
+    this.player = {
+      root: rig.root,
+      racket: rig.racketGroup,
+      tipMarker: rig.tipMarker,
+      throatMarker: rig.throatMarker
     }
-    const joint = (r) => {
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 12), jointMat)
-      mesh.castShadow = true
-      return mesh
-    }
-
-    const p = (this.player = {})
-    p.root = new THREE.Group()
-    this.wrapper.add(p.root)
-
-    p.hips = new THREE.Group()
-    p.hips.position.set(0, 0.98, 0)
-    p.root.add(p.hips)
-    const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.22), shortsMat)
-    pelvis.castShadow = true
-    p.hips.add(pelvis)
-
-    p.torso = new THREE.Group()
-    p.torso.position.set(0, 0.08, 0)
-    p.hips.add(p.torso)
-    const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.16, 0.52, 14), shirtMat)
-    chest.position.y = 0.26
-    chest.castShadow = true
-    p.torso.add(chest)
-
-    p.head = new THREE.Group()
-    p.head.position.set(0, 0.58, 0)
-    p.torso.add(p.head)
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.125, 18, 14), skinMat)
-    skull.position.y = 0.12
-    skull.castShadow = true
-    p.head.add(skull)
-    const headband = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.128, 0.128, 0.035, 18),
-      this.basic(0xccff00)
+    this.normalArrow = new THREE.ArrowHelper(
+      new THREE.Vector3(0, 0, -1),
+      new THREE.Vector3(0, -0.44, 0),
+      0.38,
+      COLORS.flat,
+      0.09,
+      0.06
     )
-    headband.position.y = 0.15
-    p.head.add(headband)
-
-    // 持拍臂（+x 侧；左手持拍用 root.scale.x = -1 生物力学镜像）
-    p.rShoulder = new THREE.Group()
-    p.rShoulder.position.set(0.24, 0.48, 0)
-    p.torso.add(p.rShoulder)
-    p.rShoulder.add(joint(0.065), limb(0.055, 0.048, 0.3, skinMat))
-    p.rElbow = new THREE.Group()
-    p.rElbow.position.set(0, -0.3, 0)
-    p.rShoulder.add(p.rElbow)
-    p.rElbow.add(joint(0.052), limb(0.046, 0.038, 0.28, skinMat))
-    p.rWrist = new THREE.Group()
-    p.rWrist.position.set(0, -0.28, 0)
-    p.rElbow.add(p.rWrist)
-    p.rWrist.add(joint(0.04))
-
-    // 球拍
-    const racket = new THREE.Group()
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.025, 0.2, 10), this.std(0xf8fafc, { roughness: 0.8 }))
-    grip.position.y = 0.08
-    racket.add(grip)
-    for (const side of [-1, 1]) {
-      const throat = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.16, 8), this.std(0x0f172a))
-      throat.position.set(0.045 * side, 0.24, 0)
-      throat.rotation.z = -0.28 * side
-      racket.add(throat)
-    }
-    const frameGeo = new THREE.TorusGeometry(0.145, 0.014, 10, 28)
-    frameGeo.scale(0.82, 1.18, 1)
-    const frame = new THREE.Mesh(frameGeo, this.std(0xf43f5e, { metalness: 0.45, roughness: 0.28 }))
-    frame.position.y = 0.46
-    frame.castShadow = true
-    racket.add(frame)
-    this.stringMat = this.basic(0x38bdf8, { transparent: true, opacity: 0.35, side: THREE.DoubleSide })
-    const stringsGeo = new THREE.CircleGeometry(0.14, 20)
-    stringsGeo.scale(0.82, 1.18, 1)
-    const strings = new THREE.Mesh(stringsGeo, this.stringMat)
-    strings.position.y = 0.46
-    racket.add(strings)
-    // 拍面法线箭头（展示拍面是"侧切"还是"正压"）
-    this.normalArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0.46, 0), 0.38, COLORS.flat, 0.09, 0.06)
-    racket.add(this.normalArrow)
-    // 拍头顶点定位器（拖尾采样点）
-    p.tipMarker = new THREE.Object3D()
-    p.tipMarker.position.set(0, 0.62, 0)
-    racket.add(p.tipMarker)
-    racket.rotation.x = Math.PI / 2
-    p.rWrist.add(racket)
-    p.racket = racket
-
-    // 抛球臂（-x 侧）
-    p.tShoulder = new THREE.Group()
-    p.tShoulder.position.set(-0.24, 0.48, 0)
-    p.torso.add(p.tShoulder)
-    p.tShoulder.add(joint(0.065), limb(0.055, 0.048, 0.3, skinMat))
-    p.tElbow = new THREE.Group()
-    p.tElbow.position.set(0, -0.3, 0)
-    p.tShoulder.add(p.tElbow)
-    p.tElbow.add(joint(0.052), limb(0.046, 0.038, 0.28, skinMat))
-
-    // 双腿
-    p.frontHip = new THREE.Group()
-    p.frontHip.position.set(-0.12, -0.05, 0)
-    p.hips.add(p.frontHip)
-    p.frontHip.add(limb(0.08, 0.065, 0.46, shortsMat))
-    p.frontKnee = new THREE.Group()
-    p.frontKnee.position.set(0, -0.46, 0)
-    p.frontHip.add(p.frontKnee)
-    p.frontKnee.add(joint(0.062), limb(0.06, 0.045, 0.45, skinMat))
-    const shoeF = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.24), shoeMat)
-    shoeF.position.set(0, -0.46, -0.05)
-    p.frontKnee.add(shoeF)
-    p.backHip = new THREE.Group()
-    p.backHip.position.set(0.12, -0.05, 0)
-    p.hips.add(p.backHip)
-    p.backHip.add(limb(0.08, 0.065, 0.46, shortsMat))
-    p.backKnee = new THREE.Group()
-    p.backKnee.position.set(0, -0.46, 0)
-    p.backHip.add(p.backKnee)
-    p.backKnee.add(joint(0.062), limb(0.06, 0.045, 0.45, skinMat))
-    const shoeB = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.24), shoeMat)
-    shoeB.position.set(0, -0.46, -0.05)
-    p.backKnee.add(shoeB)
+    rig.racketGroup.add(this.normalArrow)
   }
 
   buildBalls() {
@@ -294,7 +138,7 @@ export class SliceServeMode extends TennisMode {
     this.add(this.groups.ribbon)
     for (const key of ['clock', 'vectors', 'trajectory']) this.wrapper.add(this.groups[key])
 
-    // 马格努斯力 + 旋转轴矢量（世界系跟随球）
+    // 马格努斯力 + 旋转轴矢量（wrapper 内跟随球）
     this.axisArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(), 0.52, COLORS.axis, 0.11, 0.07)
     this.magnusArrow = new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(), 0.62, COLORS.magnus, 0.15, 0.1)
     this.groups.vectors.add(this.axisArrow, this.magnusArrow)
@@ -315,36 +159,88 @@ export class SliceServeMode extends TennisMode {
     return !this.deuce
   }
 
+  /** 当前主球对应的关键帧/弹道类型（TopspinServeMode 覆盖为 topspin）。 */
+  serveKeyKind() {
+    return this.serveKind === 'flat' ? 'flat' : 'slice'
+  }
+
+  /** 当前模式需要展示的预测轨类型。 */
+  displayedKinds() {
+    return this.serveKind === 'compare' ? [this.serveKeyKind(), 'flat'] : [this.serveKeyKind()]
+  }
+
+  /** 当前模式的落点目标（参考坐标）。 */
+  primaryTarget() {
+    return this.serveKeyKind() === 'flat' ? this.C.bounceFlat : this.C.bounceSlice
+  }
+
+  /** 当前击球点（参考坐标）。 */
+  currentContact() {
+    const C = this.C
+    return C ? C[`${this.serveKeyKind()}Contact`] : { x: 0, y: 2.65, z: 11.6 }
+  }
+
+  /** 以下钩子供 TopspinServeMode 覆写专属时钟盘、文案与阶段边界。 */
+  clockMarks() {
+    return [
+      { deg: 90, color: 0x38bdf8, size: 0.045 },
+      { deg: this.left ? 135 : 45, color: 0xccff00, size: 0.068 },
+      { deg: this.left ? 155 : 25, color: 0xfacc15, size: 0.045 },
+      { deg: this.left ? 180 : 0, color: 0xf43f5e, size: 0.055 }
+    ]
+  }
+
+  stageInfo(idx) {
+    return sliceStageInfo(idx, { left: this.left, deuce: this.deuce, flat: this.serveKind === 'flat' })
+  }
+
+  stageEdges() {
+    return SLICE_STAGE_EDGES
+  }
+
+  stageAnchors() {
+    return SLICE_STAGE_ANCHORS
+  }
+
   rebuild() {
-    const C = sliceCoords({ left: this.left, deuce: this.refDeuce() })
-    this.C = C
-    const flatOnly = this.serveKind === 'flat'
+    const C = (this.C = sliceCoords({ left: this.left, deuce: this.refDeuce() }))
+    const handSign = this.left ? -1 : 1
+    // 站位沿用关键帧设计：右侧一区 +0.85 m（参考系），左右手与发球区镜像
+    this.rootX = 0.85 * handSign * (this.refDeuce() ? 1 : -1)
+    this.anchors = computeServeAnchors(this.rig, this.rootX, handSign, this.wrapper)
+    C.sliceContact = this.anchors.slice.contactPos
+    C.flatContact = this.anchors.flat.contactPos
+    C.topspinContact = this.anchors.topspin.contactPos
 
-    // 目标热区跟随切削落点
-    this.targetZone.position.set(C.bounceSlice.x * 0.92, 0.008, C.bounceSlice.z - 0.25)
-    this.targetRing.position.set(C.bounceSlice.x, 0.01, C.bounceSlice.z)
+    // 三种发球均由真实重力 + 阻力 + 马格努斯积分反解初速，落到各自战术目标
+    const T = topspinCoords({ left: this.left, deuce: this.refDeuce() })
+    this.flights = {
+      slice: solveServeFlight({ from: C.sliceContact, kind: 'slice', target: C.bounceSlice, surface: SURFACES.hard }),
+      flat: solveServeFlight({ from: C.flatContact, kind: 'flat', target: C.bounceFlat, surface: SURFACES.hard }),
+      topspin: solveServeFlight({ from: C.topspinContact, kind: 'topspin', target: T.bounceSlice, surface: SURFACES.hard })
+    }
 
-    // 时钟盘
+    const primary = this.serveKeyKind()
+    const target = this.primaryTarget()
+    this.targetZone.position.set(target.x * 0.92, 0.008, target.z - 0.25)
+    this.targetRing.position.set(target.x, 0.01, target.z)
+
+    // 时钟盘：以真实拍面甜点击球点为中心
     const clock = this.groups.clock
     while (clock.children.length) {
       const child = clock.children[0]
       clock.remove(child)
       disposeTree(child)
     }
-    const center = new THREE.Vector3(C.serverX, 2.68, 11.56)
+    const contact = this.currentContact()
+    const center = new THREE.Vector3(contact.x, contact.y, contact.z)
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.46, 0.5, 44),
       this.basic(0x94a3b8, { side: THREE.DoubleSide, transparent: true, opacity: 0.5 })
     )
     ring.position.copy(center)
     clock.add(ring)
-    const marks = [
-      { deg: 90, color: 0x38bdf8, size: 0.045 },
-      { deg: this.left ? 135 : 45, color: 0xccff00, size: 0.068 },
-      { deg: this.left ? 155 : 25, color: 0xfacc15, size: 0.045 },
-      { deg: this.left ? 180 : 0, color: 0xf43f5e, size: 0.055 }
-    ]
-    for (const m of marks) {
+    for (const m of this.clockMarks()) {
       const rad = m.deg * DEG
       const pt = new THREE.Vector3(center.x + Math.cos(rad) * 0.48, center.y + Math.sin(rad) * 0.48, center.z)
       const dot = new THREE.Mesh(new THREE.SphereGeometry(m.size, 12, 10), this.basic(m.color))
@@ -357,210 +253,140 @@ export class SliceServeMode extends TennisMode {
       clock.add(line)
     }
 
-    // 轨迹预测线
+    // 轨迹预测线：直接来自真实积分采样点
     const traj = this.groups.trajectory
+    // 先摘下上旋专属的刷球弧线（避免被清理逻辑 dispose 后重复挂载）
+    if (this.brushPath) traj.remove(this.brushPath)
     while (traj.children.length) {
       const child = traj.children[0]
       traj.remove(child)
       disposeTree(child)
     }
-    if (this.serveKind === 'slice' || this.serveKind === 'compare') {
-      traj.add(this.tubeOf(flightCurve(C, 'slice'), 0.025, COLORS.slice))
-      traj.add(this.tubeOf(bounceCurve(C, 'slice'), 0.022, 0xfacc15))
+    if (this.brushPath) traj.add(this.brushPath)
+    const kinds = this.displayedKinds()
+    const primaryFlight = this.flights[primary]
+    const landIdx = primaryFlight.land
+      ? primaryFlight.points.findIndex((p) => p.t >= primaryFlight.land.t)
+      : primaryFlight.points.length - 1
+    traj.add(this.tubeOf(pointsToCurve(primaryFlight.points.slice(0, landIdx + 1)), 0.025, primary === 'flat' ? COLORS.flat : this.trajectoryColor()))
+    traj.add(this.tubeOf(pointsToCurve(primaryFlight.points.slice(Math.max(0, landIdx - 1)), 14), 0.022, 0xfacc15))
+    if (kinds.includes('flat') && primary !== 'flat') {
+      const flat = this.flights.flat
+      const flatEnd = flat.land ? flat.points.findIndex((p) => p.t >= flat.land.t) : flat.points.length - 1
+      const pts = pointsToCurve(flat.points.slice(0, flatEnd + 1), 32).getPoints(72)
+      const dashed = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineDashedMaterial({ color: COLORS.flat, dashSize: 0.35, gapSize: 0.2 })
+      )
+      dashed.computeLineDistances()
+      traj.add(dashed)
     }
-    if (this.serveKind === 'flat' || this.serveKind === 'compare') {
-      if (this.serveKind === 'flat') {
-        traj.add(this.tubeOf(flightCurve(C, 'flat'), 0.024, COLORS.flat))
-        traj.add(this.tubeOf(bounceCurve(C, 'flat'), 0.02, 0xfacc15))
-      } else {
-        const pts = flightCurve(C, 'flat').getPoints(72)
-        const dashed = new THREE.Line(
-          new THREE.BufferGeometry().setFromPoints(pts),
-          new THREE.LineDashedMaterial({ color: COLORS.flat, dashSize: 0.35, gapSize: 0.2 })
-        )
-        dashed.computeLineDistances()
-        traj.add(dashed)
-      }
-    }
+    // 抛球轨迹（从出手点到击球点，真实重力抛物线）
+    const anchor = this.anchors[primary]
+    traj.add(this.tubeOf(
+      tossCurve(anchor.releasePos, anchor.contactPos, SERVE_TIMING.release[primary], SERVE_TIMING.contact),
+      0.012,
+      COLORS.toss
+    ))
 
     // 球颜色与可见性
-    this.ball.setColor(flatOnly ? 0x9fc8ff : 0xd9ff00)
+    this.ball.setColor(primary === 'flat' ? 0x9fc8ff : 0xd9ff00)
     this.ghost.group.visible = this.serveKind === 'compare'
-    this.ribbonMat.color.setHex(flatOnly ? COLORS.flat : COLORS.magnus)
-    this.normalArrow.setColor(new THREE.Color(flatOnly ? COLORS.flat : COLORS.slice))
+    this.ribbonMat.color.setHex(primary === 'flat' ? COLORS.flat : this.ribbonColor())
+    this.normalArrow.setColor(new THREE.Color(primary === 'flat' ? COLORS.flat : this.trajectoryColor()))
+  }
+
+  trajectoryColor() {
+    return COLORS.slice
+  }
+
+  ribbonColor() {
+    return COLORS.magnus
   }
 
   tubeOf(curve, radius, color) {
-    const mesh = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 56, radius, 8, false),
-      this.basic(color)
-    )
-    return mesh
+    return new THREE.Mesh(new THREE.TubeGeometry(curve, 56, radius, 8, false), this.basic(color))
   }
 
-  // ---------- 生物力学姿态引擎（移植参考 updateAnimation 的关节插值） ----------
+  // ---------- 关键帧姿态引擎 ----------
+
+  ballPositionAt(t, kind) {
+    const { releasePos, contactPos } = this.anchors[kind]
+    const releaseT = SERVE_TIMING.release[kind]
+    const contactT = SERVE_TIMING.contact
+    if (t <= releaseT) {
+      applyServePose(this.rig, SERVE_KEYFRAMES[kind], t)
+      return anchorInParent(this.rig, 'tossHandAnchor', this.wrapper)
+    }
+    if (t <= contactT) {
+      return tossPositionAt(t, releasePos, contactPos, releaseT, contactT)
+    }
+    const dt = (t - contactT) * SERVE_TIMING.duration
+    return sampleServePoints(this.flights[kind].points, dt)
+  }
 
   applyFrame(t) {
-    const C = this.C
-    const flat = this.serveKind === 'flat'
-    const handSign = this.left ? -1 : 1
-    const p = this.player
+    const kind = this.serveKeyKind()
+    applyServePose(this.rig, SERVE_KEYFRAMES[kind], t)
 
-    let bodyYaw = 1.15 * handSign
-    let kneeBend = 0.14
-    let torsoArch = 0
-    let rShoulderX = 0.6
-    let rShoulderZ = -0.35
-    let rElbowX = -0.75
-    let tShoulderX = 0.75
-    let tShoulderZ = 0.2
-    let tElbowX = -0.55
-    let wristRoll = flat ? 0 : 0.48
-
-    if (t < 0.16) {
-      const k = smoothstep(0, 0.16, t)
-      kneeBend = lerp(0.14, 0.18, k)
-      rShoulderX = lerp(0.6, 0.35, k)
-      tShoulderX = lerp(0.75, 0.45, k)
-    } else if (t < 0.36) {
-      const k = smoothstep(0.16, 0.36, t)
-      kneeBend = lerp(0.18, 0.28, k)
-      tShoulderX = lerp(0.45, 2.75, k)
-      tShoulderZ = flat ? -0.05 * k : -0.18 * k
-      tElbowX = lerp(-0.4, -0.05, k)
-      rShoulderX = lerp(0.35, -0.8, k)
-      rShoulderZ = -0.45 * k
-      rElbowX = lerp(-0.6, -1.5, k)
-    } else if (t < 0.52) {
-      const k = smoothstep(0.36, 0.52, t)
-      kneeBend = lerp(0.28, 0.44, k)
-      torsoArch = -0.24 * k
-      tShoulderX = 2.75
-      tShoulderZ = flat ? -0.05 : -0.18
-      rShoulderX = lerp(-0.8, 1.92, k)
-      rShoulderZ = lerp(-0.45, -0.55, k)
-      rElbowX = lerp(-1.5, -2.38, k)
-    } else if (t < 0.6) {
-      const k = smoothstep(0.52, 0.56, t)
-      const postK = smoothstep(0.56, 0.6, t)
-      kneeBend = lerp(0.44, -0.09, k)
-      torsoArch = lerp(-0.24, 0.15, k)
-      bodyYaw = lerp(1.15, flat ? 0.25 : 0.55, k) * handSign
-      tShoulderX = lerp(2.75, 0.55, k)
-      rShoulderX = lerp(1.92, 2.85, k) - 0.35 * postK
-      rShoulderZ = flat ? -0.08 : -0.22
-      rElbowX = lerp(-2.38, -0.1, k)
-      wristRoll = flat ? -0.18 : 0.54
-    } else {
-      const k = smoothstep(0.6, 0.85, t)
-      kneeBend = lerp(-0.09, 0.14, k)
-      bodyYaw = lerp(flat ? 0.25 : 0.55, -0.15, k) * handSign
-      rShoulderX = lerp(2.5, 0.35, k)
-      rShoulderZ = flat ? lerp(-0.08, 0.55, k) : lerp(-0.36, 0.45, k)
-      rElbowX = lerp(-0.1, -0.95, k)
-      tShoulderX = lerp(0.55, -0.3, k)
-    }
-
-    p.root.position.set(C.serverX, 0, C.serverZ)
-    p.root.scale.x = this.left ? -1 : 1
-    p.root.rotation.y = bodyYaw
-    p.hips.position.y = 0.98 - kneeBend * 0.26
-    p.frontHip.rotation.x = kneeBend * 1.1
-    p.frontKnee.rotation.x = -kneeBend * 1.9
-    p.backHip.rotation.x = kneeBend * 1.1
-    p.backKnee.rotation.x = -kneeBend * 1.9
-    p.torso.rotation.x = torsoArch
-    p.rShoulder.rotation.set(rShoulderX, 0, rShoulderZ)
-    p.rElbow.rotation.x = rElbowX
-    p.rWrist.rotation.y = wristRoll
-    p.tShoulder.rotation.set(tShoulderX, 0, tShoulderZ)
-    p.tElbow.rotation.x = tElbowX
-
-    // 球位置与自转
-    const ballKind = flat ? 'flat' : 'slice'
-    const pos = ballPositionAt(t, C, ballKind)
+    const pos = this.ballPositionAt(t, kind)
     this.ball.group.position.copy(pos)
     if (this.serveKind === 'compare') {
-      this.ghost.group.position.copy(ballPositionAt(t, C, 'flat'))
+      this.ghost.group.position.copy(this.ballPositionAt(t, 'flat'))
     }
-    if (t >= 0.56) {
-      const ft = (t - 0.56) * 26
-      if (flat) this.ball.mesh.rotation.set(-ft * 4, 0, 0)
-      else this.ball.mesh.rotation.set(0.18, ft * 15 * handSign, -0.22 * handSign)
+    if (t >= SERVE_TIMING.contact) {
+      const dt = (t - SERVE_TIMING.contact) * SERVE_TIMING.duration
+      const w = this.flights[kind].spin
+      this.ball.mesh.rotation.set(w.x * dt, w.y * dt, w.z * dt)
     } else {
       this.ball.mesh.rotation.set(0, 0, 0)
     }
 
     // 击球瞬间：拍面高亮 + 红光环
-    const isContact = t >= 0.53 && t <= 0.6
+    const isContact = t >= 0.63 && t <= 0.72
     this.contactGlow.material.opacity = isContact ? 0.92 : 0
     this.contactGlow.lookAt(this.camera.position)
-    this.stringMat.color.setHex(isContact ? COLORS.contact : flat ? COLORS.flat : COLORS.slice)
-    this.stringMat.opacity = isContact ? 0.78 : 0.35
-    this.normalArrow.visible = this.helpers.normal && t >= 0.42 && t <= 0.7
+    this.stringMat.color.setHex(isContact ? COLORS.contact : kind === 'flat' ? COLORS.flat : this.trajectoryColor())
+    this.stringMat.opacity = isContact ? 1 : 0.85
+    this.normalArrow.visible = this.helpers.normal && t >= 0.50 && t <= 0.78
 
-    // 马格努斯矢量与旋转轴
-    const showVec = this.helpers.vectors && !flat && t >= 0.56 && t <= 0.88
+    // 马格努斯矢量与旋转轴（参考系：上旋向下压，切削向左拐）
+    const showVec = this.helpers.vectors && kind !== 'flat' && t >= SERVE_TIMING.contact && t <= 0.94
     this.axisArrow.visible = showVec
     this.magnusArrow.visible = showVec
     if (showVec) {
-      const axisDir = new THREE.Vector3(-0.18 * handSign, 0.98, 0).normalize()
+      const axisDir = kind === 'slice'
+        ? new THREE.Vector3(-0.2, 0.98, 0).normalize()
+        : new THREE.Vector3(-1, 0, 0)
       this.axisArrow.setDirection(axisDir)
       this.axisArrow.position.copy(pos).addScaledVector(axisDir, -0.25)
-      this.magnusArrow.setDirection(new THREE.Vector3(-handSign, 0, 0))
+      this.magnusArrow.setDirection(kind === 'slice' ? new THREE.Vector3(-1, -0.12, 0).normalize() : new THREE.Vector3(0, -1, 0))
       this.magnusArrow.position.copy(pos)
     }
 
-    this.pinRacketToBall(t)
     this.updateRibbon(t)
     this.emitState(t)
   }
 
-  /**
-   * 击球窗口内把身体平移到拍面中心与来球重合。
-   * 目标是击球点（不是飞走之后的球），随挥阶段权重收回，人回到站位。
-   */
-  pinRacketToBall(t) {
-    const p = this.player
-    const C = this.C
-    if (!p?.racket || !C) return
-    const contact = this.serveKind === 'flat' ? C.flatContact : C.sliceContact
-    // 腕部鞭打：准备/奖杯期拍身与前臂近垂直，触球前甩至与前臂同向，
-    // 由手臂伸展自然够到高点击球点，而不是把整个人提起来凑球。
-    const wristCock = strikeWeight(t, 0.56, 0.12, 0.08)
-    p.racket.rotation.x = Math.PI / 2 + wristCock * (Math.PI / 2)
-    p.racket.position.set(0, 0, 0)
-    this.wrapper.updateMatrixWorld()
-    const strings = this._strings || (this._strings = new THREE.Vector3())
-    strings.set(0, 0.46, 0)
-    p.racket.localToWorld(strings)
-    const target = this._meet || (this._meet = new THREE.Vector3())
-    target.set(contact.x, contact.y, contact.z)
-    this.wrapper.localToWorld(target)
-    shiftRootOnto(p.root, strings, target, strikeWeight(t, 0.56, 0.06, 0.06))
-    // 只允许 ≤12cm 的蹬地起跳，避免 pin 把角色整体拖离地面约 1m
-    p.root.position.y = Math.min(0.12, Math.max(0, p.root.position.y))
-  }
-
-  /** 拍头拖尾：挥拍窗口 (0.34-0.85) 内采样 tip/throat 世界坐标构建丝带。 */
+  /** 拍头拖尾：挥拍窗口 (0.34-0.90) 内采样 tip/throat 世界坐标构建丝带。 */
   updateRibbon(t) {
-    if (t < 0.34 || t > 0.85 || !this.helpers.ribbon) {
+    if (t < 0.34 || t > 0.90 || !this.helpers.ribbon) {
       this.ribbonPts.length = 0
       this.ribbonGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3))
       return
     }
-    this.player.root.updateMatrixWorld()
+    this.rig.root.updateMatrixWorld(true)
     const tip = new THREE.Vector3()
-    this.player.tipMarker.getWorldPosition(tip)
-    const throat = new THREE.Vector3(0, 0.32, 0)
-    this.player.racket.localToWorld(throat)
+    const throat = new THREE.Vector3()
+    this.rig.tipMarker.getWorldPosition(tip)
+    this.rig.throatMarker.getWorldPosition(throat)
     this.ribbonPts.push({ tip, base: throat, time: t })
-    while (this.ribbonPts.length > 44 || (this.ribbonPts.length && Math.abs(t - this.ribbonPts[0].time) > 0.25)) {
+    while (this.ribbonPts.length > 54 || (this.ribbonPts.length && Math.abs(t - this.ribbonPts[0].time) > 0.28)) {
       this.ribbonPts.shift()
     }
     if (this.ribbonPts.length < 2) return
     const verts = []
-    for (let i = 0; i < this.ribbonPts.length - 1; i++) {
+    for (let i = 0; i < this.ribbonPts.length - 1; i += 1) {
       const a = this.ribbonPts[i]
       const b = this.ribbonPts[i + 1]
       verts.push(
@@ -572,9 +398,9 @@ export class SliceServeMode extends TennisMode {
   }
 
   emitState(t) {
-    let idx = SLICE_STAGE_EDGES.findIndex((edge) => t < edge)
+    let idx = this.stageEdges().findIndex((edge) => t < edge)
     if (idx === -1) idx = 4
-    const info = sliceStageInfo(idx, { left: this.left, deuce: this.deuce, flat: this.serveKind === 'flat' })
+    const info = this.stageInfo(idx)
     if (idx !== this.stageIdx || this.forceUI) {
       this.stageIdx = idx
       this.forceUI = false
@@ -638,7 +464,7 @@ export class SliceServeMode extends TennisMode {
   }
 
   jumpStage(idx) {
-    this.progress = SLICE_STAGE_ANCHORS[idx] ?? 0.05
+    this.progress = this.stageAnchors()[idx] ?? 0.05
     this.forceUI = true
     this.ribbonPts.length = 0
     if (idx === 3) this.playing = false // 切击帧暂停逐帧观察
@@ -649,7 +475,7 @@ export class SliceServeMode extends TennisMode {
     this.playing = false
     this.forceUI = true
     this.ribbonPts.length = 0
-    this.progress = key === 'trophy' ? 0.46 : 0.56
+    this.progress = key === 'trophy' ? SERVE_TIMING.trophy : SERVE_TIMING.contact
     this.applyFrame(this.progress)
   }
 
@@ -682,9 +508,9 @@ export class SliceServeMode extends TennisMode {
     const C = this.C
     // 参考坐标 → 世界（R_y(π)：x、z 取反）
     const W = (p) => new THREE.Vector3(-p.x, p.y, -p.z)
-    const contact = W(C.sliceContact)
-    const bounce = W(C.bounceSlice)
-    const server = W({ x: C.serverX, y: 0, z: C.serverZ })
+    const contact = W(this.currentContact())
+    const bounce = W(this.serveKeyKind() === 'flat' ? C.bounceFlat : C.bounceSlice)
+    const server = W({ x: this.rootX ?? 0.85, y: 0, z: 11.95 })
     const handSign = this.left ? -1 : 1
     return {
       free: {
@@ -719,6 +545,7 @@ export class SliceServeMode extends TennisMode {
   }
 
   dispose() {
+    this.rig?.dispose()
     this.ball.dispose()
     this.ghost.dispose()
     this.court.dispose()
