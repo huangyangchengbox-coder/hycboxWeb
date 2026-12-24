@@ -5,8 +5,10 @@ import { buildPlayer } from '../player.js'
 import { buildRacket } from '../racket.js'
 import { buildBall } from '../ball.js'
 import { buildHubIcon } from '../hubicons.js'
+import { BALL } from '../physics.js'
 
 // ====== 多人全息训练场：放大球场 + 6 位不同动作的分身 + 10 个落地具象点位 ======
+const TOSS_GAP = BALL.visualRadius + 0.01
 
 const HUB_ORBIT = {
   center: { x: 0, y: 1.25, z: -1.2 },
@@ -145,7 +147,7 @@ function servePose(u) {
   }
 }
 
-/** 缓存抛球出手点（非持拍手）与击球点（拍面甜区），均在分身节点局部坐标系。 */
+/** 缓存抛球出手点（非持拍手）与击球点（拍面甜区前侧一个球半径），均在分身节点局部坐标系。 */
 function serveTossAnchors(rec, u) {
   const p = rec.player
   const node = rec.node
@@ -153,12 +155,18 @@ function serveTossAnchors(rec, u) {
   const sample = (uu) => {
     applyCastPose(p, servePose(uu))
     p.group.updateMatrixWorld(true)
-    const v = uu === 0.34
-      ? p.leftElbow.localToWorld(new THREE.Vector3(0, -0.28, 0))
-      : (() => { const out = new THREE.Vector3(); rec.racket.sweetSpot.getWorldPosition(out); return out })()
-    return node.worldToLocal(v)
+    if (uu === 0.34) {
+      return node.worldToLocal(p.leftElbow.localToWorld(new THREE.Vector3(0, -0.28, 0)))
+    }
+    const sweet = new THREE.Vector3()
+    rec.racket.sweetSpot.getWorldPosition(sweet)
+    // 球心贴在拍面出球侧（与拍面法线反向），避免球穿进拍线
+    const normal = new THREE.Vector3(0, 0, 1)
+      .applyQuaternion(rec.racket.hoopGroup.getWorldQuaternion(new THREE.Quaternion()))
+      .normalize()
+    return node.worldToLocal(sweet.addScaledVector(normal, -TOSS_GAP))
   }
-  const anchors = { release: sample(0.34), strike: sample(0.56) }
+  const anchors = { release: sample(0.34), strike: sample(0.56), scale: p.group.scale.x }
   applyCastPose(p, servePose(u))
   p.group.updateMatrixWorld(true)
   return anchors
@@ -189,7 +197,10 @@ function animateCast(rec, time, u) {
     case 'serve': {
       applyCastPose(p, servePose(u))
       if (rec.tossBall) {
-        if (!rec._tossAnchors) rec._tossAnchors = serveTossAnchors(rec, u)
+        // 悬停时人物会微缩放(1.05×)，锚点需同步重算，否则 u=0.34 出手处会跳变
+        if (!rec._tossAnchors || rec._tossAnchors.scale !== p.group.scale.x) {
+          rec._tossAnchors = serveTossAnchors(rec, u)
+        }
         const A = rec._tossAnchors.release
         const B = rec._tossAnchors.strike
         const ball = rec.tossBall.group
@@ -200,7 +211,7 @@ function animateCast(rec, time, u) {
           ball.visible = true
           ball.position.set(hand.x, hand.y + 0.06 + (u / 0.34) * 0.10, hand.z)
         } else if (u <= 0.56) {
-          // 离手后抛物线上升，在触球帧正好落到拍面甜区
+          // 离手后抛物线上升，在触球帧正好贴到拍面出球侧
           const k = (u - 0.34) / 0.22
           ball.visible = true
           ball.position.set(
@@ -209,10 +220,11 @@ function animateCast(rec, time, u) {
             THREE.MathUtils.lerp(A.z, B.z, k)
           )
         } else {
-          // 击出后短暂向前飞出并收起，避免突然消失或悬停
+          // 击出后短暂向前飞出并收起；落地高度即收起，避免球穿入地面
           const k = (u - 0.56) / 0.22
-          ball.visible = k < 1
-          ball.position.set(B.x - 0.16 * k * 4, B.y + 0.6 * k - 3.2 * k * k, B.z + 0.99 * k * 4)
+          const y = B.y + 0.6 * k - 2.9 * k * k
+          ball.visible = k < 1 && y >= BALL.visualRadius
+          ball.position.set(B.x - 0.16 * k * 4, y, B.z + 0.99 * k * 4)
         }
       }
       break
@@ -570,8 +582,7 @@ export class HubMode extends TennisMode {
 
         let tossBall = null
         if (cfg.pose === 'serve') {
-          tossBall = buildBall({ radius: 0.11, color: 0xd9ff00, seam: 0xffffff })
-          tossBall.group.position.set(0.13, 1.74, 0.60)
+          tossBall = buildBall({ radius: BALL.visualRadius, color: 0xd9ff00, seam: 0xffffff })
           node.add(tossBall.group)
         }
 
@@ -622,6 +633,8 @@ export class HubMode extends TennisMode {
           phase: Math.random() * Math.PI * 2
         }
         this.casts.push(cast)
+        // 按首帧姿态初始化抛球位置，避免入场第一帧球从旧坐标跳到手上
+        if (cfg.pose === 'serve') animateCast(cast, 0, 0)
         worldPos = new THREE.Vector3(cfg.pos[0], 1.0, cfg.pos[2])
         this.hotspots.set(entry.mode, {
           entry,

@@ -6,6 +6,7 @@ import { buildBall } from '../ball.js'
 import { makeLabel } from '../labels.js'
 import { TennisMode, disposeTree } from '../mode.js'
 import { STANCES, footPositions, stanceAngle, stanceById, weightArrow } from '../stance.js'
+import { BALL } from '../physics.js'
 
 /**
  * 站位 3D 演示：脚部的实际摆位、髋部转动与体重转移方向。
@@ -215,13 +216,13 @@ export class StanceMode extends TennisMode {
     pl.leftElbow.rotation.x = 0.7
     this.racket.hoopGroup.rotation.set(0, 0, 0)
 
-    // 球贴在拍面甜区前侧：与持拍手/球拍构成完整的触球链路，不再悬在身体另一侧
+    // 球贴在拍面甜区前侧一个球半径处：与持拍手/球拍构成完整的触球链路，且球不会嵌进拍线
     this.player.group.updateMatrixWorld()
     this.racket.sweetSpot.getWorldPosition(_sweet)
     this.racket.hoopGroup.getWorldQuaternion(_faceQuat)
     _faceNormal.set(0, 0, 1).applyQuaternion(_faceQuat).normalize()
     if (_faceNormal.z < 0) _faceNormal.negate()
-    this.ballObj.group.position.copy(_sweet).addScaledVector(_faceNormal, 0.04)
+    this.ballObj.group.position.copy(_sweet).addScaledVector(_faceNormal, BALL.visualRadius + 0.01)
   }
 
   setStance(id) {
