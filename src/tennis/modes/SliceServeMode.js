@@ -525,6 +525,10 @@ export class SliceServeMode extends TennisMode {
     const C = this.C
     if (!p?.racket || !C) return
     const contact = this.serveKind === 'flat' ? C.flatContact : C.sliceContact
+    // 腕部鞭打：准备/奖杯期拍身与前臂近垂直，触球前甩至与前臂同向，
+    // 由手臂伸展自然够到高点击球点，而不是把整个人提起来凑球。
+    const wristCock = strikeWeight(t, 0.56, 0.12, 0.08)
+    p.racket.rotation.x = Math.PI / 2 + wristCock * (Math.PI / 2)
     p.racket.position.set(0, 0, 0)
     this.wrapper.updateMatrixWorld()
     const strings = this._strings || (this._strings = new THREE.Vector3())
@@ -533,7 +537,9 @@ export class SliceServeMode extends TennisMode {
     const target = this._meet || (this._meet = new THREE.Vector3())
     target.set(contact.x, contact.y, contact.z)
     this.wrapper.localToWorld(target)
-    shiftRootOnto(p.root, strings, target, strikeWeight(t, 0.56, 0.16, 0.12))
+    shiftRootOnto(p.root, strings, target, strikeWeight(t, 0.56, 0.06, 0.06))
+    // 只允许 ≤12cm 的蹬地起跳，避免 pin 把角色整体拖离地面约 1m
+    p.root.position.y = Math.min(0.12, Math.max(0, p.root.position.y))
   }
 
   /** 拍头拖尾：挥拍窗口 (0.34-0.85) 内采样 tip/throat 世界坐标构建丝带。 */

@@ -12,6 +12,9 @@ import { STANCES, footPositions, stanceAngle, stanceById, weightArrow } from '..
  * 文档坐标 (x, advance) 映射到世界坐标 (x, z = −advance)，击球点放在底线内侧。
  */
 const CONTACT_Z = -10.4
+const _sweet = new THREE.Vector3()
+const _faceQuat = new THREE.Quaternion()
+const _faceNormal = new THREE.Vector3()
 
 function lineOf(points, color, { dashed = false, opacity = 1, dashSize = 0.18, gapSize = 0.12 } = {}) {
   const geo = new THREE.BufferGeometry().setFromPoints(points)
@@ -212,9 +215,13 @@ export class StanceMode extends TennisMode {
     pl.leftElbow.rotation.x = 0.7
     this.racket.hoopGroup.rotation.set(0, 0, 0)
 
-    // 球停在击球点前上方
-    const c = this.worldOf(cx, -cz + CONTACT_Z)
-    this.ballObj.group.position.set(c.x + 0.28, 1.05, c.z + 0.5)
+    // 球贴在拍面甜区前侧：与持拍手/球拍构成完整的触球链路，不再悬在身体另一侧
+    this.player.group.updateMatrixWorld()
+    this.racket.sweetSpot.getWorldPosition(_sweet)
+    this.racket.hoopGroup.getWorldQuaternion(_faceQuat)
+    _faceNormal.set(0, 0, 1).applyQuaternion(_faceQuat).normalize()
+    if (_faceNormal.z < 0) _faceNormal.negate()
+    this.ballObj.group.position.copy(_sweet).addScaledVector(_faceNormal, 0.04)
   }
 
   setStance(id) {

@@ -357,11 +357,21 @@ export function racketFlex(swingT, contactAt, amount = 1) {
   }
   const decay = Math.exp(-u * 6.8)
   const wave = Math.sin(u * 28) * decay
-  return {
+  const post = {
     elbow: -0.1 * amount * decay,
     face: 0.7 * amount * wave,
     string: -0.09 * amount * wave,
     wrist: 0.14 * amount * wave
+  }
+  // 尾段把弹性回弹平滑收回引拍滞后基值，保证 t=1 → t=0 的循环接缝无抖动
+  const tail = Math.max(0.1, 1 - contactAt)
+  const k = Math.min(1, Math.max(0, (u - tail * 0.55) / (tail * 0.45)))
+  const e = k * k * (3 - 2 * k)
+  return {
+    elbow: post.elbow + (0.42 * amount - post.elbow) * e,
+    face: post.face + (-0.22 * amount - post.face) * e,
+    string: post.string * (1 - e),
+    wrist: post.wrist + (-0.22 * amount - post.wrist) * e
   }
 }
 

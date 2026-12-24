@@ -191,10 +191,24 @@ export class LabMode extends TennisMode {
   applyPose(swingT) {
     const shot = this.shot
     const pose = samplePose(shot.keys, swingT)
+    // ★ 挥拍尾段平滑回到首帧姿态，避免循环回到 t=0 时关节/重心瞬间跳变
+    // 返回窗口在触球（0.52）与出球采样（0.609）之后，不影响击球点与受力标定
+    const returnStart = 0.78
+    if (swingT > returnStart) {
+      const k = Math.min(1, (swingT - returnStart) / (1 - returnStart))
+      const e = k * k * (3 - 2 * k)
+      const first = shot.keys[0].pose
+      for (const key of Object.keys(pose)) {
+        const target = first[key] ?? pose[key]
+        pose[key] += (target - pose[key]) * e
+      }
+    }
     const flex = racketFlex(swingT, shot.contactAt, shot.flex)
     const settle = Math.sin(swingT * Math.PI * 6) * 0.014 * (1 - Math.min(1, swingT * 1.8))
     const step = (swingT - 0.26) / 0.3
-    const lunge = step <= 0 ? 0 : step >= 1 ? 0.17 : (step * step * (3 - 2 * step)) * 0.17
+    const rise = step <= 0 ? 0 : step >= 1 ? 1 : step * step * (3 - 2 * step)
+    const recover = swingT <= 0.7 ? 1 : Math.max(0, 1 - (swingT - 0.7) / 0.3)
+    const lunge = 0.17 * rise * (recover * recover * (3 - 2 * recover))
 
     // 不再把 shot.contact 差值加到角色根位置：实测偏差 1.0~1.9m（含 y），
     // 平移整个人会让角色离地 / 滑步并偏离 side/behind 相机预设。

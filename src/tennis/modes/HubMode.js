@@ -127,6 +127,43 @@ function applyCastPose(p, q) {
   p.knees?.[1].rotation.set(q.kneeR || 0, 0, 0)
 }
 
+/** 发球分身的动作参数（0~0.34 抛球+奖杯蓄力，0.34~0.56 蹬地挥拍，0.56~1 随挥还原） */
+function servePose(u) {
+  const toss = u < 0.34 ? u / 0.34 : u < 0.56 ? (0.56 - u) / 0.22 : 0
+  const drive = u < 0.34 ? 0 : u < 0.56 ? (u - 0.34) / 0.22 : 1 - Math.min(1, (u - 0.56) / 0.44)
+  const trophy = Math.max(0, 1 - Math.abs(u - 0.30) / 0.24)
+  return {
+    torsoX: -0.26 * trophy + 0.24 * drive + 0.06,
+    torsoY: -0.45 * trophy + 0.35 * drive,
+    shX: THREE.MathUtils.lerp(0.3, -0.35, trophy) * (1 - drive) + 2.55 * drive,
+    shZ: 0.55 + 1.2 * trophy - 0.35 * drive,
+    elbowX: 1.0 + 0.55 * trophy - 0.95 * drive,
+    wristX: -0.2 * trophy + 0.2 * drive,
+    leftX: 0.5 + 2.0 * Math.max(toss, trophy * 0.6) - 1.6 * drive,
+    leftZ: -0.15, leftElbowX: 0.7 - 0.55 * Math.max(toss, trophy),
+    legL: 0.14, legR: -0.12, kneeL: -0.22 - 0.22 * trophy + 0.1 * drive, kneeR: -0.20 - 0.2 * trophy
+  }
+}
+
+/** 缓存抛球出手点（非持拍手）与击球点（拍面甜区），均在分身节点局部坐标系。 */
+function serveTossAnchors(rec, u) {
+  const p = rec.player
+  const node = rec.node
+  node.updateMatrixWorld(true)
+  const sample = (uu) => {
+    applyCastPose(p, servePose(uu))
+    p.group.updateMatrixWorld(true)
+    const v = uu === 0.34
+      ? p.leftElbow.localToWorld(new THREE.Vector3(0, -0.28, 0))
+      : (() => { const out = new THREE.Vector3(); rec.racket.sweetSpot.getWorldPosition(out); return out })()
+    return node.worldToLocal(v)
+  }
+  const anchors = { release: sample(0.34), strike: sample(0.56) }
+  applyCastPose(p, servePose(u))
+  p.group.updateMatrixWorld(true)
+  return anchors
+}
+
 /** 根据分身角色驱动不同动作（正手 / 反手 / 发球 / 垫步 / 站位 / 截击） */
 function animateCast(rec, time, u) {
   const p = rec.player
@@ -150,23 +187,33 @@ function animateCast(rec, time, u) {
       })
       break
     case 'serve': {
-      // 0~0.34 抛球+奖杯蓄力，0.34~0.56 蹬地挥拍，0.56~1 随挥还原
-      const toss = u < 0.34 ? u / 0.34 : u < 0.56 ? (0.56 - u) / 0.22 : 0
-      const drive = u < 0.34 ? 0 : u < 0.56 ? (u - 0.34) / 0.22 : 1 - Math.min(1, (u - 0.56) / 0.44)
-      const trophy = Math.max(0, 1 - Math.abs(u - 0.30) / 0.24)
-      applyCastPose(p, {
-        torsoX: -0.26 * trophy + 0.24 * drive + 0.06,
-        torsoY: -0.45 * trophy + 0.35 * drive,
-        shX: THREE.MathUtils.lerp(0.3, -0.35, trophy) * (1 - drive) + 2.55 * drive,
-        shZ: 0.55 + 1.2 * trophy - 0.35 * drive,
-        elbowX: 1.0 + 0.55 * trophy - 0.95 * drive,
-        wristX: -0.2 * trophy + 0.2 * drive,
-        leftX: 0.5 + 2.0 * Math.max(toss, trophy * 0.6) - 1.6 * drive,
-        leftZ: -0.15, leftElbowX: 0.7 - 0.55 * Math.max(toss, trophy),
-        legL: 0.14, legR: -0.12, kneeL: -0.22 - 0.22 * trophy + 0.1 * drive, kneeR: -0.20 - 0.2 * trophy
-      })
+      applyCastPose(p, servePose(u))
       if (rec.tossBall) {
-        rec.tossBall.group.position.set(-0.45, 1.5 + toss * 1.15, 0.18)
+        if (!rec._tossAnchors) rec._tossAnchors = serveTossAnchors(rec, u)
+        const A = rec._tossAnchors.release
+        const B = rec._tossAnchors.strike
+        const ball = rec.tossBall.group
+        if (u <= 0.34) {
+          // 托举 → 抛球出手：球跟着非持拍手一起上升，略高于掌心
+          p.group.updateMatrixWorld(true)
+          const hand = rec.node.worldToLocal(p.leftElbow.localToWorld(new THREE.Vector3(0, -0.28, 0)))
+          ball.visible = true
+          ball.position.set(hand.x, hand.y + 0.06 + (u / 0.34) * 0.10, hand.z)
+        } else if (u <= 0.56) {
+          // 离手后抛物线上升，在触球帧正好落到拍面甜区
+          const k = (u - 0.34) / 0.22
+          ball.visible = true
+          ball.position.set(
+            THREE.MathUtils.lerp(A.x, B.x, k),
+            THREE.MathUtils.lerp(A.y + 0.16, B.y, k) + Math.sin(k * Math.PI) * 0.45,
+            THREE.MathUtils.lerp(A.z, B.z, k)
+          )
+        } else {
+          // 击出后短暂向前飞出并收起，避免突然消失或悬停
+          const k = (u - 0.56) / 0.22
+          ball.visible = k < 1
+          ball.position.set(B.x - 0.16 * k * 4, B.y + 0.6 * k - 3.2 * k * k, B.z + 0.99 * k * 4)
+        }
       }
       break
     }
@@ -524,7 +571,7 @@ export class HubMode extends TennisMode {
         let tossBall = null
         if (cfg.pose === 'serve') {
           tossBall = buildBall({ radius: 0.11, color: 0xd9ff00, seam: 0xffffff })
-          tossBall.group.position.set(-0.55, 2.4, 0.15)
+          tossBall.group.position.set(0.13, 1.74, 0.60)
           node.add(tossBall.group)
         }
 
@@ -567,6 +614,7 @@ export class HubMode extends TennisMode {
 
         const cast = {
           modeId: entry.mode,
+          node,
           player,
           racket,
           tossBall,
